@@ -224,3 +224,15 @@ def test_api_rate_limit(client, db, fake_service, settings):
     codes = [post(client, {"channel": "web", "user_id": "r" * 32, "text": "hi"}).status_code for _ in range(5)]
     assert codes == [200, 200, 200, 429, 429]
     cache.clear()
+
+
+def test_chat_page_renders(client, db):
+    r = client.get("/chat/")
+    assert r.status_code == 200 and b"/api/chat" in r.content
+
+
+def test_missing_gemini_key_gives_polite_reply(clinic, now, settings):
+    settings.GEMINI_API_KEY = ""
+    settings.GEMINI_MODEL = "test-model"
+    r = ChatService().handle("web", "k" * 20, "salom", now=now)
+    assert r["reply"] == FALLBACK_TECH

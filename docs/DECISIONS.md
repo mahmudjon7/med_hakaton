@@ -15,3 +15,4 @@
 - Funksiya javoblari Gemini'ga `role="user"` Content sifatida, DB'da `role="tool"` bilan saqlanadi; `thought_signature` saqlanishi uchun model javobi to'liq (`model_dump(mode="json")`) yoziladi.
 - Veb `user_id` kamida 16 belgili tasodifiy ID bo'lishi shart (boshqaning tarixini taxmin qilib bo'lmasin); telegram kanali `X-Bot-Secret` bilan.
 - **M2** (2026-11-27): tools/llm/chat/`/api/chat` yozildi, Gemini mock bilan 58 test yashil. Haqiqiy Gemini bilan curl sinovi hali QILINMAGAN (GEMINI_API_KEY yo'q).
+- **M3/M4 kodi** (2026-11-27): `bot/main.py` (aiogram 3, matn -> backend; ovoz hozircha "yozib yuboring") va `/chat/` sahifasi (localStorage + xotira zaxirasi) yozildi. 60 test yashil. Haqiqiy Telegram token va Gemini kaliti bilan jonli sinov hali QILINMAGAN.

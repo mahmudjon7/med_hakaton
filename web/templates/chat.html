@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qabul AI — klinikaga yozilish</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2730; --muted:#6b7784; --accent:#0f7b6c; --me:#0f7b6c; --bot:#eef1f4; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .app { display:flex; flex-direction:column; height:100dvh; max-width:640px; margin:0 auto; background:var(--card); }
+  header { padding:14px 16px; border-bottom:1px solid #e3e7eb; }
+  header h1 { margin:0; font-size:17px; }
+  header p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .msg { max-width:85%; padding:9px 12px; border-radius:14px; white-space:pre-wrap; word-wrap:break-word; }
+  .user { align-self:flex-end; background:var(--me); color:#fff; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--bot); border-bottom-left-radius:4px; }
+  .note { align-self:center; font-size:13px; color:var(--muted); }
+  .booking { align-self:flex-start; font-size:13px; color:var(--accent); font-weight:600; }
+  form { display:flex; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid #e3e7eb; }
+  textarea { flex:1; resize:none; border:1px solid #cfd6dc; border-radius:12px; padding:10px 12px; font:inherit; max-height:120px; }
+  textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+  button { border:0; border-radius:12px; padding:0 16px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Qabul AI</h1>
+    <p>Klinikaga yozilish yordamchisi. Tashxis qo'yilmaydi. Shoshilinch holatda: 103.</p>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="t" rows="1" maxlength="1000" placeholder="Xabar yozing…" aria-label="Xabar"></textarea>
+    <button id="b" type="submit">Yuborish</button>
+  </form>
+</div>
+<script>
+(function () {
+  var KEY = "qabul_ai_session", HIST = "qabul_ai_history";
+  var memory = {};
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { memory[k] = v; } }
+
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+    var s = ""; for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s;
+  }
+  var userId = load(KEY);
+  if (!userId || !/^[A-Za-z0-9_-]{16,64}$/.test(userId)) { userId = newId(); save(KEY, userId); }
+
+  var log = document.getElementById("log"), form = document.getElementById("f"),
+      input = document.getElementById("t"), btn = document.getElementById("b");
+  var history = [];
+  try { history = JSON.parse(load(HIST) || "[]"); } catch (e) { history = []; }
+
+  function render(role, text) {
+    var d = document.createElement("div");
+    d.className = "msg " + role; d.textContent = text;
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+    return d;
+  }
+  function add(role, text) {
+    render(role, text);
+    history.push([role, text]); history = history.slice(-60);
+    save(HIST, JSON.stringify(history));
+  }
+  history.forEach(function (h) { render(h[0], h[1]); });
+
+  async function send(text) {
+    btn.disabled = true;
+    var wait = render("note", "Yozmoqda…");
+    try {
+      var r = await fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "web", user_id: userId, text: text })
+      });
+      var data = await r.json().catch(function () { return {}; });
+      wait.remove();
+      add("bot", data.reply || data.error || "Kechirasiz, texnik nosozlik. Keyinroq urinib ko'ring.");
+      if (data.booking) add("booking", "✓ Qabul #" + data.booking.booking_id + ": " + data.booking.date + " " + data.booking.time);
+    } catch (e) {
+      wait.remove();
+      add("bot", "Internet bilan aloqa yo'q. Qayta urinib ko'ring.");
+    } finally {
+      btn.disabled = false; input.focus();
+    }
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text || btn.disabled) return;
+    input.value = ""; add("user", text); send(text);
+  });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  if (!history.length) send("Assalomu alaykum");
+})();
+</script>
+</body>
+</html>
