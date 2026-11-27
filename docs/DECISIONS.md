@@ -43,3 +43,8 @@
 - **Bitta bot jarayoni — ko'p bot:** `bot/main.py` har 60 s `/api/bots` (X-Bot-Secret) dan tokenlarni oladi, o'zgarsa qayta ulanadi; yaroqsiz token boshqalarni to'xtatmaydi; polling yiqilsa qayta ishga tushadi. Veb-chat: `/c/<slug>/chat/`.
 - Ma'lum cheklov: bot tokenlari DB da ochiq matnda saqlanadi (MVP); production uchun shifrlash kerak.
 - 120 test yashil. Brauzerda: super panelga kirish, klinika+admin yaratish, klinika paneliga kirish (boshqa klinika shifokori ko'rinmadi). Bot jarayoni `@hospital_doctorBot` ni `klinika-1` ga uladi.
+- **Bemorlar sayti** (2026-11-27): `/` — klinikalar ro'yxati (faqat faol, obunasi o'tmagan, shifokori bor), `/k/<slug>/` — 3 qadamli yozilish (shifokor -> 14 kunlik kalendar va bo'sh vaqtlar -> ism/telefon). Freymvorksiz HTML/JS, mobil uchun moslangan.
+- **Ochiq API** `/api/public/...`: `clinics`, `c/<slug>`, `c/<slug>/days?doctor=`, `c/<slug>/slots?doctor=&date=`, `POST c/<slug>/book`. Boshqa bemorlarning ismi/telefoni chiqmaydi (testda tekshirilgan). Yozilish `scheduling.book_slot` orqali (atomik), boshqa klinika sloti -> 404, to'xtatilgan klinika -> 403.
+- Saytdan yozilish himoyasi: CSRF (sahifa cookie beradi), IP bo'yicha soatiga 10 ta, bitta telefonga klinikada ko'pi bilan 3 ta kelgusi qabul. Saytda tasdiq — bemorning o'zi "Qabulga yozilish" tugmasini bosishi.
+- Yangi kanal `site` ("Veb-sayt"); AI veb-chat endi "Veb-chat (AI)" deb ko'rsatiladi. Panel bosh sahifasi `/panel/`, `/` endi bemorlar sayti.
+- 132 test yashil. Brauzerda: bosh sahifa, klinika sahifasi, saytdan yozilish (#368, kanal "Veb-sayt"; sinovdan keyin o'chirildi), telefon o'lchami (375 px) — gorizontal toshish yo'q.

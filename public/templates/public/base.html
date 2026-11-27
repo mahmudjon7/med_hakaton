@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Qabul AI — shifokor qabuliga onlayn yozilish{% endblock %}</title>
+<meta name="description" content="{% block description %}Klinika va shifokorni tanlang, bo'sh vaqtni ko'ring va qabulga bir daqiqada yoziling.{% endblock %}">
+<style>
+  :root {
+    --bg:#f6f8f7; --card:#fff; --ink:#14212b; --muted:#5f6d78; --line:#e1e7e5;
+    --accent:#0f7b6c; --accent-ink:#0b5e53; --accent-soft:#e2f3ef; --warm:#fff7ea;
+    --danger:#b3261e; --danger-soft:#fdecea; --radius:14px;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 20px; }
+  header.site { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header.site .wrap { display:flex; align-items:center; justify-content:space-between; min-height:60px; gap:12px; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; color:var(--ink); text-decoration:none; }
+  .logo i { width:30px; height:30px; border-radius:9px; background:var(--accent); display:grid; place-items:center; color:#fff; font-style:normal; font-size:17px; }
+  .hdr-links { display:flex; gap:16px; font-size:14px; }
+  .hdr-links a { color:var(--muted); text-decoration:none; }
+  .hdr-links a:hover { color:var(--accent); }
+  main { min-height:70vh; }
+  h1, h2, h3 { line-height:1.2; margin:0; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--line); background:var(--card); color:var(--ink);
+         padding:11px 18px; border-radius:12px; font:inherit; font-weight:600; cursor:pointer; text-decoration:none; transition:.15s; }
+  .btn:hover { border-color:#c6d0cd; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover { background:var(--accent-ink); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.sm { padding:7px 12px; font-size:14px; border-radius:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); }
+  .muted { color:var(--muted); }
+  .chip { display:inline-block; padding:3px 10px; border-radius:99px; background:var(--accent-soft); color:var(--accent-ink); font-size:13px; font-weight:600; }
+  footer.site { margin-top:60px; border-top:1px solid var(--line); background:var(--card); }
+  footer.site .wrap { padding-top:22px; padding-bottom:28px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; font-size:14px; color:var(--muted); }
+  .note { font-size:13px; color:var(--muted); }
+  :focus-visible { outline:3px solid #7cc4b8; outline-offset:2px; }
+  @media (max-width:600px) { .hdr-links .hide-sm { display:none; } }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="logo" href="{% url 'public:home' %}"><i>+</i>Qabul AI</a>
+  <nav class="hdr-links">
+    <a href="{% url 'public:home' %}#klinikalar">Klinikalar</a>
+    <a class="hide-sm" href="{% url 'public:home' %}#klinikalar-uchun">Klinikalar uchun</a>
+    <a href="{% url 'panel:login' %}">Xodimlar</a>
+  </nav>
+</div></header>
+<main>{% block content %}{% endblock %}</main>
+<footer class="site"><div class="wrap">
+  <span>Qabul AI — klinikalar uchun onlayn yozilish xizmati</span>
+  <span>Tashxis qo'yilmaydi. Shoshilinch holatda: <strong>103</strong></span>
+</div></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -111,6 +111,7 @@ def clinic_detail(request, pk):
         "clinic": clinic, "form": form, "stats": stats, "creds": creds,
         "admins": clinic.staff.select_related("user"), "admin_form": ClinicAdminForm(prefix="admin"),
         "chat_url": request.build_absolute_uri(reverse("clinic_chat_page", args=[clinic.slug])),
+        "site_url": request.build_absolute_uri(reverse("public:clinic", args=[clinic.slug])),
     })
 
 

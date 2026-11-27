@@ -1,0 +1,87 @@
+{% extends "public/base.html" %}
+{% block head %}<style>
+  .hero { background:linear-gradient(180deg, var(--accent-soft), var(--bg)); padding:56px 0 40px; }
+  .hero h1 { font-size:clamp(28px, 4.5vw, 44px); letter-spacing:-.02em; max-width:720px; }
+  .hero p { font-size:18px; color:var(--muted); max-width:620px; margin:14px 0 24px; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:28px; max-width:760px; }
+  .step { display:flex; gap:10px; align-items:flex-start; font-size:15px; }
+  .step b { flex:none; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-size:14px; }
+  .sec { padding:36px 0 8px; }
+  .sec-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .search { flex:1; max-width:340px; font:inherit; padding:11px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px; }
+  .clinic { padding:20px; display:flex; flex-direction:column; gap:10px; }
+  .clinic h3 { font-size:19px; }
+  .clinic .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .clinic .acts { display:flex; gap:8px; margin-top:auto; padding-top:6px; }
+  .clinic .acts .btn { flex:1; }
+  .empty { padding:40px; text-align:center; }
+  .b2b { padding:26px; display:grid; grid-template-columns:1.3fr 1fr; gap:22px; align-items:center; background:var(--warm); border-color:#f0e1c4; }
+  .b2b ul { margin:10px 0 0; padding-left:18px; color:var(--ink); }
+  .b2b li { margin:4px 0; }
+  @media (max-width:720px) { .steps { grid-template-columns:1fr; } .b2b { grid-template-columns:1fr; } }
+</style>{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Shifokor qabuliga navbatsiz, bir daqiqada yoziling</h1>
+  <p>Klinikani va shifokorni tanlang, bo'sh vaqtni o'zingiz ko'ring. Qo'ng'iroq qilish, kutish shart emas — kechasi ham, dam olish kuni ham.</p>
+  <a class="btn primary" href="#klinikalar">Klinikani tanlash</a>
+  <div class="steps">
+    <div class="step"><b>1</b><span>Klinika va shifokorni tanlang</span></div>
+    <div class="step"><b>2</b><span>Qulay kun va vaqtni belgilang</span></div>
+    <div class="step"><b>3</b><span>Ism va telefonni yozing — tayyor</span></div>
+  </div>
+</div></section>
+
+<section class="sec" id="klinikalar"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Klinikalar</h2><p class="muted" style="margin:4px 0 0">Onlayn yozilish ochiq bo'lgan klinikalar</p></div>
+    {% if clinics|length > 3 %}<input class="search" id="q" type="search" placeholder="Klinika yoki mutaxassislik…" aria-label="Qidirish">{% endif %}
+  </div>
+  {% if clinics %}
+  <div class="grid" id="list">
+    {% for c in clinics %}
+    <article class="card clinic" data-q="{{ c.name|lower }} {{ c.address|lower }} {% for s in c.specialties.all %}{{ s.name|lower }} {% endfor %}">
+      <h3>{{ c.name }}</h3>
+      {% if c.address %}<div class="muted">{{ c.address }}</div>{% endif %}
+      <div class="chips">{% for s in c.specialties.all %}{% if s.doctors.exists %}<span class="chip">{{ s.name }}</span>{% endif %}{% endfor %}</div>
+      <div class="note">{{ c.doctors_n }} ta shifokor</div>
+      <div class="acts">
+        <a class="btn primary" href="{% url 'public:clinic' c.slug %}">Qabulga yozilish</a>
+        {% if c.telegram_bot_username %}<a class="btn" href="https://t.me/{{ c.telegram_bot_username }}" target="_blank" rel="noopener" title="Telegram bot orqali">Telegram</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="empty muted" id="nores" hidden>Hech narsa topilmadi.</p>
+  {% else %}
+  <div class="card empty muted">Hozircha onlayn yozilish ochiq bo'lgan klinika yo'q.</div>
+  {% endif %}
+</div></section>
+
+<section class="sec" id="klinikalar-uchun"><div class="wrap">
+  <div class="card b2b">
+    <div>
+      <h2>Klinikangizni ulang</h2>
+      <p class="muted" style="margin:8px 0 0">Bemorlar sizga Telegram bot, veb-sayt va AI yordamchi orqali yoziladi. Registraturaga takroriy qo'ng'iroqlar kamayadi, kechasi kelgan bemor yo'qolmaydi.</p>
+      <ul>
+        <li>Har shifokorga o'z ish vaqti va qabul davomiyligi</li>
+        <li>Yangi qabullar panelda darhol ko'rinadi</li>
+        <li>O'zbek tilida AI resepshn — tashxis qo'ymaydi, faqat yozadi</li>
+      </ul>
+    </div>
+    <div><a class="btn primary" href="{% url 'panel:login' %}">Klinika xodimi sifatida kirish</a></div>
+  </div>
+</div></section>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  var q = document.getElementById("q"); if (!q) return;
+  var cards = document.querySelectorAll("#list [data-q]"), none = document.getElementById("nores");
+  q.addEventListener("input", function () {
+    var v = q.value.trim().toLowerCase(), shown = 0;
+    cards.forEach(function (c) { var ok = !v || c.dataset.q.indexOf(v) >= 0; c.hidden = !ok; if (ok) shown++; });
+    none.hidden = shown > 0;
+  });
+})();
+</script>{% endblock %}

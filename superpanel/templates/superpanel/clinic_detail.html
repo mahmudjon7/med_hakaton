@@ -51,7 +51,8 @@
       <h2 style="font-size:16px; margin:0 0 12px">Bemorlar uchun havolalar</h2>
       <dl class="kv">
         <dt>Telegram</dt><dd>{% if clinic.telegram_bot_username %}<a href="https://t.me/{{ clinic.telegram_bot_username }}" target="_blank" rel="noopener">t.me/{{ clinic.telegram_bot_username }}</a>{% else %}<span class="muted">bot tokeni kiritilmagan</span>{% endif %}</dd>
-        <dt>Veb-chat</dt><dd><a href="{{ chat_url }}" target="_blank" rel="noopener">{{ chat_url }}</a></dd>
+        <dt>Veb-sayt</dt><dd><a href="{{ site_url }}" target="_blank" rel="noopener">{{ site_url }}</a></dd>
+        <dt>AI veb-chat</dt><dd><a href="{{ chat_url }}" target="_blank" rel="noopener">{{ chat_url }}</a></dd>
       </dl>
       <p class="help" style="margin-top:10px">Yangi token kiritilgach, bot jarayoni uni 1 daqiqa ichida o'zi ulaydi.</p>
     </div>

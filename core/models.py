@@ -140,7 +140,7 @@ class Slot(models.Model):
 
 
 class Booking(models.Model):
-    CHANNEL_CHOICES = [("telegram", "Telegram"), ("web", "Veb")]
+    CHANNEL_CHOICES = [("telegram", "Telegram"), ("web", "Veb-chat (AI)"), ("site", "Veb-sayt")]
     ACTIVE, CANCELLED = "active", "cancelled"
     STATUS_CHOICES = [(ACTIVE, "faol"), (CANCELLED, "bekor qilingan")]
 

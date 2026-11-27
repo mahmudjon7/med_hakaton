@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "core",
     "panel",
     "superpanel",
+    "public",
 ]
 
 MIDDLEWARE = [
