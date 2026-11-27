@@ -1,0 +1,250 @@
+"""LLM chaqiradigan tool'lar: sxemalar va dispatcher.
+
+Barcha argumentlar shu yerda tekshiriladi. Noto'g'ri argument -> tushunarli xato (dict), hech qachon exception emas.
+"""
+import datetime as dt
+import logging
+
+from django.conf import settings
+
+from core.models import Doctor, Specialty
+from core.services import scheduling
+
+log = logging.getLogger(__name__)
+
+WEEKDAYS_UZ = ["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"]
+MANY_FREE_THRESHOLD = 8
+
+TOOL_DECLARATIONS = [
+    {
+        "name": "list_specialties",
+        "description": "Klinikadagi mutaxassisliklar ro'yxati (id va nomi). Mutaxassislikni faqat shu ro'yxatdan tanla.",
+        "parameters_json_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_required_docs",
+        "description": "Mutaxassis qabuliga kerakli hujjatlar.",
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {"specialty_id": {"type": "integer"}},
+            "required": ["specialty_id"],
+        },
+    },
+    {
+        "name": "find_free_slots",
+        "description": (
+            "Berilgan kundagi bo'sh vaqtlar. Bemor aniq soat aytsa, `time` ni ham ber: javobda "
+            "`requested_time.free` (bo'shmi) va `requested_time.nearest` (eng yaqin bo'sh vaqtlar) bo'ladi. "
+            "`day_status`: many_free | some_free | full | past | not_working_day."
+        ),
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {
+                "specialty_id": {"type": "integer"},
+                "date": {"type": "string", "description": "YYYY-MM-DD"},
+                "doctor_id": {"type": "integer"},
+                "time": {"type": "string", "description": "HH:MM, bemor aytgan soat (ixtiyoriy)"},
+            },
+            "required": ["specialty_id", "date"],
+        },
+    },
+    {
+        "name": "find_next_free_days",
+        "description": "from_date dan boshlab bo'sh joyi bor eng yaqin kunlar (kun to'liq band bo'lsa ishlat).",
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {
+                "specialty_id": {"type": "integer"},
+                "from_date": {"type": "string", "description": "YYYY-MM-DD"},
+                "limit": {"type": "integer", "description": "1..10, standart 5"},
+            },
+            "required": ["specialty_id", "from_date"],
+        },
+    },
+    {
+        "name": "book_slot",
+        "description": "Slotni band qiladi. FAQAT bemor yakuniy tasdiq bergandan keyin chaqir.",
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {
+                "slot_id": {"type": "integer"},
+                "patient_name": {"type": "string"},
+                "phone": {"type": "string"},
+            },
+            "required": ["slot_id", "patient_name", "phone"],
+        },
+    },
+    {
+        "name": "cancel_booking",
+        "description": "Bemorning eng yaqin faol qabulini bekor qiladi (booking_id yoki telefon bo'yicha). Avval tasdiq so'ra.",
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {"booking_id": {"type": "integer"}, "phone": {"type": "string"}},
+        },
+    },
+]
+
+
+class ToolArgError(ValueError):
+    pass
+
+
+def _int(args, key, required=True, lo=1, hi=10**9):
+    val = args.get(key)
+    if val is None:
+        if required:
+            raise ToolArgError(f"'{key}' majburiy")
+        return None
+    if isinstance(val, float) and val.is_integer():
+        val = int(val)
+    if isinstance(val, str) and val.strip().isdigit():
+        val = int(val.strip())
+    if not isinstance(val, int) or isinstance(val, bool) or not lo <= val <= hi:
+        raise ToolArgError(f"'{key}' {lo}..{hi} oralig'idagi butun son bo'lishi kerak")
+    return val
+
+
+def _date(args, key):
+    val = args.get(key)
+    try:
+        return dt.date.fromisoformat(str(val).strip())
+    except (TypeError, ValueError):
+        raise ToolArgError(f"'{key}' YYYY-MM-DD formatida bo'lishi kerak")
+
+
+def _time(args, key):
+    val = args.get(key)
+    if val is None:
+        return None
+    try:
+        h, m = str(val).strip().split(":")[:2]
+        return dt.time(int(h), int(m))
+    except (TypeError, ValueError):
+        raise ToolArgError(f"'{key}' HH:MM formatida bo'lishi kerak")
+
+
+def _str(args, key, max_len=150):
+    val = args.get(key)
+    if not isinstance(val, str) or not val.strip():
+        raise ToolArgError(f"'{key}' bo'sh bo'lmasligi kerak")
+    if len(val) > max_len:
+        raise ToolArgError(f"'{key}' juda uzun")
+    return val.strip()
+
+
+def _specialty(args):
+    sid = _int(args, "specialty_id")
+    spec = Specialty.objects.filter(id=sid).first()
+    if spec is None:
+        raise ToolArgError("Bunday mutaxassislik yo'q. list_specialties dan foydalan")
+    return spec
+
+
+# --- tool implementatsiyalari ---
+
+def t_list_specialties(args, ctx):
+    return {"specialties": [{"id": s.id, "name": s.name} for s in Specialty.objects.all()]}
+
+
+def t_get_required_docs(args, ctx):
+    spec = _specialty(args)
+    return {"specialty": spec.name, "docs": spec.required_docs}
+
+
+def t_find_free_slots(args, ctx):
+    spec = _specialty(args)
+    date = _date(args, "date")
+    doctor_id = _int(args, "doctor_id", required=False)
+    if doctor_id is not None and not Doctor.objects.filter(id=doctor_id, specialty=spec).exists():
+        raise ToolArgError("Bu shifokor tanlangan mutaxassislikka tegishli emas")
+    req_time = _time(args, "time")
+    now = scheduling.local_now(ctx.get("now"))
+
+    result = {"date": date.isoformat(), "weekday": WEEKDAYS_UZ[date.weekday()], "specialty": spec.name}
+    if date < now.date():
+        return {**result, "day_status": "past", "free_count": 0, "slots": []}
+    if date.weekday() not in scheduling.WORKDAYS:
+        return {**result, "day_status": "not_working_day", "free_count": 0, "slots": [],
+                "next_free_days": scheduling.find_next_free_days(spec.id, date, limit=3, now=now)}
+
+    slots = scheduling.find_free_slots(spec.id, date, doctor_id=doctor_id, now=now)
+    if not slots:
+        status = "full"
+    elif len(slots) >= MANY_FREE_THRESHOLD:
+        status = "many_free"
+    else:
+        status = "some_free"
+    result.update({"day_status": status, "free_count": len(slots), "slots": slots})
+    if status == "full":
+        result["next_free_days"] = scheduling.find_next_free_days(
+            spec.id, date + dt.timedelta(days=1), limit=3, now=now
+        )
+    if req_time is not None:
+        match = [s for s in slots if s["time"] == req_time.strftime("%H:%M")]
+        result["requested_time"] = {
+            "time": req_time.strftime("%H:%M"),
+            "free": bool(match),
+            "within_working_hours": req_time in scheduling.WORKING_TIMES,
+            "slot": match[0] if match else None,
+            "nearest": [] if match else scheduling.nearest_slots(slots, req_time),
+        }
+    return result
+
+
+def t_find_next_free_days(args, ctx):
+    spec = _specialty(args)
+    from_date = _date(args, "from_date")
+    limit = _int(args, "limit", required=False, lo=1, hi=10) or 5
+    days = scheduling.find_next_free_days(spec.id, from_date, limit=limit, now=ctx.get("now"))
+    for d in days:
+        d["weekday"] = WEEKDAYS_UZ[dt.date.fromisoformat(d["date"]).weekday()]
+    return {"specialty": spec.name, "days": days}
+
+
+def t_book_slot(args, ctx):
+    slot_id = _int(args, "slot_id")
+    name = _str(args, "patient_name")
+    phone = _str(args, "phone", max_len=30)
+    r = scheduling.book_slot(slot_id, name, phone, channel=ctx.get("channel", "web"), now=ctx.get("now"))
+    if r["ok"]:
+        spec = Specialty.objects.filter(name=r["specialty"]).first()
+        r["weekday"] = WEEKDAYS_UZ[dt.date.fromisoformat(r["date"]).weekday()]
+        r["address"] = settings.CLINIC_ADDRESS
+        r["docs"] = spec.required_docs if spec else ""
+        log.info("Booking #%s: slot=%s phone=%s", r["booking_id"], slot_id, scheduling.mask_phone(r["phone"]))
+    return r
+
+
+def t_cancel_booking(args, ctx):
+    booking_id = _int(args, "booking_id", required=False)
+    phone = args.get("phone")
+    if booking_id is None and not phone:
+        raise ToolArgError("booking_id yoki phone kerak")
+    return scheduling.cancel_booking(booking_id=booking_id, phone=phone, now=ctx.get("now"))
+
+
+TOOLS = {
+    "list_specialties": t_list_specialties,
+    "get_required_docs": t_get_required_docs,
+    "find_free_slots": t_find_free_slots,
+    "find_next_free_days": t_find_next_free_days,
+    "book_slot": t_book_slot,
+    "cancel_booking": t_cancel_booking,
+}
+
+
+def dispatch(name, args, ctx=None):
+    """Tool chaqiruvini bajaradi. Har doim dict qaytaradi."""
+    ctx = ctx or {}
+    fn = TOOLS.get(name)
+    if fn is None:
+        return {"ok": False, "error": "unknown_tool", "message": f"'{name}' degan tool yo'q"}
+    if not isinstance(args, dict):
+        return {"ok": False, "error": "invalid_arguments", "message": "Argumentlar obyekt bo'lishi kerak"}
+    try:
+        return fn(args, ctx)
+    except ToolArgError as e:
+        return {"ok": False, "error": "invalid_arguments", "message": str(e)}
+    except Exception:  # noqa: BLE001 — model xatosi serverni yiqitmasin
+        log.exception("Tool %s xatosi", name)
+        return {"ok": False, "error": "internal_error", "message": "Ichki xato"}

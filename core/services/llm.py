@@ -1,0 +1,76 @@
+"""Gemini klienti — LLM bilan ishlaydigan yagona joy."""
+import logging
+import time
+
+from django.conf import settings
+from google import genai
+from google.genai import errors, types
+
+from core.services.tools import TOOL_DECLARATIONS
+
+log = logging.getLogger(__name__)
+
+RETRY_STATUS = {429, 500, 502, 503, 504}
+BACKOFF_SECONDS = 2.0
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+class GeminiLLM:
+    def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep):
+        self.model = model or settings.GEMINI_MODEL
+        if not self.model:
+            raise LLMError("GEMINI_MODEL .env da berilmagan")
+        if client is None:
+            key = api_key or settings.GEMINI_API_KEY
+            if not key:
+                raise LLMError("GEMINI_API_KEY .env da berilmagan")
+            client = genai.Client(api_key=key)
+        self.client = client
+        self.sleep = sleep
+        self.tools = [types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in TOOL_DECLARATIONS])]
+
+    def generate(self, contents, system_instruction):
+        """Bitta model chaqiruvi. 429/5xx da 1 marta backoff bilan qayta urinadi."""
+        config = types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            tools=self.tools,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            temperature=0.3,
+        )
+        for attempt in range(2):
+            try:
+                return self.client.models.generate_content(model=self.model, contents=contents, config=config)
+            except errors.APIError as e:
+                if e.code in RETRY_STATUS and attempt == 0:
+                    log.warning("Gemini %s, qayta urinish", e.code)
+                    self.sleep(BACKOFF_SECONDS)
+                    continue
+                raise LLMError(f"Gemini xatosi: {e.code}") from e
+            except Exception as e:  # tarmoq xatolari
+                if attempt == 0:
+                    log.warning("Gemini tarmoq xatosi: %s, qayta urinish", type(e).__name__)
+                    self.sleep(BACKOFF_SECONDS)
+                    continue
+                raise LLMError(f"Gemini tarmoq xatosi: {type(e).__name__}") from e
+        raise LLMError("unreachable")
+
+    def transcribe(self, audio_bytes, mime_type="audio/ogg"):
+        """Ovozli xabarni matnga o'giradi (stretch, M6)."""
+        try:
+            resp = self.client.models.generate_content(
+                model=self.model,
+                contents=[
+                    types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                    "Bu audioni so'zma-so'z matnga o'gir (o'zbek yoki rus tilida bo'lishi mumkin). "
+                    "Faqat matnning o'zini qaytar, izohsiz.",
+                ],
+            )
+        except Exception as e:
+            raise LLMError(f"Transkripsiya xatosi: {type(e).__name__}") from e
+        text = (resp.text or "").strip()
+        if not text:
+            raise LLMError("Bo'sh transkripsiya")
+        return text
