@@ -24,14 +24,17 @@ FALLBACK_EMPTY = "Kechirasiz, savolingizni boshqacharoq yozib bera olasizmi?"
 PHONE_CANDIDATE_RE = re.compile(r"(?<!\d)(?:\+?998[\s\-]?)?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)")
 
 
-def build_system_prompt(now=None, conversation=None):
+def build_system_prompt(now=None, conversation=None, clinic=None):
     now = scheduling.local_now(now)
+    clinic = clinic or (conversation.clinic if conversation is not None else None)
     prompt = (
         PROMPT_PATH.read_text(encoding="utf-8")
+        .replace("{klinika}", clinic.name if clinic else "Klinika")
         .replace("{bugungi_sana}", now.date().isoformat())
         .replace("{hafta_kuni}", tools.WEEKDAYS_UZ[now.weekday()])
         .replace("{hozirgi_vaqt}", now.strftime("%H:%M"))
-        .replace("{manzil}", settings.CLINIC_ADDRESS)
+        .replace("{manzil}", (clinic.address if clinic and clinic.address else settings.CLINIC_ADDRESS))
+        .replace("{telefon}", (clinic.phone if clinic and clinic.phone else "ko'rsatilmagan"))
     )
     if conversation is not None:
         name = conversation.patient_name or "hali aytilmagan"
@@ -100,15 +103,21 @@ class ChatService:
             self._llm = GeminiLLM()
         return self._llm
 
-    def handle(self, channel, user_id, text, now=None):
-        conversation, _ = Conversation.objects.get_or_create(channel=channel, external_id=str(user_id))
+    def handle(self, clinic, channel, user_id, text, now=None):
+        if not clinic.service_ok:
+            contact = f" Registratura: {clinic.phone}." if clinic.phone else ""
+            return {"reply": f"Kechirasiz, {clinic.name} onlayn yozilish xizmati vaqtincha to'xtatilgan.{contact}",
+                    "booking": None}
+        conversation, _ = Conversation.objects.get_or_create(
+            clinic=clinic, channel=channel, external_id=str(user_id))
         remember_phone_from_text(conversation, text)
         history = _load_history(conversation)
         user_content = types.Content(role="user", parts=[types.Part(text=text)])
         user_msg = _save(conversation, "user", user_content)
         contents = history + [user_content]
 
-        ctx = {"channel": channel, "now": now, "conversation": conversation, "user_msg_id": user_msg.id}
+        ctx = {"channel": channel, "now": now, "conversation": conversation, "user_msg_id": user_msg.id,
+               "clinic": clinic}
         system_prompt = build_system_prompt(now, conversation)
         booking = None
 

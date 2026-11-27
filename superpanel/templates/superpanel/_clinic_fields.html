@@ -1,0 +1,21 @@
+{% with f=form %}
+<div class="grid2">
+  {% for field in f %}{% if field.name == "name" or field.name == "slug" or field.name == "address" or field.name == "phone" or field.name == "monthly_price" or field.name == "paid_until" %}
+  <div class="field{% if field.errors %} has-err{% endif %}">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+    {% for e in field.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+  {% endif %}{% endfor %}
+</div>
+<div class="field{% if f.telegram_bot_token.errors %} has-err{% endif %}">
+  <label for="{{ f.telegram_bot_token.id_for_label }}">{{ f.telegram_bot_token.label }}</label>{{ f.telegram_bot_token }}
+  <p class="help">{{ f.telegram_bot_token.help_text }}</p>
+  {% for e in f.telegram_bot_token.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+</div>
+<div class="field">
+  <label for="{{ f.notes.id_for_label }}">{{ f.notes.label }}</label>{{ f.notes }}
+</div>
+<div class="field"><label class="check">{{ f.active }} {{ f.active.label }}</label><p class="help">{{ f.active.help_text }}</p></div>
+{% for e in f.non_field_errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+{% endwith %}

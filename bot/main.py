@@ -1,4 +1,8 @@
-"""Qabul AI Telegram bot. O'zida mantiq yo'q: har xabarni backend /api/chat ga yuboradi.
+"""Qabul AI Telegram botlari: bitta jarayon barcha klinikalarning botlarini yuritadi.
+
+Botlar ro'yxati backenddan (/api/bots) olinadi va har daqiqada yangilanadi: super panelda yangi
+klinika tokeni qo'shilsa yoki o'zgarsa, jarayonni qayta ishga tushirish shart emas.
+Botda mantiq yo'q: har xabar klinika belgisi bilan /api/chat ga yuboriladi.
 
 Ishga tushirish: python -m bot.main
 """
@@ -10,15 +14,16 @@ from pathlib import Path
 import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandStart
 from aiogram.types import Message
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
 SECRET = os.getenv("BOT_SHARED_SECRET", "")
+REFRESH_SECONDS = 60
 
 ERROR_TEXT = "Kechirasiz, texnik nosozlik. Bir ozdan keyin urinib ko'ring yoki klinika registraturasiga qo'ng'iroq qiling."
 VOICE_TEXT = "Hozircha ovozli xabarni tushuna olmayman, iltimos, yozib yuboring."
@@ -26,13 +31,17 @@ VOICE_TEXT = "Hozircha ovozli xabarni tushuna olmayman, iltimos, yozib yuboring.
 log = logging.getLogger("bot")
 dp = Dispatcher()
 http: httpx.AsyncClient | None = None
+BOT_CLINIC: dict[int, str] = {}  # bot id -> klinika slug
 
 
-async def ask_backend(user_id: int, text: str) -> str:
+async def ask_backend(bot_id: int, user_id: int, text: str) -> str:
+    clinic = BOT_CLINIC.get(bot_id)
+    if clinic is None:
+        return ERROR_TEXT
     try:
         r = await http.post(
             f"{BACKEND_URL}/api/chat",
-            json={"channel": "telegram", "user_id": str(user_id), "text": text},
+            json={"clinic": clinic, "channel": "telegram", "user_id": str(user_id), "text": text},
             headers={"X-Bot-Secret": SECRET},
         )
     except httpx.HTTPError as e:
@@ -42,20 +51,20 @@ async def ask_backend(user_id: int, text: str) -> str:
         return r.json().get("reply") or ERROR_TEXT
     if r.status_code in (400, 429):
         return r.json().get("error") or ERROR_TEXT
-    log.warning("Backend %s qaytardi", r.status_code)
+    log.warning("Backend %s qaytardi (klinika %s)", r.status_code, clinic)
     return ERROR_TEXT
 
 
 @dp.message(CommandStart())
 async def on_start(message: Message):
     await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-    await message.answer(await ask_backend(message.from_user.id, "Assalomu alaykum"))
+    await message.answer(await ask_backend(message.bot.id, message.from_user.id, "Assalomu alaykum"))
 
 
 @dp.message(F.text)
 async def on_text(message: Message):
     await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-    await message.answer(await ask_backend(message.from_user.id, message.text))
+    await message.answer(await ask_backend(message.bot.id, message.from_user.id, message.text))
 
 
 @dp.message(F.voice)
@@ -68,16 +77,74 @@ async def on_other(message: Message):
     await message.answer("Iltimos, savolingizni matn ko'rinishida yozing.")
 
 
+async def fetch_bot_list():
+    """{token: clinic_slug} yoki None (backend javob bermasa)."""
+    try:
+        r = await http.get(f"{BACKEND_URL}/api/bots", headers={"X-Bot-Secret": SECRET})
+        r.raise_for_status()
+        return {b["token"]: b["clinic"] for b in r.json()["bots"]}
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        log.warning("Botlar ro'yxatini olib bo'lmadi: %s", type(e).__name__)
+        return None
+
+
+async def make_bots(tokens: dict):
+    """Faqat Telegram qabul qilgan tokenlardan Bot yaratadi (yaroqsiz token boshqalarni to'xtatmasin)."""
+    bots = []
+    BOT_CLINIC.clear()
+    for token, clinic in tokens.items():
+        bot = Bot(token)
+        try:
+            me = await bot.get_me()
+        except (TelegramAPIError, ValueError) as e:
+            log.error("Klinika %s boti tokeni ishlamadi: %s", clinic, type(e).__name__)
+            await bot.session.close()
+            continue
+        BOT_CLINIC[bot.id] = clinic
+        bots.append(bot)
+        log.info("Bot @%s -> klinika %s", me.username, clinic)
+    return bots
+
+
 async def main():
     global http
     logging.basicConfig(level=logging.INFO)
-    if not TOKEN or not SECRET:
-        raise SystemExit("TELEGRAM_BOT_TOKEN va BOT_SHARED_SECRET .env da bo'lishi kerak")
+    if not SECRET:
+        raise SystemExit("BOT_SHARED_SECRET .env da bo'lishi kerak")
     http = httpx.AsyncClient(timeout=60)
+    current: dict | None = None
+    polling: asyncio.Task | None = None
     try:
-        await dp.start_polling(Bot(TOKEN))
+        while True:
+            tokens = await fetch_bot_list()
+            crashed = polling is not None and polling.done()
+            if crashed:
+                log.warning("Polling to'xtab qoldi, qayta ishga tushirilmoqda")
+                polling, current = None, None
+            if tokens is not None and tokens != current:
+                if polling is not None:
+                    log.info("Botlar ro'yxati o'zgardi, qayta ulanmoqda")
+                    await _stop(polling)
+                    polling = None
+                current = tokens
+                bots = await make_bots(tokens)
+                if bots:
+                    polling = asyncio.create_task(dp.start_polling(*bots, handle_signals=False))
+                else:
+                    log.info("Ishlaydigan bot yo'q — super panelda klinikaga token kiriting")
+            await asyncio.sleep(REFRESH_SECONDS)
     finally:
+        if polling is not None:
+            await _stop(polling)
         await http.aclose()
+
+
+async def _stop(polling):
+    try:
+        await dp.stop_polling()
+    except RuntimeError:  # polling allaqachon to'xtagan
+        pass
+    await asyncio.gather(polling, return_exceptions=True)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from core.models import Doctor, Slot, Specialty
+from core.models import Clinic, Doctor, Slot, Specialty
 from core.services.scheduling import working_times
 
 TZ = ZoneInfo("Asia/Tashkent")
@@ -19,8 +19,9 @@ def now():
 @pytest.fixture
 def clinic(db):
     """Terapevt (1 shifokor) va kardiolog; dushanba–chorshanba slotlari."""
-    ter = Specialty.objects.create(name="Terapevt", required_docs="- Pasport")
-    kar = Specialty.objects.create(name="Kardiolog", required_docs="- Pasport\n- EKG")
+    cl = Clinic.objects.create(name="Test klinika", slug="test", address="Test manzil")
+    ter = Specialty.objects.create(clinic=cl, name="Terapevt", required_docs="- Pasport")
+    kar = Specialty.objects.create(clinic=cl, name="Kardiolog", required_docs="- Pasport\n- EKG")
     d1 = Doctor.objects.create(full_name="Dr. Test Terapevt", specialty=ter)
     d2 = Doctor.objects.create(full_name="Dr. Test Kardiolog", specialty=kar)
     for i in range(3):
@@ -28,7 +29,7 @@ def clinic(db):
         for t in working_times():
             Slot.objects.create(doctor=d1, date=day, start_time=t)
             Slot.objects.create(doctor=d2, date=day, start_time=t)
-    return {"ter": ter, "kar": kar, "d1": d1, "d2": d2}
+    return {"ter": ter, "kar": kar, "d1": d1, "d2": d2, "clinic": cl}
 
 
 def slot_at(doctor, date, hhmm):

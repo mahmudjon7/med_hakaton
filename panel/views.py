@@ -1,8 +1,13 @@
-"""Klinika paneli: bugungi qabullar, shifokorlar va ularning jadvali, mutaxassisliklar."""
+"""Klinika paneli: qabullar, shifokorlar va ularning jadvali, mutaxassisliklar.
+
+Har so'rov bitta klinikaga bog'langan (request.clinic): klinika admini faqat o'z klinikasini ko'radi,
+platforma egasi (superuser) esa /super/ dan tanlangan klinikaga "kiradi".
+"""
 import datetime as dt
+from functools import wraps
 
 from django.contrib import messages
-from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth.views import redirect_to_login
 from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,13 +16,61 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.exports import bookings_csv_response
-from core.models import WEEKDAY_CHOICES, Booking, Doctor, Slot, Specialty
+from core.models import WEEKDAY_CHOICES, Booking, Clinic, Doctor, Slot, Specialty
 from core.services import scheduling
 
 from .forms import DoctorForm, SpecialtyForm
 
-staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url="panel:login")
 WEEKDAYS = dict(WEEKDAY_CHOICES)
+SESSION_CLINIC = "super_clinic_id"
+
+
+def get_user_clinic(request):
+    """Foydalanuvchi hozir ishlayotgan klinika yoki None."""
+    user = request.user
+    if not user.is_authenticated or not user.is_active:
+        return None
+    staff = getattr(user, "clinic_staff", None)
+    if staff is not None:
+        return staff.clinic
+    if user.is_superuser:
+        cid = request.session.get(SESSION_CLINIC)
+        return Clinic.objects.filter(id=cid).first() if cid else None
+    return None
+
+
+def clinic_required(view):
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), reverse("panel:login"))
+        clinic = get_user_clinic(request)
+        if clinic is None:
+            if request.user.is_superuser:
+                return redirect("super:clinics")
+            messages.error(request, "Sizning akkauntingiz hech qaysi klinikaga biriktirilmagan.")
+            return redirect("panel:login")
+        request.clinic = clinic
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+# --- klinika bo'yicha filtrlangan querysetlar ---
+
+def _doctors(request):
+    return Doctor.objects.filter(specialty__clinic=request.clinic)
+
+
+def _bookings(request):
+    return Booking.objects.filter(slot__doctor__specialty__clinic=request.clinic)
+
+
+def _slots(request):
+    return Slot.objects.filter(doctor__specialty__clinic=request.clinic)
+
+
+def _specialties(request):
+    return Specialty.objects.filter(clinic=request.clinic)
 
 
 def _date_param(request, key="date"):
@@ -31,90 +84,94 @@ def _day_label(d):
     return f"{d.strftime('%d.%m.%Y')}, {WEEKDAYS[str(d.weekday())].lower()}"
 
 
-@staff_required
+@clinic_required
 def dashboard(request):
     day = _date_param(request)
     doctor_id = request.GET.get("doctor") or ""
     bookings = (
-        Booking.objects.filter(slot__date=day, status=Booking.ACTIVE)
+        _bookings(request).filter(slot__date=day, status=Booking.ACTIVE)
         .select_related("slot__doctor__specialty")
         .order_by("slot__start_time", "slot__doctor__full_name")
     )
     if doctor_id.isdigit():
         bookings = bookings.filter(slot__doctor_id=int(doctor_id))
     today = timezone.localdate()
-    for d in Doctor.objects.filter(active=True):
+    active_doctors = _doctors(request).filter(active=True)
+    for d in active_doctors:
         scheduling.ensure_schedule(d, max(day, today + dt.timedelta(days=scheduling.SCHEDULE_DAYS_AHEAD - 1)))
     now = scheduling.local_now()
     free_today = [
-        s for s in Slot.objects.filter(date=day, status=Slot.FREE).select_related("doctor")
+        s for s in _slots(request).filter(date=day, status=Slot.FREE).select_related("doctor")
         if scheduling.slot_is_valid(s) and (day > today or (day == today and s.start_time > now.time()))
     ]
     stats = {
         "bookings": bookings.count(),
         "free": len(free_today),
-        "created_today": Booking.objects.filter(created_at__date=today).count(),
-        "upcoming": Booking.objects.filter(status=Booking.ACTIVE, slot__date__gte=today).count(),
+        "created_today": _bookings(request).filter(created_at__date=today).count(),
+        "upcoming": _bookings(request).filter(status=Booking.ACTIVE, slot__date__gte=today).count(),
     }
-    recent = Booking.objects.select_related("slot__doctor__specialty").order_by("-created_at")[:8]
+    recent = _bookings(request).select_related("slot__doctor__specialty").order_by("-created_at")[:8]
     return render(request, "panel/dashboard.html", {
         "day": day, "day_label": _day_label(day), "today": today,
         "prev": day - dt.timedelta(days=1), "next": day + dt.timedelta(days=1),
         "bookings": bookings, "stats": stats, "recent": recent,
-        "doctors": Doctor.objects.filter(active=True), "doctor_id": doctor_id,
+        "doctors": active_doctors, "doctor_id": doctor_id,
     })
 
 
-@staff_required
+@clinic_required
 def live_stamp(request):
     """Panel har necha soniyada so'raydi: qabullar o'zgargan bo'lsa, sahifa yangilanadi."""
-    agg = Booking.objects.aggregate(
+    agg = _bookings(request).aggregate(
         last=Max("id"),
         active=Count("id", filter=Q(status=Booking.ACTIVE)),
         cancelled=Count("id", filter=Q(status=Booking.CANCELLED)),
     )
-    blocked = Slot.objects.filter(status=Slot.BLOCKED).count()
-    return JsonResponse({"stamp": f"{agg['last']}:{agg['active']}:{agg['cancelled']}:{blocked}", "last_id": agg["last"] or 0})
+    blocked = _slots(request).filter(status=Slot.BLOCKED).count()
+    return JsonResponse({"stamp": f"{agg['last']}:{agg['active']}:{agg['cancelled']}:{blocked}",
+                         "last_id": agg["last"] or 0})
 
 
-@staff_required
+@clinic_required
 @require_POST
 def booking_cancel(request, pk):
-    booking = get_object_or_404(Booking, pk=pk, status=Booking.ACTIVE)
-    r = scheduling.cancel_booking(booking_id=booking.id)
+    booking = get_object_or_404(_bookings(request), pk=pk, status=Booking.ACTIVE)
+    r = scheduling.cancel_booking(booking_id=booking.id, clinic=request.clinic)
     if r["ok"]:
-        messages.success(request, f"Qabul bekor qilindi: {booking.patient_name}, {booking.slot.date} {booking.slot.start_time:%H:%M}. Vaqt yana bo'sh.")
+        messages.success(request, f"Qabul bekor qilindi: {booking.patient_name}, {booking.slot.date} "
+                                  f"{booking.slot.start_time:%H:%M}. Vaqt yana bo'sh.")
     else:
         messages.error(request, "Bu qabulni bekor qilib bo'lmadi (vaqti o'tib ketgan bo'lishi mumkin).")
-    return redirect(request.POST.get("next") or "panel:dashboard")
+    nxt = request.POST.get("next") or ""
+    return redirect(nxt if nxt.startswith("/panel/") else "panel:dashboard")
 
 
-@staff_required
+@clinic_required
 def export_csv(request):
     start = _date_param(request, "from")
     end = _date_param(request, "to")
-    qs = Booking.objects.filter(slot__date__range=(min(start, end), max(start, end)))
+    qs = _bookings(request).filter(slot__date__range=(min(start, end), max(start, end)))
     return bookings_csv_response(qs)
 
 
 # --- shifokorlar ---
 
-@staff_required
+@clinic_required
 def doctors(request):
     today = timezone.localdate()
     items = (
-        Doctor.objects.select_related("specialty")
+        _doctors(request).select_related("specialty")
         .annotate(upcoming=Count("slots__bookings", filter=Q(
             slots__bookings__status=Booking.ACTIVE, slots__date__gte=today)))
         .order_by("-active", "specialty__name", "full_name")
     )
-    return render(request, "panel/doctors.html", {"doctors": items, "has_specialties": Specialty.objects.exists()})
+    return render(request, "panel/doctors.html", {"doctors": items})
 
 
-@staff_required
+@clinic_required
 def doctor_form(request, pk=None):
-    doctor = get_object_or_404(Doctor, pk=pk) if pk else None
-    form = DoctorForm(request.POST or None, instance=doctor)
+    doctor = get_object_or_404(_doctors(request), pk=pk) if pk else None
+    form = DoctorForm(request.POST or None, instance=doctor, clinic=request.clinic)
     if request.method == "POST" and form.is_valid():
         doctor = form.save()
         r = scheduling.rebuild_schedule(doctor)
@@ -131,10 +188,10 @@ def doctor_form(request, pk=None):
     return render(request, "panel/doctor_form.html", {"form": form, "doctor": doctor})
 
 
-@staff_required
+@clinic_required
 @require_POST
 def doctor_delete(request, pk):
-    doctor = get_object_or_404(Doctor, pk=pk)
+    doctor = get_object_or_404(_doctors(request), pk=pk)
     if Booking.objects.filter(slot__doctor=doctor).exists():
         upcoming = Booking.objects.filter(
             slot__doctor=doctor, status=Booking.ACTIVE, slot__date__gte=timezone.localdate()).count()
@@ -154,9 +211,9 @@ def doctor_delete(request, pk):
     return redirect("panel:doctors")
 
 
-@staff_required
+@clinic_required
 def doctor_schedule(request, pk):
-    doctor = get_object_or_404(Doctor.objects.select_related("specialty"), pk=pk)
+    doctor = get_object_or_404(_doctors(request).select_related("specialty"), pk=pk)
     day = _date_param(request)
     today = timezone.localdate()
     scheduling.ensure_schedule(doctor, max(day, today + dt.timedelta(days=13)))
@@ -186,10 +243,10 @@ def doctor_schedule(request, pk):
     })
 
 
-@staff_required
+@clinic_required
 @require_POST
 def slot_toggle(request, pk):
-    slot = get_object_or_404(Slot, pk=pk)
+    slot = get_object_or_404(_slots(request), pk=pk)
     if slot.status == Slot.FREE:
         Slot.objects.filter(pk=pk, status=Slot.FREE).update(status=Slot.BLOCKED)
         messages.info(request, f"{slot.start_time:%H:%M} yopildi — bot bu vaqtni taklif qilmaydi.")
@@ -200,10 +257,10 @@ def slot_toggle(request, pk):
     return redirect(f"{url}?date={slot.date.isoformat()}")
 
 
-@staff_required
+@clinic_required
 @require_POST
 def doctor_regenerate(request, pk):
-    doctor = get_object_or_404(Doctor, pk=pk)
+    doctor = get_object_or_404(_doctors(request), pk=pk)
     r = scheduling.rebuild_schedule(doctor)
     messages.success(request, f"Jadval qayta tuzildi: {r['created']} ta yangi vaqt, {r['removed']} ta olib tashlandi.")
     return redirect("panel:doctor_schedule", pk=pk)
@@ -211,16 +268,16 @@ def doctor_regenerate(request, pk):
 
 # --- mutaxassisliklar ---
 
-@staff_required
+@clinic_required
 def specialties(request):
-    items = Specialty.objects.annotate(n=Count("doctors", filter=Q(doctors__active=True)))
+    items = _specialties(request).annotate(n=Count("doctors", filter=Q(doctors__active=True)))
     return render(request, "panel/specialties.html", {"specialties": items})
 
 
-@staff_required
+@clinic_required
 def specialty_form(request, pk=None):
-    spec = get_object_or_404(Specialty, pk=pk) if pk else None
-    form = SpecialtyForm(request.POST or None, instance=spec)
+    spec = get_object_or_404(_specialties(request), pk=pk) if pk else None
+    form = SpecialtyForm(request.POST or None, instance=spec, clinic=request.clinic)
     if request.method == "POST" and form.is_valid():
         spec = form.save()
         messages.success(request, f"{spec.name} saqlandi.")
@@ -228,10 +285,10 @@ def specialty_form(request, pk=None):
     return render(request, "panel/specialty_form.html", {"form": form, "spec": spec})
 
 
-@staff_required
+@clinic_required
 @require_POST
 def specialty_delete(request, pk):
-    spec = get_object_or_404(Specialty, pk=pk)
+    spec = get_object_or_404(_specialties(request), pk=pk)
     if spec.doctors.exists():
         messages.error(request, f"{spec.name} da shifokorlar bor. Avval ularni boshqa mutaxassislikka o'tkazing yoki o'chiring.")
     else:

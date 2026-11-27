@@ -79,22 +79,32 @@
 <body>
 {% if user.is_authenticated %}
 <div class="top"><div class="top-in">
-  <a class="brand" href="{% url 'panel:dashboard' %}">Qabul AI<small>klinika paneli</small></a>
+  {% block brand %}<a class="brand" href="{% url 'panel:dashboard' %}">{% if request.clinic %}{{ request.clinic.name }}{% else %}Qabul AI{% endif %}<small>klinika paneli</small></a>{% endblock %}
   <nav>
+    {% block nav %}
     {% with u=request.resolver_match.url_name %}
     <a href="{% url 'panel:dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Qabullar</a>
     <a href="{% url 'panel:doctors' %}" class="{% if 'doctor' in u %}on{% endif %}">Shifokorlar</a>
     <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
     {% endwith %}
+    {% endblock %}
   </nav>
   <div class="user">
     {{ user.get_username }}
-    {% if user.is_superuser %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
+    {% if user.is_superuser %}<a href="{% url 'super:clinics' %}"><strong>Super panel</strong></a>{% endif %}
     <form class="inline" method="post" action="{% url 'panel:logout' %}">{% csrf_token %}<button class="btn sm">Chiqish</button></form>
   </div>
 </div></div>
 {% endif %}
 <main>
+  {% if request.clinic and not request.clinic.service_ok %}
+  <div class="msgs"><li class="error" style="list-style:none">
+    {% if not request.clinic.active %}Klinika o'chirilgan.{% else %}Obuna muddati {{ request.clinic.paid_until|date:"d.m.Y" }} da tugagan.{% endif %}
+    Bot hozir bemorlarni yozmayapti. Davom ettirish uchun platforma bilan bog'laning.
+  </li></div>
+  {% elif request.clinic.days_left is not None and request.clinic.days_left <= 5 %}
+  <div class="msgs"><li class="warning" style="list-style:none">Obuna {{ request.clinic.paid_until|date:"d.m.Y" }} gacha — {{ request.clinic.days_left }} kun qoldi.</li></div>
+  {% endif %}
   {% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% block content %}{% endblock %}
 </main>

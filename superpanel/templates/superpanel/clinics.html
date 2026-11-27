@@ -1,0 +1,47 @@
+{% extends "superpanel/base.html" %}
+{% load humanize %}
+{% block title %}Klinikalar{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Klinikalar</h1>
+    <p class="sub">Platformaga ulangan klinikalar, obuna holati va ishlatilishi.</p>
+  </div>
+  <a class="btn primary" href="{% url 'super:clinic_new' %}">+ Klinika qo'shish</a>
+</div>
+
+<div class="stats">
+  <div class="card stat"><div class="n">{{ stats.working }} / {{ stats.clinics }}</div><div class="l">ishlayotgan klinikalar</div></div>
+  <div class="card stat"><div class="n">{{ stats.revenue|intcomma }}</div><div class="l">oylik tushum, so'm (to'lovli faollar)</div></div>
+  <div class="card stat"><div class="n">{{ stats.expiring }}</div><div class="l">7 kunda muddati tugaydi</div></div>
+  <div class="card stat"><div class="n">{{ stats.bookings_month }}</div><div class="l">bu oy bot orqali qabullar</div></div>
+</div>
+
+<div class="card" style="padding:0">
+  {% if clinics %}
+  <table>
+    <thead><tr><th>Klinika</th><th>Holat</th><th>To'langan</th><th class="hide-sm">Shifokor</th><th class="hide-sm">Bu oy qabul</th><th class="hide-sm">Bot</th><th></th></tr></thead>
+    <tbody>
+    {% for c in clinics %}
+      <tr>
+        <td style="min-width:150px"><a href="{% url 'super:clinic_detail' c.id %}"><strong>{{ c.name }}</strong></a><br>
+          <span class="muted">{% for s in c.staff.all %}{{ s.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}admin yo'q{% endfor %}</span></td>
+        <td>{% include "superpanel/_status.html" %}</td>
+        <td class="num">{{ c.paid_until|date:"d.m.Y"|default:"—" }}{% if c.monthly_price %}<br><span class="muted">{{ c.monthly_price|intcomma }} so'm/oy</span>{% endif %}</td>
+        <td class="num hide-sm">{{ c.doctors_n }}</td>
+        <td class="num hide-sm">{{ c.bookings_month }}</td>
+        <td class="hide-sm">{% if c.telegram_bot_username %}@{{ c.telegram_bot_username }}{% elif c.telegram_bot_token %}<span class="muted">token bor</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><div class="acts">
+          <form class="inline" method="post" action="{% url 'super:clinic_enter' c.id %}">{% csrf_token %}
+            <button class="btn sm" title="Shu klinika panelini ochish">Panelga kirish</button></form>
+          <form class="inline" method="post" action="{% url 'super:clinic_extend' c.id %}">{% csrf_token %}
+            <button class="btn sm" title="To'langan sanani 1 oyga uzaytirish">+1 oy</button></form>
+          <a class="btn sm" href="{% url 'super:clinic_detail' c.id %}">Sozlash</a>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Hali klinika yo'q. <a href="{% url 'super:clinic_new' %}">Birinchisini qo'shing.</a></div>{% endif %}
+</div>
+{% endblock %}

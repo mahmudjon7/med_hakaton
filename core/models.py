@@ -1,16 +1,73 @@
 import datetime as dt
 
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+
+class Clinic(models.Model):
+    """Platforma mijozi — klinika. Har klinikaning o'z shifokorlari, boti, admini va obunasi bor."""
+
+    name = models.CharField("nomi", max_length=150)
+    slug = models.SlugField("qisqa nom (havola uchun)", max_length=50, unique=True)
+    address = models.CharField("manzil", max_length=250, blank=True)
+    phone = models.CharField("registratura telefoni", max_length=30, blank=True)
+    active = models.BooleanField("faol", default=True)
+    paid_until = models.DateField("to'langan sana (shu kungacha)", null=True, blank=True)
+    monthly_price = models.PositiveIntegerField("oylik narx (so'm)", null=True, blank=True)
+    notes = models.TextField("izoh (faqat platforma uchun)", blank=True)
+    telegram_bot_token = models.CharField("Telegram bot tokeni", max_length=100, blank=True)
+    telegram_bot_username = models.CharField("Telegram bot", max_length=64, blank=True)
+    created_at = models.DateTimeField("qo'shilgan", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "klinika"
+        verbose_name_plural = "klinikalar"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def subscription_ok(self):
+        return self.paid_until is None or self.paid_until >= timezone.localdate()
+
+    @property
+    def service_ok(self):
+        """Bot bemorlarga xizmat qiladimi: klinika faol va obuna muddati o'tmagan."""
+        return self.active and self.subscription_ok
+
+    @property
+    def days_left(self):
+        if self.paid_until is None:
+            return None
+        return (self.paid_until - timezone.localdate()).days
+
+
+class ClinicStaff(models.Model):
+    """Klinika xodimi (admin): faqat o'z klinikasining paneliga kiradi."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="clinic_staff")
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="staff")
+
+    class Meta:
+        verbose_name = "klinika xodimi"
+        verbose_name_plural = "klinika xodimlari"
+
+    def __str__(self):
+        return f"{self.user} @ {self.clinic}"
 
 
 class Specialty(models.Model):
-    name = models.CharField("nomi", max_length=100, unique=True)
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="specialties", verbose_name="klinika")
+    name = models.CharField("nomi", max_length=100)
     required_docs = models.TextField("kerakli hujjatlar", blank=True)
 
     class Meta:
         verbose_name = "mutaxassislik"
         verbose_name_plural = "mutaxassisliklar"
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["clinic", "name"], name="unique_specialty_per_clinic")]
 
     def __str__(self):
         return self.name
@@ -111,6 +168,7 @@ class Booking(models.Model):
 
 
 class Conversation(models.Model):
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="conversations")
     channel = models.CharField(max_length=10)
     external_id = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -124,7 +182,7 @@ class Conversation(models.Model):
     class Meta:
         verbose_name = "suhbat"
         verbose_name_plural = "suhbatlar"
-        unique_together = ("channel", "external_id")
+        unique_together = ("clinic", "channel", "external_id")
 
     def __str__(self):
         return f"{self.channel}:{self.external_id}"

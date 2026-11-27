@@ -4,20 +4,26 @@ import pytest
 from django.contrib.auth.models import User
 from django.utils import timezone
 
-from core.models import Booking, Doctor, Slot, Specialty
+from core.models import Booking, Clinic, ClinicStaff, Doctor, Slot, Specialty
 from core.services import scheduling
 
 
 @pytest.fixture
-def staff(client, db):
-    user = User.objects.create_user("admin_test", password="x-test-pass-123", is_staff=True)
+def clinic(db):
+    return Clinic.objects.create(name="Panel klinika", slug="panel-k", address="Manzil")
+
+
+@pytest.fixture
+def staff(client, clinic):
+    user = User.objects.create_user("admin_test", password="x-test-pass-123")
+    ClinicStaff.objects.create(user=user, clinic=clinic)
     client.force_login(user)
     return user
 
 
 @pytest.fixture
-def spec(db):
-    return Specialty.objects.create(name="Terapevt", required_docs="- Pasport")
+def spec(clinic):
+    return Specialty.objects.create(clinic=clinic, name="Terapevt", required_docs="- Pasport")
 
 
 def doctor_post(spec, **over):
@@ -34,7 +40,7 @@ def test_panel_requires_staff(client, db):
     for url in ["/panel/", "/panel/doctors/", "/panel/specialties/"]:
         r = client.get(url)
         assert r.status_code == 302 and "/panel/login/" in r["Location"]
-    User.objects.create_user("oddiy", password="x-test-pass-123")
+    User.objects.create_user("oddiy", password="x-test-pass-123", is_staff=True)  # klinikaga biriktirilmagan
     client.login(username="oddiy", password="x-test-pass-123")
     assert client.get("/panel/").status_code == 302
 
@@ -130,9 +136,10 @@ def test_cancel_booking_from_dashboard(client, staff, spec):
     assert slot.status == "free" and Booking.objects.get().status == "cancelled"
 
 
-def test_specialty_crud(client, staff, db):
+def test_specialty_crud(client, staff, clinic):
     client.post("/panel/specialties/new/", {"name": "Nevrolog", "required_docs": "- Pasport"})
     s = Specialty.objects.get(name="Nevrolog")
+    assert s.clinic == clinic
     Doctor.objects.create(full_name="Dr. N", specialty=s)
     client.post(f"/panel/specialties/{s.id}/delete/")
     assert Specialty.objects.filter(id=s.id).exists()  # shifokori bor — o'chmaydi
@@ -165,17 +172,19 @@ def test_live_requires_staff(client, db):
     assert client.get("/panel/live/").status_code == 302
 
 
-def test_seed_refuses_when_real_conversations_exist(db):
+def test_seed_refuses_when_real_conversations_exist(clinic):
     from django.core.management import CommandError, call_command
     from core.models import Conversation
-    Conversation.objects.create(channel="telegram", external_id="123")
+    call_command("seed_demo")
+    demo = Clinic.objects.get(slug="demo")
+    Conversation.objects.create(clinic=demo, channel="telegram", external_id="123")
     with pytest.raises(CommandError):
         call_command("seed_demo")
     call_command("seed_demo", "--force")
     assert Booking.objects.exists()
 
 
-def test_doctor_with_new_typed_specialty(client, staff, db):
+def test_doctor_with_new_typed_specialty(client, staff, clinic):
     r = client.post("/panel/doctors/new/", doctor_post(Specialty(name="x"), specialty_name="  nevrolog  "))
     assert r.status_code == 302
     d = Doctor.objects.get()
@@ -190,11 +199,11 @@ def test_doctor_form_shows_specialty_suggestions(client, staff, spec):
     assert 'list="specialty-list"' in page and '<option value="Terapevt">' in page
 
 
-def test_bot_lists_only_staffed_specialties(db):
+def test_bot_lists_only_staffed_specialties(clinic):
     from core.services.tools import dispatch
-    empty = Specialty.objects.create(name="Bo'sh")
+    empty = Specialty.objects.create(clinic=clinic, name="Bo'sh")
     assert dispatch("list_specialties", {}, {})["specialties"] == []
-    staffed = Specialty.objects.create(name="LOR")
+    staffed = Specialty.objects.create(clinic=clinic, name="LOR")
     Doctor.objects.create(full_name="Dr. L", specialty=staffed)
     assert dispatch("list_specialties", {}, {})["specialties"] == [{"id": staffed.id, "name": "LOR"}]
     assert empty.id not in [x["id"] for x in dispatch("list_specialties", {}, {})["specialties"]]

@@ -1,0 +1,5 @@
+{% if not c.active %}<span class="pill st-bad">to'xtatilgan</span>
+{% elif not c.subscription_ok %}<span class="pill st-bad">muddati o'tgan</span>
+{% elif c.paid_until is None %}<span class="pill st-free">sinov (cheklovsiz)</span>
+{% elif c.days_left <= 7 %}<span class="pill st-warn">{{ c.days_left }} kun qoldi</span>
+{% else %}<span class="pill st-ok">faol</span>{% endif %}

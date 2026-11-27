@@ -74,11 +74,11 @@ def test_full_booking_flow(clinic, now):
         text("Yozildingiz!"),
     ])
     svc = ChatService(llm=llm)
-    assert "Ismingiz" in svc.handle("web", "u" * 20, "salom", now=now)["reply"]
-    svc.handle("web", "u" * 20, "Ali Valiyev, 90 123 45 67. Boshim og'riyapti", now=now)
-    r = svc.handle("web", "u" * 20, "seshanba soat 10 da", now=now)
+    assert "Ismingiz" in svc.handle(clinic["clinic"], "web", "u" * 20, "salom", now=now)["reply"]
+    svc.handle(clinic["clinic"], "web", "u" * 20, "Ali Valiyev, 90 123 45 67. Boshim og'riyapti", now=now)
+    r = svc.handle(clinic["clinic"], "web", "u" * 20, "seshanba soat 10 da", now=now)
     assert r["booking"] is None
-    r = svc.handle("web", "u" * 20, "ha", now=now)
+    r = svc.handle(clinic["clinic"], "web", "u" * 20, "ha", now=now)
 
     assert r["reply"] == "Yozildingiz!"
     assert r["booking"]["time"] == "10:00" and r["booking"]["date"] == TUESDAY
@@ -93,19 +93,19 @@ def test_full_booking_flow(clinic, now):
 
 def test_tool_loop_limit(clinic, now):
     llm = FakeLLM([call("list_specialties")] * (MAX_TOOL_ITERATIONS + 2))
-    r = ChatService(llm=llm).handle("web", "x" * 20, "salom", now=now)
+    r = ChatService(llm=llm).handle(clinic["clinic"], "web", "x" * 20, "salom", now=now)
     assert len(llm.requests) == MAX_TOOL_ITERATIONS
     assert r["reply"] == FALLBACK_TECH
 
 
 def test_llm_error_returns_polite_message(clinic, now):
-    r = ChatService(llm=FakeLLM([LLMError("boom")])).handle("web", "y" * 20, "salom", now=now)
+    r = ChatService(llm=FakeLLM([LLMError("boom")])).handle(clinic["clinic"], "web", "y" * 20, "salom", now=now)
     assert r == {"reply": FALLBACK_TECH, "booking": None}
 
 
 def test_bad_tool_args_are_returned_to_model(clinic, now):
     llm = FakeLLM([call("find_free_slots", specialty_id=clinic["ter"].id, date="ertaga"), text("Qaysi sana?")])
-    r = ChatService(llm=llm).handle("web", "z" * 20, "ertaga", now=now)
+    r = ChatService(llm=llm).handle(clinic["clinic"], "web", "z" * 20, "ertaga", now=now)
     assert r["reply"] == "Qaysi sana?"
     assert last_tool_result(llm.requests[1][0])["error"] == "invalid_arguments"
 
@@ -114,9 +114,9 @@ def test_history_is_limited_and_starts_with_user_text(clinic, now, settings):
     settings.CHAT_HISTORY_LIMIT = 3
     llm = FakeLLM([text("1"), call("list_specialties"), text("2"), text("3")])
     svc = ChatService(llm=llm)
-    svc.handle("web", "h" * 20, "birinchi", now=now)
-    svc.handle("web", "h" * 20, "ikkinchi", now=now)
-    svc.handle("web", "h" * 20, "uchinchi", now=now)
+    svc.handle(clinic["clinic"], "web", "h" * 20, "birinchi", now=now)
+    svc.handle(clinic["clinic"], "web", "h" * 20, "ikkinchi", now=now)
+    svc.handle(clinic["clinic"], "web", "h" * 20, "uchinchi", now=now)
     contents = llm.requests[-1][0]
     assert contents[0].role == "user" and contents[0].parts[0].text
     assert contents[-1].parts[0].text == "uchinchi"
@@ -127,8 +127,8 @@ def test_history_is_limited_and_starts_with_user_text(clinic, now, settings):
 
 def test_conversations_are_separated_by_channel(clinic, now):
     svc = ChatService(llm=FakeLLM([text("a"), text("b")]))
-    svc.handle("web", "same_id_1234567890", "salom", now=now)
-    svc.handle("telegram", "same_id_1234567890", "salom", now=now)
+    svc.handle(clinic["clinic"], "web", "same_id_1234567890", "salom", now=now)
+    svc.handle(clinic["clinic"], "telegram", "same_id_1234567890", "salom", now=now)
     assert Conversation.objects.count() == 2
 
 
@@ -188,23 +188,26 @@ def fake_service(monkeypatch):
         def __init__(self):
             self.calls = []
 
-        def handle(self, channel, user_id, text):
-            self.calls.append((channel, user_id, text))
+        def handle(self, clinic, channel, user_id, text):
+            self.calls.append((clinic.slug, channel, user_id, text))
             return {"reply": "javob", "booking": None}
 
+    from core.models import Clinic
+    Clinic.objects.create(name="API klinika", slug="api")
     svc = Svc()
     monkeypatch.setattr("core.views.get_service", lambda: svc)
     return svc
 
 
 def post(client, body, **headers):
+    body = {"clinic": "api", **body}
     return client.post("/api/chat", data=json.dumps(body), content_type="application/json", **headers)
 
 
 def test_api_web_ok(client, db, fake_service):
     r = post(client, {"channel": "web", "user_id": "a" * 32, "text": " salom "})
     assert r.status_code == 200 and r.json() == {"reply": "javob", "booking": None}
-    assert fake_service.calls == [("web", "a" * 32, "salom")]
+    assert fake_service.calls == [("api", "web", "a" * 32, "salom")]
 
 
 def test_api_telegram_requires_secret(client, db, fake_service, settings):
@@ -235,14 +238,18 @@ def test_api_rate_limit(client, db, fake_service, settings):
 
 
 def test_chat_page_renders(client, db):
-    r = client.get("/chat/")
-    assert r.status_code == 200 and b"/api/chat" in r.content
+    from core.models import Clinic
+    Clinic.objects.create(name="Shifo Med", slug="shifo")
+    r = client.get("/c/shifo/chat/")
+    assert r.status_code == 200 and b"/api/chat" in r.content and "Shifo Med" in r.content.decode()
+    assert client.get("/chat/")["Location"] == "/c/shifo/chat/"
+    assert client.get("/c/yoq/chat/").status_code == 404
 
 
 def test_missing_gemini_key_gives_polite_reply(clinic, now, settings):
     settings.GEMINI_API_KEY = ""
     settings.GEMINI_MODEL = "test-model"
-    r = ChatService().handle("web", "k" * 20, "salom", now=now)
+    r = ChatService().handle(clinic["clinic"], "web", "k" * 20, "salom", now=now)
     assert r["reply"] == FALLBACK_TECH
 
 
@@ -258,10 +265,10 @@ def test_book_without_confirmation_is_blocked(clinic, now):
     llm = FakeLLM([call("book_slot", **args), text("Yozib qo'yaymi?"),
                    call("book_slot", **args), text("Yozildingiz")])
     svc = ChatService(llm=llm)
-    r = svc.handle("web", "c" * 20, "seshanba 10:00 ga yozing", now=now)
+    r = svc.handle(clinic["clinic"], "web", "c" * 20, "seshanba 10:00 ga yozing", now=now)
     assert r["booking"] is None and not Booking.objects.exists()
     assert last_tool_result(llm.requests[1][0])["error"] == "confirmation_required"
-    r = svc.handle("web", "c" * 20, "ha", now=now)
+    r = svc.handle(clinic["clinic"], "web", "c" * 20, "ha", now=now)
     assert r["booking"]["time"] == "10:00" and Booking.objects.count() == 1
 
 
@@ -269,7 +276,7 @@ def test_prepare_and_book_in_same_turn_is_blocked(clinic, now):
     slot = _tuesday_slot(clinic)
     args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
     llm = FakeLLM([call("prepare_booking", **args), call("book_slot", **args), text("Tasdiqlaysizmi?")])
-    r = ChatService(llm=llm).handle("web", "d" * 20, "yozing", now=now)
+    r = ChatService(llm=llm).handle(clinic["clinic"], "web", "d" * 20, "yozing", now=now)
     assert r["booking"] is None and not Booking.objects.exists()
 
 
@@ -279,8 +286,8 @@ def test_confirmation_is_bound_to_prepared_slot(clinic, now):
     llm = FakeLLM([call("prepare_booking", slot_id=a.id, patient_name="Ali", phone="901234567"), text("10:00?"),
                    call("book_slot", slot_id=b.id, patient_name="Ali", phone="901234567"), text("11:00?")])
     svc = ChatService(llm=llm)
-    svc.handle("web", "e" * 20, "10:00", now=now)
-    r = svc.handle("web", "e" * 20, "ha", now=now)
+    svc.handle(clinic["clinic"], "web", "e" * 20, "10:00", now=now)
+    r = svc.handle(clinic["clinic"], "web", "e" * 20, "ha", now=now)
     assert r["booking"] is None and not Booking.objects.exists()
 
 
@@ -290,7 +297,7 @@ def test_prepare_booking_reports_taken_slot_and_bad_phone(clinic, now):
     slot.save()
     llm = FakeLLM([call("prepare_booking", slot_id=slot.id, patient_name="Ali", phone="901234567"),
                    call("prepare_booking", slot_id=slot.id, patient_name="Ali", phone="123"), text("ok")])
-    ChatService(llm=llm).handle("web", "f" * 20, "10:00", now=now)
+    ChatService(llm=llm).handle(clinic["clinic"], "web", "f" * 20, "10:00", now=now)
     assert last_tool_result(llm.requests[1][0])["error"] == "slot_taken"
     assert last_tool_result(llm.requests[2][0])["error"] == "invalid_phone"
 
@@ -299,9 +306,9 @@ def test_phone_is_remembered_from_text_and_put_in_prompt(clinic, now, settings):
     settings.CHAT_HISTORY_LIMIT = 2
     llm = FakeLLM([text("ok")] * 6)
     svc = ChatService(llm=llm)
-    svc.handle("web", "m" * 20, "raqamim +998 94 027 76 47", now=now)
+    svc.handle(clinic["clinic"], "web", "m" * 20, "raqamim +998 94 027 76 47", now=now)
     for t in ("terapevt", "Ad6145252", "1-dekabr", "9:00"):
-        svc.handle("web", "m" * 20, t, now=now)
+        svc.handle(clinic["clinic"], "web", "m" * 20, t, now=now)
     conv = Conversation.objects.get(external_id="m" * 20)
     assert conv.patient_phone == "+998940277647"  # pasportga o'xshash matn telefonni almashtirmadi
     prompt = llm.requests[-1][1]
@@ -313,9 +320,9 @@ def test_save_patient_info_tool(clinic, now):
     llm = FakeLLM([call("save_patient_info", name="Muhammadrizo", phone="94 027 76 47"), text("Rahmat"),
                    call("save_patient_info", phone="Ad6145252"), text("Xato")])
     svc = ChatService(llm=llm)
-    svc.handle("web", "p" * 20, "Muhammadrizo 940277647", now=now)
+    svc.handle(clinic["clinic"], "web", "p" * 20, "Muhammadrizo 940277647", now=now)
     assert "Ism: Muhammadrizo" in llm.requests[1][1]  # keyingi chaqiruvda prompt yangilandi
-    svc.handle("web", "p" * 20, "Ad6145252", now=now)
+    svc.handle(clinic["clinic"], "web", "p" * 20, "Ad6145252", now=now)
     assert last_tool_result(llm.requests[3][0])["error"] == "invalid_phone"
     conv = Conversation.objects.get(external_id="p" * 20)
     assert (conv.patient_name, conv.patient_phone) == ("Muhammadrizo", "+998940277647")
@@ -347,8 +354,8 @@ def test_all_models_exhausted_raises():
 def test_failed_turn_is_removed_from_history(clinic, now):
     llm = FakeLLM([text("Yozib qo'yaymi?"), call("list_specialties"), LLMError("429"), text("Yozildi")])
     svc = ChatService(llm=llm)
-    svc.handle("web", "q" * 20, "10:00 ga", now=now)
-    assert svc.handle("web", "q" * 20, "ha", now=now)["reply"] == FALLBACK_TECH
-    svc.handle("web", "q" * 20, "ha", now=now)
+    svc.handle(clinic["clinic"], "web", "q" * 20, "10:00 ga", now=now)
+    assert svc.handle(clinic["clinic"], "web", "q" * 20, "ha", now=now)["reply"] == FALLBACK_TECH
+    svc.handle(clinic["clinic"], "web", "q" * 20, "ha", now=now)
     texts = [p.text for c in llm.requests[-1][0] for p in c.parts if p.text]
     assert texts == ["10:00 ga", "Yozib qo'yaymi?", "ha"]  # ikki marta "ha" emas

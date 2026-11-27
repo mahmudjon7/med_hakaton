@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Qabul AI — klinikaga yozilish</title>
+<title>{{ clinic.name }} — qabulga yozilish</title>
 <style>
   :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2730; --muted:#6b7784; --accent:#0f7b6c; --me:#0f7b6c; --bot:#eef1f4; }
   * { box-sizing:border-box; }
@@ -29,7 +29,7 @@
 <body>
 <div class="app">
   <header>
-    <h1>Qabul AI</h1>
+    <h1>{{ clinic.name }}</h1>
     <p>Klinikaga yozilish yordamchisi. Tashxis qo'yilmaydi. Shoshilinch holatda: 103.</p>
   </header>
   <div id="log" aria-live="polite"></div>
@@ -40,7 +40,8 @@
 </div>
 <script>
 (function () {
-  var KEY = "qabul_ai_session", HIST = "qabul_ai_history";
+  var CLINIC = "{{ clinic.slug|escapejs }}";
+  var KEY = "qabul_ai_session_" + CLINIC, HIST = "qabul_ai_history_" + CLINIC;
   var memory = {};
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } }
   function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { memory[k] = v; } }
@@ -76,7 +77,7 @@
     try {
       var r = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel: "web", user_id: userId, text: text })
+        body: JSON.stringify({ clinic: CLINIC, channel: "web", user_id: userId, text: text })
       });
       var data = await r.json().catch(function () { return {}; });
       wait.remove();

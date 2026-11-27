@@ -296,10 +296,12 @@ def book_slot(slot_id, patient_name, phone, channel="web", now=None):
     }
 
 
-def cancel_booking(booking_id=None, phone=None, now=None):
-    """Qabulni bekor qiladi va slotni bo'shatadi (booking_id yoki telefon bo'yicha)."""
+def cancel_booking(booking_id=None, phone=None, now=None, clinic=None):
+    """Qabulni bekor qiladi va slotni bo'shatadi (booking_id yoki telefon bo'yicha; klinika ichida)."""
     now = local_now(now)
     qs = Booking.objects.select_related("slot").filter(status=Booking.ACTIVE)
+    if clinic is not None:
+        qs = qs.filter(slot__doctor__specialty__clinic=clinic)
     if booking_id is not None:
         qs = qs.filter(id=booking_id)
     elif phone:

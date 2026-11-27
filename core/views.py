@@ -5,16 +5,18 @@ import re
 
 from django.conf import settings
 from django.core.cache import cache
-from django.http import JsonResponse
-from django.shortcuts import render
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from core.models import Clinic
 from core.services.chat import ChatService
 
 log = logging.getLogger(__name__)
 
 USER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+SLUG_RE = re.compile(r"^[-a-zA-Z0-9_]{1,50}$")
 WEB_USER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")  # veb: tasodifiy UUID, taxmin qilib bo'lmaydi
 
 _service = None
@@ -55,11 +57,13 @@ def api_chat(request):
     channel = body.get("channel")
     user_id = str(body.get("user_id") or "")
     text = body.get("text")
+    slug = str(body.get("clinic") or "")
+    clinic = Clinic.objects.filter(slug=slug).first() if SLUG_RE.match(slug) else None
+    if clinic is None:
+        return _error("Klinika topilmadi", 404)
 
     if channel == "telegram":
-        secret = settings.BOT_SHARED_SECRET
-        given = request.headers.get("X-Bot-Secret", "")
-        if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
+        if not _bot_secret_ok(request):
             return _error("Ruxsat yo'q", 403)
         if not USER_ID_RE.match(user_id):
             return _error("user_id noto'g'ri", 400)
@@ -76,14 +80,40 @@ def api_chat(request):
         return _error(f"Xabar juda uzun ({settings.CHAT_MAX_TEXT} belgidan oshmasin)", 400)
 
     ip = request.META.get("REMOTE_ADDR", "?")
-    if _rate_limited(f"{channel}:{user_id}") or (channel == "web" and _rate_limited(f"ip:{ip}")):
+    if _rate_limited(f"{clinic.id}:{channel}:{user_id}") or (channel == "web" and _rate_limited(f"ip:{ip}")):
         return _error("Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring", 429)
 
-    result = get_service().handle(channel, user_id, text)
+    result = get_service().handle(clinic, channel, user_id, text)
     return JsonResponse(result)
+
+
+def _bot_secret_ok(request):
+    secret = settings.BOT_SHARED_SECRET
+    given = request.headers.get("X-Bot-Secret", "")
+    return bool(secret) and hmac.compare_digest(given.encode(), secret.encode())
+
+
+@require_GET
+def api_bots(request):
+    """Bot jarayoni uchun: qaysi klinikalarning boti ishlashi kerak (token faqat maxfiy kalit bilan)."""
+    if not _bot_secret_ok(request):
+        return _error("Ruxsat yo'q", 403)
+    bots = [{"clinic": c.slug, "name": c.name, "token": c.telegram_bot_token}
+            for c in Clinic.objects.exclude(telegram_bot_token="").order_by("id")]
+    return JsonResponse({"bots": bots})
 
 
 @require_GET
 @ensure_csrf_cookie
+def clinic_chat_page(request, slug):
+    clinic = get_object_or_404(Clinic, slug=slug)
+    return render(request, "chat.html", {"clinic": clinic})
+
+
+@require_GET
 def chat_page(request):
-    return render(request, "chat.html")
+    """Eski /chat/ havolasi: birinchi faol klinikaga yo'naltiradi."""
+    clinic = Clinic.objects.filter(active=True).order_by("id").first()
+    if clinic is None:
+        raise Http404("Klinika yo'q")
+    return redirect("clinic_chat_page", slug=clinic.slug)

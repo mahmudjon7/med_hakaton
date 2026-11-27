@@ -41,9 +41,10 @@ class DoctorForm(forms.ModelForm):
             "lunch_start": "Tushlik bo'lmasa, ikkalasini bo'sh qoldiring.",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, clinic, **kwargs):
         super().__init__(*args, **kwargs)
-        self.specialty_names = list(Specialty.objects.values_list("name", flat=True))
+        self.clinic = clinic
+        self.specialty_names = list(Specialty.objects.filter(clinic=clinic).values_list("name", flat=True))
         if self.instance and self.instance.pk:
             self.initial["work_days"] = [str(d) for d in sorted(self.instance.workdays)]
             self.initial["specialty_name"] = self.instance.specialty.name
@@ -58,9 +59,9 @@ class DoctorForm(forms.ModelForm):
 
     def save(self, commit=True):
         name = self.cleaned_data["specialty_name"]
-        spec = Specialty.objects.filter(name__iexact=name).first()
+        spec = Specialty.objects.filter(clinic=self.clinic, name__iexact=name).first()
         if spec is None:
-            spec = Specialty.objects.create(name=name, required_docs=DEFAULT_DOCS)
+            spec = Specialty.objects.create(clinic=self.clinic, name=name, required_docs=DEFAULT_DOCS)
             self.created_specialty = spec
         self.instance.specialty = spec
         return super().save(commit)
@@ -94,6 +95,18 @@ class DoctorForm(forms.ModelForm):
 
 
 class SpecialtyForm(forms.ModelForm):
+    def __init__(self, *args, clinic, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.clinic = clinic
+        self.instance.clinic = clinic
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        qs = Specialty.objects.filter(clinic=self.clinic, name__iexact=name).exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError("Bu mutaxassislik allaqachon bor.")
+        return name
+
     class Meta:
         model = Specialty
         fields = ["name", "required_docs"]

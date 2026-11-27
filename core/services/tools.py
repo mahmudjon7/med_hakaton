@@ -162,9 +162,24 @@ def _str(args, key, max_len=150):
     return val.strip()
 
 
-def _specialty(args):
+def _specialties(ctx):
+    """Faqat shu klinikaning mutaxassisliklari (boshqa klinika ma'lumoti hech qachon ko'rinmaydi)."""
+    qs = Specialty.objects.all()
+    clinic = ctx.get("clinic")
+    return qs.filter(clinic=clinic) if clinic is not None else qs
+
+
+def _slot_in_clinic(slot_id, ctx):
+    qs = Slot.objects.select_related("doctor__specialty")
+    clinic = ctx.get("clinic")
+    if clinic is not None:
+        qs = qs.filter(doctor__specialty__clinic=clinic)
+    return qs.filter(id=slot_id).first()
+
+
+def _specialty(args, ctx):
     sid = _int(args, "specialty_id")
-    spec = Specialty.objects.filter(id=sid).first()
+    spec = _specialties(ctx).filter(id=sid).first()
     if spec is None:
         raise ToolArgError("Bunday mutaxassislik yo'q. list_specialties dan foydalan")
     return spec
@@ -174,19 +189,19 @@ def _specialty(args):
 
 def t_list_specialties(args, ctx):
     # Faqat faol shifokori bor mutaxassisliklar (bo'sh mutaxassislikka yozib bo'lmaydi)
-    specs = Specialty.objects.filter(doctors__active=True).distinct()
+    specs = _specialties(ctx).filter(doctors__active=True).distinct()
     if not specs:
         return {"specialties": [], "message": "Hozircha qabul qiladigan shifokor yo'q. Klinika registraturasiga murojaat qilishni ayt."}
     return {"specialties": [{"id": s.id, "name": s.name} for s in specs]}
 
 
 def t_get_required_docs(args, ctx):
-    spec = _specialty(args)
+    spec = _specialty(args, ctx)
     return {"specialty": spec.name, "docs": spec.required_docs}
 
 
 def t_find_free_slots(args, ctx):
-    spec = _specialty(args)
+    spec = _specialty(args, ctx)
     date = _date(args, "date")
     doctor_id = _int(args, "doctor_id", required=False)
     if doctor_id is not None and not Doctor.objects.filter(id=doctor_id, specialty=spec).exists():
@@ -229,7 +244,7 @@ def t_find_free_slots(args, ctx):
 
 
 def t_find_next_free_days(args, ctx):
-    spec = _specialty(args)
+    spec = _specialty(args, ctx)
     from_date = _date(args, "from_date")
     limit = _int(args, "limit", required=False, lo=1, hi=10) or 5
     days = scheduling.find_next_free_days(spec.id, from_date, limit=limit, now=ctx.get("now"))
@@ -244,7 +259,7 @@ def _request_confirmation(conv, slot_id, name, phone, ctx):
         phone = scheduling.normalize_phone(phone)
     except scheduling.PhoneError:
         return {"ok": False, "error": "invalid_phone"}
-    slot = Slot.objects.select_related("doctor__specialty").filter(id=slot_id).first()
+    slot = _slot_in_clinic(slot_id, ctx)
     if slot is None:
         return {"ok": False, "error": "slot_not_found"}
     now = scheduling.local_now(ctx.get("now"))
@@ -316,11 +331,15 @@ def t_book_slot(args, ctx):
         conv.pending_slot_id = conv.pending_user_msg_id = None
         conv.save(update_fields=["pending_slot_id", "pending_user_msg_id"])
 
+    slot = _slot_in_clinic(slot_id, ctx)
+    if slot is None:
+        return {"ok": False, "error": "slot_not_found"}
     r = scheduling.book_slot(slot_id, name, phone, channel=ctx.get("channel", "web"), now=ctx.get("now"))
     if r["ok"]:
-        spec = Specialty.objects.filter(name=r["specialty"]).first()
+        spec = slot.doctor.specialty
+        clinic = ctx.get("clinic")
         r["weekday"] = WEEKDAYS_UZ[dt.date.fromisoformat(r["date"]).weekday()]
-        r["address"] = settings.CLINIC_ADDRESS
+        r["address"] = (clinic.address if clinic is not None and clinic.address else settings.CLINIC_ADDRESS)
         r["docs"] = spec.required_docs if spec else ""
         log.info("Booking #%s: slot=%s phone=%s", r["booking_id"], slot_id, scheduling.mask_phone(r["phone"]))
     return r
@@ -331,7 +350,7 @@ def t_cancel_booking(args, ctx):
     phone = args.get("phone")
     if booking_id is None and not phone:
         raise ToolArgError("booking_id yoki phone kerak")
-    return scheduling.cancel_booking(booking_id=booking_id, phone=phone, now=ctx.get("now"))
+    return scheduling.cancel_booking(booking_id=booking_id, phone=phone, now=ctx.get("now"), clinic=ctx.get("clinic"))
 
 
 TOOLS = {

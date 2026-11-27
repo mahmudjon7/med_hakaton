@@ -1,0 +1,30 @@
+{% extends "superpanel/base.html" %}
+{% block title %}Yangi klinika{% endblock %}
+{% block content %}
+<p><a href="{% url 'super:clinics' %}">← Klinikalar</a></p>
+<h1>Yangi klinika</h1>
+<p class="sub">Klinika, uning boti va paneliga kiradigan admin bir vaqtda yaratiladi. Parol keyingi sahifada bir marta ko'rsatiladi.</p>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {% csrf_token %}
+  {% include "superpanel/_clinic_fields.html" %}
+  <hr style="border:0; border-top:1px solid var(--line); margin:6px 0 16px">
+  <div class="field{% if admin_form.username.errors %} has-err{% endif %}">
+    <label for="{{ admin_form.username.id_for_label }}">{{ admin_form.username.label }}</label>{{ admin_form.username }}
+    <p class="help">{{ admin_form.username.help_text }}</p>
+    {% for e in admin_form.username.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+  <div class="row"><button class="btn primary">Klinikani qo'shish</button><a class="btn" href="{% url 'super:clinics' %}">Bekor qilish</a></div>
+</form>
+<script>
+  // Nomdan qisqa nom (slug) taklif qilish
+  (function () {
+    var n = document.getElementById("id_name"), s = document.getElementById("id_slug"), touched = !!s.value;
+    s.addEventListener("input", function () { touched = true; });
+    n.addEventListener("input", function () {
+      if (touched) return;
+      s.value = n.value.toLowerCase().replace(/[o|g][‘'ʻ`]/g, function (m) { return m[0]; })
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+    });
+  })();
+</script>
+{% endblock %}

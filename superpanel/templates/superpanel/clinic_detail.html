@@ -1,0 +1,84 @@
+{% extends "superpanel/base.html" %}
+{% load humanize %}
+{% block title %}{{ clinic.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'super:clinics' %}">← Klinikalar</a></p>
+
+{% if creds %}
+<div class="creds" role="alert">
+  <strong>«{{ creds.clinic }}» admini uchun kirish ma'lumoti — faqat hozir ko'rinadi, nusxalab klinikaga bering:</strong>
+  <dl class="kv" style="margin-top:10px">
+    <dt>Panel</dt><dd>{{ request.scheme }}://{{ request.get_host }}{% url 'panel:login' %}</dd>
+    <dt>Login</dt><dd><code>{{ creds.username }}</code></dd>
+    <dt>Parol</dt><dd><code>{{ creds.password }}</code></dd>
+  </dl>
+</div>
+{% endif %}
+
+<div class="head">
+  <div>
+    <h1>{{ clinic.name }} {% with c=clinic %}{% include "superpanel/_status.html" %}{% endwith %}</h1>
+    <p class="sub">Qo'shilgan: {{ clinic.created_at|date:"d.m.Y" }}{% if clinic.paid_until %} · to'langan: {{ clinic.paid_until|date:"d.m.Y" }} gacha{% endif %}</p>
+  </div>
+  <div class="row">
+    <form class="inline" method="post" action="{% url 'super:clinic_enter' clinic.id %}">{% csrf_token %}<button class="btn">Panelga kirish</button></form>
+    <form class="inline" method="post" action="{% url 'super:clinic_extend' clinic.id %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}"><button class="btn primary">+1 oy to'landi</button></form>
+    <form class="inline" method="post" action="{% url 'super:clinic_toggle' clinic.id %}"
+          onsubmit="return confirm('{% if clinic.active %}Klinikani to\'xtatasizmi? Bot bemorlarni yozmay qo\'yadi.{% else %}Klinikani yoqasizmi?{% endif %}')">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button class="btn {% if clinic.active %}danger{% endif %}">{% if clinic.active %}To'xtatish{% else %}Yoqish{% endif %}</button></form>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="card stat"><div class="n">{{ stats.doctors }}</div><div class="l">faol shifokorlar</div></div>
+  <div class="card stat"><div class="n">{{ stats.bookings_month }}</div><div class="l">bu oy qabullar</div></div>
+  <div class="card stat"><div class="n">{{ stats.bookings_total }}</div><div class="l">jami qabullar</div></div>
+  <div class="card stat"><div class="n">{{ stats.conversations }}</div><div class="l">suhbatlar (bemorlar)</div></div>
+</div>
+
+<div class="grid2" style="align-items:start; gap:16px">
+  <form method="post" class="card" novalidate>
+    {% csrf_token %}
+    <h2 style="font-size:16px; margin:0 0 14px">Sozlamalar</h2>
+    {% include "superpanel/_clinic_fields.html" %}
+    <button class="btn primary">Saqlash</button>
+  </form>
+
+  <div style="display:grid; gap:16px">
+    <div class="card">
+      <h2 style="font-size:16px; margin:0 0 12px">Bemorlar uchun havolalar</h2>
+      <dl class="kv">
+        <dt>Telegram</dt><dd>{% if clinic.telegram_bot_username %}<a href="https://t.me/{{ clinic.telegram_bot_username }}" target="_blank" rel="noopener">t.me/{{ clinic.telegram_bot_username }}</a>{% else %}<span class="muted">bot tokeni kiritilmagan</span>{% endif %}</dd>
+        <dt>Veb-chat</dt><dd><a href="{{ chat_url }}" target="_blank" rel="noopener">{{ chat_url }}</a></dd>
+      </dl>
+      <p class="help" style="margin-top:10px">Yangi token kiritilgach, bot jarayoni uni 1 daqiqa ichida o'zi ulaydi.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:16px; margin:0 0 12px">Klinika adminlari</h2>
+      {% if admins %}
+      <table style="margin-bottom:12px">
+        {% for s in admins %}
+        <tr><td><strong>{{ s.user.username }}</strong><br><span class="muted" style="font-size:13px">oxirgi kirish: {{ s.user.last_login|date:"d.m.Y H:i"|default:"hali kirmagan" }}</span></td>
+          <td><div class="acts">
+            <form class="inline" method="post" action="{% url 'super:admin_reset' clinic.id s.id %}"
+                  onsubmit="return confirm('{{ s.user.username|escapejs }} uchun yangi parol yaratilsinmi? Eskisi ishlamay qoladi.')">{% csrf_token %}
+              <button class="btn sm">Yangi parol</button></form>
+            <form class="inline" method="post" action="{% url 'super:admin_remove' clinic.id s.id %}"
+                  onsubmit="return confirm('{{ s.user.username|escapejs }} o\'chirilsinmi?')">{% csrf_token %}
+              <button class="btn sm danger">O'chirish</button></form>
+          </div></td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="muted">Admin yo'q.</p>{% endif %}
+      <form method="post" action="{% url 'super:admin_add' clinic.id %}" class="row">
+        {% csrf_token %}
+        <input name="admin-username" placeholder="yangi login" required style="flex:1; font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px">
+        <button class="btn">Admin qo'shish</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
