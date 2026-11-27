@@ -8,3 +8,5 @@
 
 ## Holat
 - **M0** (2026-11-27): modellar, admin (filtr, qidiruv, CSV eksport), `seed_demo` ishlaydi.
+- SQLite: `timeout=20`, `transaction_mode=IMMEDIATE` (parallel yozuvlar kutadi). Test bazasi faylda (`test_db.sqlite3`), chunki xotiradagi shared-cache bazada oqimlar `table is locked` beradi — parallel band qilish testi haqiqiy oqimlar bilan.
+- **M1** (2026-11-27): `scheduling.py` + 32 test yashil, jumladan 8 oqimli parallel band qilish testi (faqat 1 tasi muvaffaqiyatli).

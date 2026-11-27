@@ -57,6 +57,10 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # Parallel yozuvlar navbat kutadi (bot + veb bir vaqtda band qilganda "database is locked" bo'lmasin)
+        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
+        # Test bazasi faylda: haqiqiy parallel band qilish testi uchun (xotiradagi shared-cache lock beradi)
+        "TEST": {"NAME": BASE_DIR / "test_db.sqlite3"},
     }
 }
 
