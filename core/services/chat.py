@@ -46,7 +46,7 @@ def _load_history(conversation):
 
 
 def _save(conversation, role, content):
-    Message.objects.create(
+    return Message.objects.create(
         conversation=conversation, role=role, content=content.model_dump(mode="json", exclude_none=True)
     )
 
@@ -65,10 +65,10 @@ class ChatService:
         conversation, _ = Conversation.objects.get_or_create(channel=channel, external_id=str(user_id))
         history = _load_history(conversation)
         user_content = types.Content(role="user", parts=[types.Part(text=text)])
-        _save(conversation, "user", user_content)
+        user_msg = _save(conversation, "user", user_content)
         contents = history + [user_content]
 
-        ctx = {"channel": channel, "now": now}
+        ctx = {"channel": channel, "now": now, "conversation": conversation, "user_msg_id": user_msg.id}
         system_prompt = build_system_prompt(now)
         booking = None
 

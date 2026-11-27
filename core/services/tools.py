@@ -7,7 +7,7 @@ import logging
 
 from django.conf import settings
 
-from core.models import Doctor, Specialty
+from core.models import Doctor, Slot, Specialty
 from core.services import scheduling
 
 log = logging.getLogger(__name__)
@@ -62,8 +62,27 @@ TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "prepare_booking",
+        "description": (
+            "Band qilishni tayyorlaydi (hali band QILMAYDI): slot bo'shligini va telefonni tekshiradi, "
+            "summary qaytaradi. Bemordan yakuniy tasdiq so'rashdan OLDIN chaqir."
+        ),
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {
+                "slot_id": {"type": "integer"},
+                "patient_name": {"type": "string"},
+                "phone": {"type": "string"},
+            },
+            "required": ["slot_id", "patient_name", "phone"],
+        },
+    },
+    {
         "name": "book_slot",
-        "description": "Slotni band qiladi. FAQAT bemor yakuniy tasdiq bergandan keyin chaqir.",
+        "description": (
+            "Slotni band qiladi. Faqat prepare_booking dan keyin, bemor keyingi xabarida tasdiqlaganda chaqir. "
+            "confirmation_required qaytsa — hali band qilinmagan, tasdiq so'ra."
+        ),
         "parameters_json_schema": {
             "type": "object",
             "properties": {
@@ -201,10 +220,62 @@ def t_find_next_free_days(args, ctx):
     return {"specialty": spec.name, "days": days}
 
 
+def _request_confirmation(conv, slot_id, name, phone, ctx):
+    """Birinchi book_slot chaqiruvi: slotni tekshiradi va bemordan tasdiq so'rashni talab qiladi."""
+    try:
+        phone = scheduling.normalize_phone(phone)
+    except scheduling.PhoneError:
+        return {"ok": False, "error": "invalid_phone"}
+    slot = Slot.objects.select_related("doctor__specialty").filter(id=slot_id).first()
+    if slot is None:
+        return {"ok": False, "error": "slot_not_found"}
+    now = scheduling.local_now(ctx.get("now"))
+    free = [s for s in scheduling.find_free_slots(slot.doctor.specialty_id, slot.date, slot.doctor_id, now=now)
+            if s["slot_id"] == slot_id]
+    if not free:
+        return {"ok": False, "error": "slot_taken"}
+    conv.pending_slot_id = slot_id
+    conv.pending_user_msg_id = ctx.get("user_msg_id")
+    conv.save(update_fields=["pending_slot_id", "pending_user_msg_id"])
+    return {
+        "ok": False,
+        "error": "confirmation_required",
+        "message": "Hali band qilinmadi. Bemorga quyidagini aytib, tasdiq so'ra; 'ha' desa, book_slot ni qayta chaqir.",
+        "summary": {
+            "patient_name": name, "phone": phone, "doctor": slot.doctor.full_name,
+            "specialty": slot.doctor.specialty.name, "date": slot.date.isoformat(),
+            "weekday": WEEKDAYS_UZ[slot.date.weekday()], "time": slot.start_time.strftime("%H:%M"),
+        },
+    }
+
+
+def t_prepare_booking(args, ctx):
+    slot_id = _int(args, "slot_id")
+    name = _str(args, "patient_name")
+    phone = _str(args, "phone", max_len=30)
+    conv = ctx.get("conversation")
+    if conv is None:
+        raise ToolArgError("Suhbat konteksti yo'q")
+    r = _request_confirmation(conv, slot_id, name, phone, ctx)
+    if r["error"] == "confirmation_required":
+        return {"ok": True, "summary": r["summary"],
+                "message": "Bemorga summary ni aytib, tasdiq so'ra. Tasdiqlasa book_slot chaqir."}
+    return r
+
+
 def t_book_slot(args, ctx):
     slot_id = _int(args, "slot_id")
     name = _str(args, "patient_name")
     phone = _str(args, "phone", max_len=30)
+
+    conv = ctx.get("conversation")
+    if conv is not None:  # bemor tasdig'i kodda majburiy
+        confirmed = conv.pending_slot_id == slot_id and conv.pending_user_msg_id != ctx.get("user_msg_id")
+        if not confirmed:
+            return _request_confirmation(conv, slot_id, name, phone, ctx)
+        conv.pending_slot_id = conv.pending_user_msg_id = None
+        conv.save(update_fields=["pending_slot_id", "pending_user_msg_id"])
+
     r = scheduling.book_slot(slot_id, name, phone, channel=ctx.get("channel", "web"), now=ctx.get("now"))
     if r["ok"]:
         spec = Specialty.objects.filter(name=r["specialty"]).first()
@@ -228,6 +299,7 @@ TOOLS = {
     "get_required_docs": t_get_required_docs,
     "find_free_slots": t_find_free_slots,
     "find_next_free_days": t_find_next_free_days,
+    "prepare_booking": t_prepare_booking,
     "book_slot": t_book_slot,
     "cancel_booking": t_cancel_booking,
 }

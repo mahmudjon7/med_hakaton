@@ -55,6 +55,11 @@ def test_full_booking_flow(clinic, now):
     def pick_slot(contents):
         res = last_tool_result(contents)
         captured["slot_id"] = res["requested_time"]["slot"]["slot_id"]
+        return call("prepare_booking", slot_id=captured["slot_id"], patient_name="Ali Valiyev", phone="90 123 45 67")
+
+    def ask_confirm(contents):
+        res = last_tool_result(contents)
+        assert res["ok"] and res["summary"]["time"] == "10:00" and res["summary"]["phone"] == "+998901234567"
         return text("Seshanba 10:00 bo'sh. Yozib qo'yaymi?")
 
     llm = FakeLLM([
@@ -64,6 +69,7 @@ def test_full_booking_flow(clinic, now):
         text("Terapevtga yozamiz. Pasport olib keling. Qaysi kun?"),
         lambda c: call("find_free_slots", specialty_id=clinic["ter"].id, date=TUESDAY, time="10:00"),
         pick_slot,
+        ask_confirm,
         lambda c: call("book_slot", slot_id=captured["slot_id"], patient_name="Ali Valiyev", phone="90 123 45 67"),
         text("Yozildingiz!"),
     ])
@@ -236,3 +242,52 @@ def test_missing_gemini_key_gives_polite_reply(clinic, now, settings):
     settings.GEMINI_MODEL = "test-model"
     r = ChatService().handle("web", "k" * 20, "salom", now=now)
     assert r["reply"] == FALLBACK_TECH
+
+
+def _tuesday_slot(clinic, hhmm="10:00"):
+    h, m = map(int, hhmm.split(":"))
+    return Slot.objects.get(doctor=clinic["d1"], date=TUESDAY, start_time=dt.time(h, m))
+
+
+def test_book_without_confirmation_is_blocked(clinic, now):
+    """Model tasdiqsiz darhol book_slot chaqirsa — band qilinmaydi, tasdiq talab qilinadi."""
+    slot = _tuesday_slot(clinic)
+    args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
+    llm = FakeLLM([call("book_slot", **args), text("Yozib qo'yaymi?"),
+                   call("book_slot", **args), text("Yozildingiz")])
+    svc = ChatService(llm=llm)
+    r = svc.handle("web", "c" * 20, "seshanba 10:00 ga yozing", now=now)
+    assert r["booking"] is None and not Booking.objects.exists()
+    assert last_tool_result(llm.requests[1][0])["error"] == "confirmation_required"
+    r = svc.handle("web", "c" * 20, "ha", now=now)
+    assert r["booking"]["time"] == "10:00" and Booking.objects.count() == 1
+
+
+def test_prepare_and_book_in_same_turn_is_blocked(clinic, now):
+    slot = _tuesday_slot(clinic)
+    args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
+    llm = FakeLLM([call("prepare_booking", **args), call("book_slot", **args), text("Tasdiqlaysizmi?")])
+    r = ChatService(llm=llm).handle("web", "d" * 20, "yozing", now=now)
+    assert r["booking"] is None and not Booking.objects.exists()
+
+
+def test_confirmation_is_bound_to_prepared_slot(clinic, now):
+    """Tasdiq boshqa slot uchun bo'lsa, band qilinmaydi."""
+    a, b = _tuesday_slot(clinic, "10:00"), _tuesday_slot(clinic, "11:00")
+    llm = FakeLLM([call("prepare_booking", slot_id=a.id, patient_name="Ali", phone="901234567"), text("10:00?"),
+                   call("book_slot", slot_id=b.id, patient_name="Ali", phone="901234567"), text("11:00?")])
+    svc = ChatService(llm=llm)
+    svc.handle("web", "e" * 20, "10:00", now=now)
+    r = svc.handle("web", "e" * 20, "ha", now=now)
+    assert r["booking"] is None and not Booking.objects.exists()
+
+
+def test_prepare_booking_reports_taken_slot_and_bad_phone(clinic, now):
+    slot = _tuesday_slot(clinic)
+    slot.status = "booked"
+    slot.save()
+    llm = FakeLLM([call("prepare_booking", slot_id=slot.id, patient_name="Ali", phone="901234567"),
+                   call("prepare_booking", slot_id=slot.id, patient_name="Ali", phone="123"), text("ok")])
+    ChatService(llm=llm).handle("web", "f" * 20, "10:00", now=now)
+    assert last_tool_result(llm.requests[1][0])["error"] == "slot_taken"
+    assert last_tool_result(llm.requests[2][0])["error"] == "invalid_phone"

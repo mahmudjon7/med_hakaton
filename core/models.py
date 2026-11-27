@@ -80,6 +80,9 @@ class Conversation(models.Model):
     channel = models.CharField(max_length=10)
     external_id = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Tasdiq kutilayotgan slot: book_slot faqat bemorning KEYINGI xabaridan keyin bajariladi
+    pending_slot_id = models.IntegerField(null=True, blank=True)
+    pending_user_msg_id = models.IntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = "suhbat"

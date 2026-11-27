@@ -3,9 +3,9 @@
 ## Runtime (mahsulot ichida)
 | Vosita | Model | Nima uchun |
 |---|---|---|
-| Google Gemini API (`google-genai` SDK) | `GEMINI_MODEL` env orqali (aniq nom hali tanlanmagan — AI Studio'dan Flash-Lite sinfi) | Bemor matnini tushunish va tool chaqirish (function calling). Bo'sh vaqt, band qilish, sana va telefon tekshiruvi Python kodida, modelda emas. |
+| Google Gemini API (`google-genai` SDK) | `gemini-3.5-flash-lite` (`GEMINI_MODEL` env orqali) | Bemor matnini tushunish va tool chaqirish (function calling). Bo'sh vaqt, band qilish, sana va telefon tekshiruvi Python kodida, modelda emas. |
 
-Holat (2026-11-27): haqiqiy Gemini API bilan hali sinov o'tkazilmagan; testlar mock model bilan.
+Holat (2026-11-27): haqiqiy Gemini API bilan curl va veb-chat orqali to'liq yozilish oqimi sinaldi. Birlik testlari mock model bilan (API'siz).
 
 ## Ishlab chiqishda
 | Vosita | Nima uchun |
