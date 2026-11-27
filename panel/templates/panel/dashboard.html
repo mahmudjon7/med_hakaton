@@ -1,5 +1,6 @@
 {% extends "panel/base.html" %}
 {% block title %}Qabullar{% endblock %}
+{% block extra_head %}<style>.sec { font-size:16px; margin:0 0 10px; } .sec .muted { font-weight:400; font-size:13px; }</style>{% endblock %}
 {% block content %}
 <div class="head">
   <div>
@@ -20,11 +21,34 @@
 </div>
 
 <div class="stats">
-  <div class="card stat"><div class="n">{{ stats.bookings }}</div><div class="l">shu kungi qabullar</div></div>
-  <div class="card stat"><div class="n">{{ stats.free }}</div><div class="l">shu kuni bo'sh vaqtlar</div></div>
+  <div class="card stat"><div class="n">{{ stats.created_today }}</div><div class="l">bugun yozilganlar (bot + veb)</div></div>
   <div class="card stat"><div class="n">{{ stats.upcoming }}</div><div class="l">oldindagi barcha qabullar</div></div>
-  <div class="card stat"><div class="n">{{ stats.doctors }}</div><div class="l">faol shifokorlar</div></div>
+  <div class="card stat"><div class="n">{{ stats.bookings }}</div><div class="l">{{ day|date:"d.m" }} kungi qabullar</div></div>
+  <div class="card stat"><div class="n">{{ stats.free }}</div><div class="l">{{ day|date:"d.m" }} kuni bo'sh vaqtlar</div></div>
 </div>
+
+<h2 class="sec">Yangi yozilganlar <span class="muted">— qaysi kunga yozilganidan qat'i nazar</span></h2>
+<div class="card" style="padding:0; margin-bottom:24px">
+  {% if recent %}
+  <table>
+    <thead><tr><th>Yozildi</th><th>Bemor</th><th>Telefon</th><th>Qabul</th><th class="hide-sm">Shifokor</th><th class="hide-sm">Kanal</th></tr></thead>
+    <tbody>
+    {% for b in recent %}
+      <tr data-booking-id="{{ b.id }}"{% if b.status == 'cancelled' %} style="opacity:.5"{% endif %}>
+        <td class="num muted">{{ b.created_at|date:"d.m H:i" }}</td>
+        <td>{{ b.patient_name }}{% if b.status == 'cancelled' %} <span class="pill off">bekor</span>{% endif %}</td>
+        <td class="num"><a href="tel:{{ b.phone }}">{{ b.phone }}</a></td>
+        <td class="num"><a href="?date={{ b.slot.date.isoformat }}"><strong>{{ b.slot.date|date:"d.m" }}</strong> {{ b.slot.start_time|time:"H:i" }}</a></td>
+        <td class="hide-sm">{{ b.slot.doctor.full_name }}<br><span class="muted">{{ b.slot.doctor.specialty.name }}</span></td>
+        <td class="hide-sm">{{ b.get_channel_display }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Hali hech kim yozilmagan. Bot yoki veb-chat orqali yozilganlar shu yerda darhol paydo bo'ladi.</div>{% endif %}
+</div>
+
+<h2 class="sec">{{ day_label }} kungi qabullar</h2>
 
 <div class="card" style="padding:0">
   {% if bookings %}

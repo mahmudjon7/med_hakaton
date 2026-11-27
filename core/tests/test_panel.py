@@ -22,7 +22,7 @@ def spec(db):
 
 def doctor_post(spec, **over):
     data = {
-        "full_name": "Dr. Yangi", "specialty": spec.id, "slot_minutes": 20,
+        "full_name": "Dr. Yangi", "specialty_name": spec.name, "slot_minutes": 20,
         "work_start": "09:00", "work_end": "12:00", "lunch_start": "", "lunch_end": "",
         "work_days": ["0", "1", "2", "3", "4", "5", "6"], "active": "on",
     }
@@ -173,3 +173,36 @@ def test_seed_refuses_when_real_conversations_exist(db):
         call_command("seed_demo")
     call_command("seed_demo", "--force")
     assert Booking.objects.exists()
+
+
+def test_doctor_with_new_typed_specialty(client, staff, db):
+    r = client.post("/panel/doctors/new/", doctor_post(Specialty(name="x"), specialty_name="  nevrolog  "))
+    assert r.status_code == 302
+    d = Doctor.objects.get()
+    assert d.specialty.name == "Nevrolog" and "Pasport" in d.specialty.required_docs
+    # mavjud nom katta-kichik harfdan qat'i nazar qayta ishlatiladi
+    client.post("/panel/doctors/new/", doctor_post(Specialty(name="x"), full_name="Dr. Ikki", specialty_name="NEVROLOG"))
+    assert Specialty.objects.count() == 1 and Doctor.objects.count() == 2
+
+
+def test_doctor_form_shows_specialty_suggestions(client, staff, spec):
+    page = client.get("/panel/doctors/new/").content.decode()
+    assert 'list="specialty-list"' in page and '<option value="Terapevt">' in page
+
+
+def test_bot_lists_only_staffed_specialties(db):
+    from core.services.tools import dispatch
+    empty = Specialty.objects.create(name="Bo'sh")
+    assert dispatch("list_specialties", {}, {})["specialties"] == []
+    staffed = Specialty.objects.create(name="LOR")
+    Doctor.objects.create(full_name="Dr. L", specialty=staffed)
+    assert dispatch("list_specialties", {}, {})["specialties"] == [{"id": staffed.id, "name": "LOR"}]
+    assert empty.id not in [x["id"] for x in dispatch("list_specialties", {}, {})["specialties"]]
+
+
+def test_dashboard_shows_recent_bookings_for_other_days(client, staff, spec):
+    client.post("/panel/doctors/new/", doctor_post(spec))
+    day = timezone.localdate() + dt.timedelta(days=5)
+    scheduling.book_slot(Slot.objects.get(date=day, start_time=dt.time(9)).id, "Uzoq Kun Bemor", "+998901234567", "telegram")
+    page = client.get("/panel/").content.decode()  # bugungi kun ochiq
+    assert "Uzoq Kun Bemor" in page and "Yangi yozilganlar" in page

@@ -10,14 +10,26 @@ class TimeInput(forms.TimeInput):
         super().__init__(format="%H:%M", **kw)
 
 
+DEFAULT_DOCS = "- Pasport yoki ID karta"
+
+
 class DoctorForm(forms.ModelForm):
+    # Mutaxassislik erkin yoziladi: ro'yxatda bo'lsa o'shani oladi, bo'lmasa yangisini yaratadi
+    specialty_name = forms.CharField(
+        label="Mutaxassislik", max_length=100,
+        widget=forms.TextInput(attrs={"list": "specialty-list", "autocomplete": "off",
+                                      "placeholder": "Masalan: Nevrolog, LOR, Ginekolog..."}),
+        help_text="Ro'yxatdan tanlang yoki yangisini yozing — yangi mutaxassislik avtomatik qo'shiladi.",
+    )
     work_days = forms.MultipleChoiceField(
         label="Ish kunlari", choices=WEEKDAY_CHOICES, widget=forms.CheckboxSelectMultiple
     )
 
+    field_order = ["full_name", "specialty_name"]
+
     class Meta:
         model = Doctor
-        fields = ["full_name", "specialty", "slot_minutes", "work_start", "work_end",
+        fields = ["full_name", "slot_minutes", "work_start", "work_end",
                   "lunch_start", "lunch_end", "work_days", "active"]
         widgets = {
             "work_start": TimeInput(), "work_end": TimeInput(),
@@ -31,10 +43,27 @@ class DoctorForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.specialty_names = list(Specialty.objects.values_list("name", flat=True))
         if self.instance and self.instance.pk:
             self.initial["work_days"] = [str(d) for d in sorted(self.instance.workdays)]
+            self.initial["specialty_name"] = self.instance.specialty.name
         elif not self.is_bound:
             self.initial.setdefault("work_days", ["0", "1", "2", "3", "4", "5"])
+
+    def clean_specialty_name(self):
+        name = " ".join(self.cleaned_data["specialty_name"].split())
+        if len(name) < 2:
+            raise forms.ValidationError("Mutaxassislik nomini yozing.")
+        return name[:1].upper() + name[1:]
+
+    def save(self, commit=True):
+        name = self.cleaned_data["specialty_name"]
+        spec = Specialty.objects.filter(name__iexact=name).first()
+        if spec is None:
+            spec = Specialty.objects.create(name=name, required_docs=DEFAULT_DOCS)
+            self.created_specialty = spec
+        self.instance.specialty = spec
+        return super().save(commit)
 
     def clean_work_days(self):
         return ",".join(sorted(self.cleaned_data["work_days"]))

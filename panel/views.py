@@ -53,13 +53,14 @@ def dashboard(request):
     stats = {
         "bookings": bookings.count(),
         "free": len(free_today),
-        "doctors": Doctor.objects.filter(active=True).count(),
+        "created_today": Booking.objects.filter(created_at__date=today).count(),
         "upcoming": Booking.objects.filter(status=Booking.ACTIVE, slot__date__gte=today).count(),
     }
+    recent = Booking.objects.select_related("slot__doctor__specialty").order_by("-created_at")[:8]
     return render(request, "panel/dashboard.html", {
         "day": day, "day_label": _day_label(day), "today": today,
         "prev": day - dt.timedelta(days=1), "next": day + dt.timedelta(days=1),
-        "bookings": bookings, "stats": stats,
+        "bookings": bookings, "stats": stats, "recent": recent,
         "doctors": Doctor.objects.filter(active=True), "doctor_id": doctor_id,
     })
 
@@ -113,13 +114,14 @@ def doctors(request):
 @staff_required
 def doctor_form(request, pk=None):
     doctor = get_object_or_404(Doctor, pk=pk) if pk else None
-    if not Specialty.objects.exists():
-        messages.warning(request, "Avval kamida bitta mutaxassislik qo'shing.")
-        return redirect("panel:specialty_new")
     form = DoctorForm(request.POST or None, instance=doctor)
     if request.method == "POST" and form.is_valid():
         doctor = form.save()
         r = scheduling.rebuild_schedule(doctor)
+        new_spec = getattr(form, "created_specialty", None)
+        if new_spec:
+            messages.info(request, f"Yangi mutaxassislik qo'shildi: {new_spec.name}. Bemor olib kelishi kerak bo'lgan "
+                                   "hujjatlarni «Mutaxassisliklar» bo'limida to'ldirishingiz mumkin.")
         messages.success(request, (
             f"{doctor.full_name} saqlandi. Jadval yangilandi: "
             f"{r['created']} ta yangi vaqt, {r['removed']} ta eski bo'sh vaqt olib tashlandi. "

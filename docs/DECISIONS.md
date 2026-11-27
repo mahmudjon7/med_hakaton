@@ -31,3 +31,7 @@
 - **Gemini bepul tarifi: 15 so'rov/daqiqa/model** (jonli sinovda 429). `GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite`: 429 bo'lsa darhol keyingi modelga o'tiladi. Xato bilan tugagan turn tarixdan o'chiriladi (aks holda ikki "ha" ketma-ket qolib, model chalkashdi). Demo/pilot uchun pullik tarif tavsiya etiladi.
 - **Panel jonli yangilanadi:** `/panel/live/` har 10 soniyada so'raladi; qabul qo'shilsa/bekor qilinsa sahifa o'zi yangilanadi, yangi qator yashil bilan ajratiladi. Jonli tekshirildi: bot orqali #362 yozilganda ochiq panel 10 soniya ichida o'zi yangilandi.
 - 99 test yashil.
+- **Panelda bot qabullari "ko'rinmadi"** (2026-11-27): qabullar saqlanayotgan edi, lekin panel faqat tanlangan kunni (standart: bugun) ko'rsatardi. Endi tepada sanadan qat'i nazar "Yangi yozilganlar" (oxirgi 8 ta), "bugun yozilganlar" soni, yangi qabulda toast va tab sarlavhasida `(N)`.
+- **Demo ma'lumot o'chirildi** foydalanuvchi so'rovi bilan: 3 ta `(demo)` shifokor, 602 slot, 94 qabul (5 tasi bot/veb sinov qabullari), ishlatilmagan demo mutaxassisliklar. Avval zaxira: `backups/db_before_demo_delete_20261127_211755.sqlite3` (repoda emas). Foydalanuvchi qo'shgan shifokor "Mahmudjon" saqlandi.
+- **Mutaxassislik erkin yoziladi:** shifokor formasida `specialty_name` (datalist bilan takliflar); mavjud nom katta-kichik harfsiz mos kelsa o'sha olinadi, bo'lmasa yangi mutaxassislik standart hujjat bilan yaratiladi. Bot faqat faol shifokori bor mutaxassisliklarni taklif qiladi.
+- `/` -> `/panel/` yo'naltirish. 103 test yashil.

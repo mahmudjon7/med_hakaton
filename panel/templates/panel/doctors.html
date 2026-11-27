@@ -39,7 +39,7 @@
     </tbody>
   </table>
   {% else %}
-  <div class="empty">Hali shifokor yo'q. {% if has_specialties %}<a href="{% url 'panel:doctor_new' %}">Birinchisini qo'shing.</a>{% else %}<a href="{% url 'panel:specialty_new' %}">Avval mutaxassislik qo'shing.</a>{% endif %}</div>
+  <div class="empty">Hali shifokor yo'q. <a href="{% url 'panel:doctor_new' %}">Birinchisini qo'shing.</a></div>
   {% endif %}
 </div>
 {% endblock %}

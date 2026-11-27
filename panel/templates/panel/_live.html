@@ -9,12 +9,26 @@
   function set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 
   var seen = parseInt(get(KEY) || "0", 10);
-  var maxId = 0;
+  var maxId = 0, fresh = {};
   document.querySelectorAll("[data-booking-id]").forEach(function (row) {
     var id = parseInt(row.getAttribute("data-booking-id"), 10);
-    if (seen && id > seen) row.classList.add("new");
+    if (seen && id > seen) { row.classList.add("new"); fresh[id] = row; }
     if (id > maxId) maxId = id;
   });
+  var freshIds = Object.keys(fresh);
+  if (freshIds.length) {
+    var first = fresh[freshIds[freshIds.length - 1]].innerText.replace(/\s+/g, " ").trim().slice(0, 80);
+    var toast = document.createElement("div");
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = (freshIds.length === 1 ? "Yangi qabul: " : freshIds.length + " ta yangi qabul. Oxirgisi: ") + first;
+    toast.onclick = function () { toast.remove(); };
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.classList.add("hide"); }, 12000);
+    var baseTitle = document.title;
+    document.title = "(" + freshIds.length + ") " + baseTitle;
+    setTimeout(function () { document.title = baseTitle; }, 30000);
+  }
 
   function poll() {
     if (document.hidden) return;

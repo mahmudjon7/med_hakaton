@@ -173,7 +173,11 @@ def _specialty(args):
 # --- tool implementatsiyalari ---
 
 def t_list_specialties(args, ctx):
-    return {"specialties": [{"id": s.id, "name": s.name} for s in Specialty.objects.all()]}
+    # Faqat faol shifokori bor mutaxassisliklar (bo'sh mutaxassislikka yozib bo'lmaydi)
+    specs = Specialty.objects.filter(doctors__active=True).distinct()
+    if not specs:
+        return {"specialties": [], "message": "Hozircha qabul qiladigan shifokor yo'q. Klinika registraturasiga murojaat qilishni ayt."}
+    return {"specialties": [{"id": s.id, "name": s.name} for s in specs]}
 
 
 def t_get_required_docs(args, ctx):
