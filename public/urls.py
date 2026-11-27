@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("k/<slug:slug>/", views.clinic_page, name="clinic"),
     # ochiq API (bemorlar sayti)
+    path("api/public/csrf", api.api_csrf, name="api_csrf"),
     path("api/public/clinics", api.api_clinics, name="api_clinics"),
     path("api/public/c/<slug:slug>", api.api_clinic, name="api_clinic"),
     path("api/public/c/<slug:slug>/days", api.api_days, name="api_days"),

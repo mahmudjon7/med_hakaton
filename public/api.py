@@ -13,6 +13,7 @@ from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from core.models import Booking, Clinic, Doctor, Slot, Specialty
@@ -80,6 +81,13 @@ def _doctor(clinic, request):
         return None
     return Doctor.objects.select_related("specialty").filter(
         id=int(did), active=True, specialty__clinic=clinic).first()
+
+
+@require_GET
+@ensure_csrf_cookie
+def api_csrf(request):
+    """SPA (React) uchun: csrftoken cookie'sini o'rnatadi. Keyin POST da X-CSRFToken sarlavhasi bilan yuboriladi."""
+    return JsonResponse({"ok": True})
 
 
 @require_GET

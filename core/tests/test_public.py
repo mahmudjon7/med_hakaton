@@ -165,3 +165,15 @@ def test_site_booking_appears_in_panel_feed(client, site):
     client.force_login(u)
     page = client.get("/panel/").content.decode()
     assert "Saytdan Kelgan" in page and "Veb-sayt" in page
+
+
+def test_csrf_endpoint_for_spa(site):
+    """React/SPA: /api/public/csrf cookie beradi, shu token bilan book ishlaydi."""
+    c, d = site
+    spa = Client(enforce_csrf_checks=True)
+    assert spa.get("/api/public/csrf").json() == {"ok": True}
+    token = spa.cookies["csrftoken"].value
+    r = spa.post("/api/public/c/sayt/book", data=json.dumps(
+        {"slot_id": tomorrow_slot(d).id, "name": "SPA Bemor", "phone": "901234567"}),
+        content_type="application/json", HTTP_X_CSRFTOKEN=token)
+    assert r.status_code == 200 and r.json()["ok"]
