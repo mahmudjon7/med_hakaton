@@ -158,6 +158,27 @@ Xatolar: `{ "error": "matn" }` — `400` (bo'sh/uzun matn, noto'g'ri `user_id`),
 
 > Javob AI'dan kelgani uchun **1–8 soniya** olishi mumkin. Timeout kamida 60 soniya bo'lsin.
 
+### 6.1.1. Ovozli xabar — `POST /api/voice` (multipart/form-data)
+
+Bemor gapiradi → backend Gemini bilan matnga o'giradi → odatdagi AI suhbat (6.1 bilan bir xil, bir xil `user_id` tarixi).
+
+Maydonlar: `audio` (fayl), `clinic`, `channel` = `"web"`, `user_id`. CSRF kerak emas.
+- Format: **`audio/wav` (16 kHz, mono, 16-bit) — tavsiya** (barcha brauzerlarda bir xil). Qabul qilinadi: wav, ogg, mp3, aac, m4a, flac. `audio/webm` **qabul qilinmaydi** (Gemini uni tushunmaydi) — `MediaRecorder` ning standart webm yozuvini yubormang.
+- Hajm ≤ 4 MB (~1 daqiqa), tavsiya: 60 soniyada avtomatik to'xtatish.
+
+Javob `200`:
+```json
+{ "transcript": "boshim og'riyapti, ertaga kelsam bo'ladimi", "reply": "...", "booking": null }
+```
+`transcript` bo'sh bo'lsa — nutq tushunilmagan, `reply` da "yana gapiring" degan matn bo'ladi. Xatolar 6.1 dagidek `{ "error": "..." }`.
+
+UI talablari (hozirgi namunada bor, `_ai_chat_js.html`):
+- Yozuv maydoni yonida **mikrofon** tugmasi: bosish → yozish boshlanadi (qizil, pulsatsiya, "Tinglayapman… gapiring", taymer, "Bekor"); yana bosish → yuboriladi. 0.8 soniyadan qisqa bo'lsa yubormang.
+- Bemor xabari pufakchasi avval `🎤 Ovozli xabar…`, javob kelgach `🎤 <transcript>` ga almashadi.
+- Mikrofonga ruxsat berilmasa/yo'q bo'lsa — tushunarli izoh, matn bilan yozish ishlashda davom etadi. `getUserMedia` faqat **HTTPS** yoki `localhost` da ishlaydi.
+- **Ovozli javob** (karnay tugmasi): yoqilgan bo'lsa AI javobi `speechSynthesis` bilan o'qiladi. Ovoz tanlash: `uz` → `tr`/`kk`/`az` → `ru` (kirill matn uchun `ru`). Bemor birinchi marta mikrofonni ishlatganda avtomatik yoqiladi (agar o'zi o'chirmagan bo'lsa); holat `localStorage["qabul_ai_speak"]` da. Yangi xabar yoki yozish boshlanganda o'qish to'xtatiladi.
+- Ko'p brauzerlarda o'zbek ovozi yo'q — o'zbekcha matnni boshqa tildagi ovoz o'qiydi (talaffuz mukammal emas). Backendda tabiiy ovoz (Gemini TTS) pullik tarifda qo'shiladi.
+
 ### 6.2. Klinikalar ro'yxati — `GET /api/public/clinics`
 ```json
 { "clinics": [ { "slug": "klinika-1", "name": "Birinchi klinika", "address": "...", "phone": "+998...",
@@ -350,6 +371,7 @@ Testlar (o'zgartirishdan keyin ishga tushiring, hammasi yashil bo'lishi kerak):
 - [ ] `service_ok:false` va "shifokor yo'q" holatlari.
 - [ ] 375px telefonda gorizontal skroll yo'q, chatda yozuv maydoni pastda.
 - [ ] AI/API matnlari faqat `textContent` bilan; sahifa ochilganda AI'ga so'rov ketmaydi.
+- [ ] Mikrofon: yozish holati, WAV yuborish, `🎤 transcript`, ruxsat yo'q holati; karnay — javobni ovozda o'qish.
 - [ ] `pytest` — hammasi yashil.
 
 Savollar bo'yicha: backend dasturchi bilan bog'laning (API o'zgarishi kerak bo'lsa — o'zingiz o'zgartirmang, so'rang).

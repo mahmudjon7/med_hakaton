@@ -14,11 +14,21 @@
     <button type="button">Ertaga bo'sh vaqt bormi?</button>
   </div>
   <form class="ai-form" id="aiForm">
-    <textarea id="aiText" rows="1" maxlength="1000" placeholder="Xabar yozing…" aria-label="Xabar"></textarea>
+    <button class="ai-icon ai-speak" id="aiSpeak" type="button" aria-pressed="false" title="Javobni ovoz chiqarib o'qish" aria-label="Ovozli javob">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <textarea id="aiText" rows="1" maxlength="1000" placeholder="Xabar yozing yoki gapiring…" aria-label="Xabar"></textarea>
+    <div class="ai-rec" id="aiRec" hidden aria-live="polite"><span class="ai-rec-dot" aria-hidden="true"></span><span>Tinglayapman… gapiring</span><b id="aiRecTime">0:00</b>
+      <button type="button" class="ai-rec-cancel" id="aiRecCancel">Bekor</button></div>
+    <button class="ai-icon ai-mic" id="aiMic" type="button" aria-pressed="false" aria-label="Ovozli xabar" title="Bosing va gapiring">
+      <svg class="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <svg class="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+    </button>
     <button class="ai-send" id="aiSend" type="submit" aria-label="Yuborish" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
   </form>
+  <p class="ai-note" id="aiNote" role="status" hidden></p>
   <div class="ai-foot">AI tashxis qo'ymaydi. Shoshilinch holatda: 103</div>
 </div>
 

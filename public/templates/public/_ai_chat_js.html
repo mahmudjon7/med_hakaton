@@ -2,9 +2,9 @@
 (function () {
   var root = document.getElementById("ai"); if (!root) return;
   var CLINIC = root.dataset.clinic, LANDING = root.dataset.mode === "landing";
-  var KEY = "qabul_ai_session_" + CLINIC, HIST = "qabul_ai_history_" + CLINIC;
+  var KEY = "qabul_ai_session_" + CLINIC, HIST = "qabul_ai_history_" + CLINIC, SPEAK = "qabul_ai_speak";
   var GREETING = "Assalomu alaykum! Men «{{ clinic.name|escapejs }}» AI yordamchisiman.\n\n" +
-    "Shikoyatingizni yoki qaysi shifokor kerakligini yozing — mos mutaxassis va bo'sh vaqtni topib, qabulga yozib qo'yaman. " +
+    "Shikoyatingizni yozing yoki mikrofonni bosib gapiring — mos mutaxassis va bo'sh vaqtni topib, qabulga yozib qo'yaman. " +
     "Buning uchun faqat ismingiz va telefon raqamingiz kerak bo'ladi.";
   var memory = {};
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } }
@@ -16,9 +16,9 @@
   var userId = load(KEY);
   if (!userId || !/^[A-Za-z0-9_-]{16,64}$/.test(userId)) { userId = newId(); save(KEY, userId); }
 
-  var log = document.getElementById("aiLog"), form = document.getElementById("aiForm"),
-      input = document.getElementById("aiText"), send = document.getElementById("aiSend"),
-      sugg = document.getElementById("aiSugg");
+  var $ = function (id) { return document.getElementById(id); };
+  var log = $("aiLog"), form = $("aiForm"), input = $("aiText"), send = $("aiSend"), sugg = $("aiSugg"),
+      mic = $("aiMic"), rec = $("aiRec"), recTime = $("aiRecTime"), note = $("aiNote"), speakBtn = $("aiSpeak");
   var history = [], busy = false;
   try { history = JSON.parse(load(HIST) || "[]"); } catch (e) { history = []; }
 
@@ -38,13 +38,18 @@
     log.appendChild(c); scroll();
   }
   function remember(entry) { history.push(entry); history = history.slice(-80); save(HIST, JSON.stringify(history)); }
+  function showNote(text) {
+    if (!note) return;
+    note.textContent = text || ""; note.hidden = !text;
+    if (text) setTimeout(function () { if (note.textContent === text) note.hidden = true; }, 6000);
+  }
   // Landing: suhbat boshlanmaguncha katta savol ko'rinadi; boshlangach — ChatGPT kabi to'liq chat
   function setStarted(on) {
     root.classList.toggle("started", on);
     document.body.classList.toggle("chatting", on && LANDING);
     if (LANDING) {
       input.dataset.ph = input.dataset.ph || input.placeholder;
-      input.placeholder = on ? "Xabar yozing…" : input.dataset.ph;
+      input.placeholder = on ? "Xabar yozing yoki gapiring…" : input.dataset.ph;
     }
     if (sugg) sugg.hidden = on;
   }
@@ -64,28 +69,170 @@
     })();
   }
 
-  async function ask(text) {
-    if (busy || !text.trim()) return;
-    busy = true; setStarted(true); send.disabled = true;
-    if (LANDING) window.scrollTo(0, 0);
-    bubble("me", text); remember({ role: "me", text: text });
-    var r = row("bot"), t = document.createElement("div"); t.className = "ai-msg ai-typing";
-    t.innerHTML = "<span></span><span></span><span></span>"; t.setAttribute("aria-label", "Yozmoqda"); r.appendChild(t); scroll();
-    var data = {};
-    try {
-      var resp = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clinic: CLINIC, channel: "web", user_id: userId, text: text }) });
-      data = await resp.json().catch(function () { return {}; });
-    } catch (e) { data = { reply: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." }; }
-    var reply = data.reply || data.error || "Kechirasiz, texnik nosozlik. Birozdan keyin urinib ko'ring.";
-    t.className = "ai-msg"; t.removeAttribute("aria-label");
-    typeOut(t, reply, function () {
-      remember({ role: "bot", text: reply });
-      if (data.booking) { bookedCard(data.booking); remember({ booking: data.booking }); }
-      busy = false; send.disabled = !input.value.trim(); input.focus();
-    });
+  // --- Javobni ovoz chiqarib o'qish (brauzer TTS; o'zbek ovozi bo'lmasa — eng yaqini) ---
+  var synth = window.speechSynthesis, speakOn = load(SPEAK) === "1";
+  function pickVoice(text) {
+    if (!synth) return null;
+    var vs = synth.getVoices(), cyr = /[а-яёўқғҳ]/i.test(text);
+    var order = cyr ? ["uz", "ru"] : ["uz", "tr", "kk", "az", "ru"];
+    for (var i = 0; i < order.length; i++) {
+      var v = vs.find(function (x) { return (x.lang || "").toLowerCase().indexOf(order[i]) === 0; });
+      if (v) return v;
+    }
+    return null;
+  }
+  function speak(text) {
+    if (!synth || !speakOn || !text) return;
+    synth.cancel();
+    var clean = text.replace(/^\s*-\s+/gm, "").replace(/[✓#*_]/g, "").replace(/\+998\s?/g, "plyus 998 ");
+    var u = new SpeechSynthesisUtterance(clean), v = pickVoice(clean);
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "uz-UZ"; }
+    u.rate = 1;
+    synth.speak(u);
+  }
+  function setSpeak(on, persist) {
+    speakOn = on; if (persist !== false) save(SPEAK, on ? "1" : "0");
+    if (speakBtn) { speakBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      speakBtn.title = on ? "Ovozli javob yoqilgan" : "Javobni ovoz chiqarib o'qish"; }
+    if (!on && synth) synth.cancel();
+  }
+  if (speakBtn) {
+    if (!synth) speakBtn.hidden = true;
+    else speakBtn.addEventListener("click", function () { setSpeak(!speakOn); });
+    setSpeak(speakOn, false);
   }
 
+  // --- Suhbat: matn yoki ovoz ---
+  function startTurn(userText) {
+    busy = true; setStarted(true); send.disabled = true; if (mic) mic.disabled = true;
+    if (synth) synth.cancel();
+    if (LANDING) window.scrollTo(0, 0);
+    var me = bubble("me", userText);
+    var r = row("bot"), t = document.createElement("div"); t.className = "ai-msg ai-typing";
+    t.innerHTML = "<span></span><span></span><span></span>"; t.setAttribute("aria-label", "Yozmoqda"); r.appendChild(t); scroll();
+    return { me: me, bot: t, botRow: r };
+  }
+  function finishTurn(turn, data) {
+    var reply = data.reply || data.error || "Kechirasiz, texnik nosozlik. Birozdan keyin urinib ko'ring.";
+    turn.bot.className = "ai-msg"; turn.bot.removeAttribute("aria-label");
+    speak(reply);
+    typeOut(turn.bot, reply, function () {
+      remember({ role: "bot", text: reply });
+      if (data.booking) { bookedCard(data.booking); remember({ booking: data.booking }); }
+      busy = false; send.disabled = !input.value.trim(); if (mic) mic.disabled = false;
+      if (window.innerWidth > 700) input.focus();
+    });
+  }
+  async function post(url, opts) {
+    try {
+      var resp = await fetch(url, opts);
+      return await resp.json().catch(function () { return {}; });
+    } catch (e) { return { reply: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." }; }
+  }
+
+  async function ask(text) {
+    if (busy || !text.trim()) return;
+    var turn = startTurn(text); remember({ role: "me", text: text });
+    var data = await post("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clinic: CLINIC, channel: "web", user_id: userId, text: text }) });
+    finishTurn(turn, data);
+  }
+
+  async function askVoice(wavBlob) {
+    if (busy) return;
+    var turn = startTurn("🎤 Ovozli xabar…");
+    turn.me.classList.add("ai-voice");
+    var fd = new FormData();
+    fd.append("audio", wavBlob, "voice.wav");
+    fd.append("clinic", CLINIC); fd.append("channel", "web"); fd.append("user_id", userId);
+    var data = await post("/api/voice", { method: "POST", body: fd });
+    var shown = data.transcript ? "🎤 " + data.transcript : "🎤 (ovoz tushunilmadi)";
+    turn.me.textContent = shown; remember({ role: "me", text: shown });
+    finishTurn(turn, data);
+  }
+
+  // --- Mikrofon: WAV (16 kHz, mono) yozib olish — barcha brauzerlarda bir xil ishlaydi ---
+  var MAX_SEC = 60, recState = null;
+  var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+  if (mic && !canRecord) mic.hidden = true;
+
+  function encodeWav(samples, rate) {
+    var buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data");
+    v.setUint32(40, samples.length * 2, true);
+    for (var i = 0, o = 44; i < samples.length; i++, o += 2) {
+      var s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function downsample(chunks, fromRate, toRate) {
+    var len = chunks.reduce(function (n, c) { return n + c.length; }, 0), all = new Float32Array(len), off = 0;
+    chunks.forEach(function (c) { all.set(c, off); off += c.length; });
+    if (fromRate === toRate) return all;
+    var ratio = fromRate / toRate, out = new Float32Array(Math.floor(len / ratio));
+    for (var i = 0; i < out.length; i++) {
+      var start = Math.floor(i * ratio), end = Math.min(len, Math.floor((i + 1) * ratio)), sum = 0;
+      for (var j = start; j < end; j++) sum += all[j];
+      out[i] = sum / Math.max(1, end - start);
+    }
+    return out;
+  }
+  function setRecUI(on) {
+    root.classList.toggle("recording", on);
+    if (rec) rec.hidden = !on;
+    input.hidden = on; send.hidden = on;
+    if (mic) { mic.setAttribute("aria-pressed", on ? "true" : "false");
+      mic.setAttribute("aria-label", on ? "Yozishni tugatib yuborish" : "Ovozli xabar"); }
+  }
+  async function startRec() {
+    if (busy || recState) return;
+    if (synth) synth.cancel();
+    showNote("");
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      showNote(e && e.name === "NotAllowedError"
+        ? "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering yoki yozib yuboring."
+        : "Mikrofon topilmadi yoki band. Yozib yuboring.");
+      return;
+    }
+    var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+    proc.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    src.connect(proc); proc.connect(ctx.destination);
+    var t0 = Date.now();
+    recState = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, t0: t0,
+      timer: setInterval(function () {
+        var s = Math.floor((Date.now() - t0) / 1000);
+        if (recTime) recTime.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        if (s >= MAX_SEC) stopRec(true);
+      }, 250) };
+    if (recTime) recTime.textContent = "0:00";
+    setRecUI(true);
+    // Ovozli suhbat boshlandi: foydalanuvchi o'zi o'chirmagan bo'lsa, javobni ham ovozda o'qiymiz
+    if (synth && load(SPEAK) === null) setSpeak(true);
+  }
+  function stopRec(sendIt) {
+    var st = recState; if (!st) return; recState = null;
+    clearInterval(st.timer);
+    try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
+    st.stream.getTracks().forEach(function (t) { t.stop(); });
+    var rate = st.ctx.sampleRate; st.ctx.close();
+    setRecUI(false);
+    if (!sendIt) return;
+    var secs = (Date.now() - st.t0) / 1000;
+    if (secs < 0.8) { showNote("Juda qisqa. Mikrofonni bosing, gapiring, keyin yana bosing."); return; }
+    askVoice(encodeWav(downsample(st.chunks, rate, 16000), 16000));
+  }
+  if (mic && canRecord) mic.addEventListener("click", function () { recState ? stopRec(true) : startRec(); });
+  var cancelBtn = $("aiRecCancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", function () { stopRec(false); });
+
+  // --- Matn kiritish ---
   function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
   input.addEventListener("input", function () { autosize(); send.disabled = busy || !input.value.trim(); });
   input.addEventListener("keydown", function (e) {
@@ -101,6 +248,7 @@
   document.querySelectorAll("[data-ai-new]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       if (history.length && !confirm("Suhbatni yangidan boshlaysizmi? Yozilgan qabullaringiz bekor bo'lmaydi.")) return;
+      stopRec(false); if (synth) synth.cancel();
       userId = newId(); save(KEY, userId); history = []; save(HIST, "[]"); renderHistory(); input.focus();
     });
   });
