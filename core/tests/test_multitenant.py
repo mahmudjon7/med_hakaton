@@ -230,3 +230,18 @@ def test_prompt_lists_only_staffed_specialties_of_own_clinic(two):
     prompt = llm.requests[0][1]
     assert "faqat shular bor): Terapevt." in prompt
     assert "Nevrolog" not in prompt and "Bo'sh mutaxassislik" not in prompt
+
+
+def test_admin_url_opens_web_admin_panel(client, two):
+    (ca, *_), _ = two
+    r = client.get("/admin/")
+    assert r.status_code == 302 and r["Location"] == "/panel/"           # kirmagan -> panel login orqali
+    assert client.get("/admin")["Location"] == "/admin/"
+    assert client.get("/admin/login/")["Location"] == "/panel/"          # eski Django admin havolalari ham
+    owner = User.objects.create_superuser("boss", password="x-test-pass-123")
+    client.force_login(owner)
+    assert client.get("/admin/")["Location"] == "/super/"
+    assert client.get("/django-admin/").status_code == 200              # texnik admin yangi manzilda
+    login_as(client, ca, "admin_a")
+    assert client.get("/admin/")["Location"] == "/panel/"
+    assert client.get("/django-admin/").status_code == 302              # klinika admini kira olmaydi

@@ -277,7 +277,7 @@ await fetch(`/api/public/c/${slug}/book`, {
 ```
 
 **Production'ga ulash** (buni backend dasturchi qiladi, siz `npm run build` bilan `dist/` berasiz):
-`/`, `/k/<slug>/`, `/c/<slug>/chat/` manzillari React `index.html` ini qaytaradi, `dist/assets/` statik fayl sifatida beriladi. `/api/...`, `/panel/...`, `/super/...`, `/admin/...` — Django'da qoladi.
+`/`, `/k/<slug>/`, `/c/<slug>/chat/` manzillari React `index.html` ini qaytaradi, `dist/assets/` statik fayl sifatida beriladi. `/api/...`, `/admin/`, `/panel/...`, `/super/...`, `/django-admin/...` — Django'da qoladi.
 
 **React'da ham shartlar o'zgarmaydi:** 3–5 va 7-bo'limlar (holatlar, localStorage kalitlari, typewriter, `textContent` — React'da oddiy `{text}` xavfsiz, **`dangerouslySetInnerHTML` ishlatmang**, sahifa ochilganda AI'ga so'rov yubormaslik, mobil).
 

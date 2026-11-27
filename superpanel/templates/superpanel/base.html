@@ -4,7 +4,7 @@
   {% with u=request.resolver_match.url_name %}
   <a href="{% url 'super:clinics' %}" class="{% if u == 'clinics' %}on{% endif %}">Klinikalar</a>
   <a href="{% url 'super:clinic_new' %}" class="{% if u == 'clinic_new' %}on{% endif %}">+ Klinika qo'shish</a>
-  <a href="{% url 'admin:index' %}">Django admin</a>
+  <a href="{% url 'admin:index' %}" title="Django texnik admini — kundalik ish uchun emas">Texnik admin</a>
   {% endwith %}
 {% endblock %}
 {% block extra_head %}<style>

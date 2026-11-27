@@ -39,6 +39,14 @@ def get_user_clinic(request):
     return None
 
 
+def admin_entry(request, rest=""):
+    """/admin — web admin panelga kirish: platforma egasi Super panelga, klinika xodimi klinika paneliga."""
+    user = request.user
+    if user.is_authenticated and user.is_superuser and not hasattr(user, "clinic_staff"):
+        return redirect("super:clinics")
+    return redirect("panel:dashboard")  # kirmagan bo'lsa — panel login sahifasiga o'tadi
+
+
 def clinic_required(view):
     @wraps(view)
     def wrapper(request, *args, **kwargs):
