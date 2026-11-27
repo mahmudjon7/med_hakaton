@@ -1,0 +1,87 @@
+{% extends "panel/base.html" %}
+{% block title %}{{ doctor.full_name }} — jadval{% endblock %}
+{% block extra_head %}<style>
+  .week { display:grid; grid-template-columns:repeat(14, minmax(54px,1fr)); gap:6px; overflow-x:auto; margin-bottom:18px; }
+  .day { border:1px solid var(--line); background:var(--card); border-radius:10px; padding:6px 4px; text-align:center; color:var(--ink); font-size:12px; line-height:1.3; }
+  .day:hover { border-color:var(--accent); text-decoration:none; }
+  .day.on { border-color:var(--accent); background:var(--accent-soft); }
+  .day.rest { opacity:.45; }
+  .day b { display:block; font-size:15px; }
+  .day .f { color:var(--accent); } .day .bk { color:#1f4e8c; }
+  .info { display:flex; gap:18px; flex-wrap:wrap; color:var(--muted); font-size:14px; margin-bottom:16px; }
+  .info b { color:var(--ink); }
+  tr.past td { color:#9aa3ab; }
+</style>{% endblock %}
+{% block content %}
+<p><a href="{% url 'panel:doctors' %}">← Shifokorlar</a></p>
+<div class="head">
+  <div>
+    <h1>{{ doctor.full_name }}</h1>
+    <p class="sub">{{ doctor.specialty.name }}{% if not doctor.active %} · <span class="pill off">faol emas</span>{% endif %}</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="{% url 'panel:doctor_edit' doctor.id %}">Ish vaqtini o'zgartirish</a>
+    <form class="inline" method="post" action="{% url 'panel:doctor_regenerate' doctor.id %}">{% csrf_token %}
+      <button class="btn" title="Keyingi 14 kun uchun bo'sh vaqtlarni qayta tuzadi">Jadvalni yangilash</button></form>
+  </div>
+</div>
+
+<div class="info">
+  <span>Bir bemorga: <b>{{ doctor.slot_minutes }} daqiqa</b></span>
+  <span>Ish vaqti: <b>{{ doctor.work_start|time:"H:i" }}–{{ doctor.work_end|time:"H:i" }}</b></span>
+  {% if doctor.lunch_start %}<span>Tushlik: <b>{{ doctor.lunch_start|time:"H:i" }}–{{ doctor.lunch_end|time:"H:i" }}</b></span>{% endif %}
+  <span>Kunlar: <b>{{ doctor.workdays_display }}</b></span>
+</div>
+
+<nav class="week" aria-label="14 kun">
+  {% for w in week %}
+  <a class="day{% if w.date == day %} on{% endif %}{% if not w.works %} rest{% endif %}" href="?date={{ w.date.isoformat }}">
+    {{ w.wd }}<b>{{ w.date|date:"d" }}</b>
+    {% if w.works %}<span class="f">{{ w.free }} bo'sh</span><br><span class="bk">{{ w.booked }} band</span>{% else %}dam{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+
+<div class="head" style="margin-bottom:10px">
+  <h2 style="font-size:17px; margin:0">{{ day_label }}</h2>
+  <div class="row">
+    <a class="btn sm" href="?date={{ prev.isoformat }}">←</a>
+    <a class="btn sm" href="?date={{ next.isoformat }}">→</a>
+  </div>
+</div>
+
+<div class="card" style="padding:0">
+  {% if slots %}
+  <table>
+    <thead><tr><th>Vaqt</th><th>Holat</th><th>Bemor</th><th></th></tr></thead>
+    <tbody>
+    {% for s in slots %}
+      <tr class="{% if s.past %}past{% endif %}">
+        <td class="num"><strong>{{ s.start_time|time:"H:i" }}</strong>–{{ s.end_time|time:"H:i" }}</td>
+        <td>{% if s.past and s.status != 'booked' %}<span class="pill past">o'tgan</span>{% else %}<span class="pill {{ s.status }}">{{ s.get_status_display }}</span>{% endif %}</td>
+        <td>{% if s.active_booking %}{{ s.active_booking.patient_name }} <span class="muted">· {{ s.active_booking.phone }}</span>{% endif %}</td>
+        <td style="text-align:right">
+          {% if not s.past and s.status == 'free' %}
+            <form class="inline" method="post" action="{% url 'panel:slot_toggle' s.id %}">{% csrf_token %}
+              <button class="btn sm" title="Shifokor bu vaqtda bo'lmaydi — bot taklif qilmaydi">Yopish</button></form>
+          {% elif not s.past and s.status == 'blocked' %}
+            <form class="inline" method="post" action="{% url 'panel:slot_toggle' s.id %}">{% csrf_token %}
+              <button class="btn sm">Ochish</button></form>
+          {% elif s.active_booking and not s.past %}
+            <form class="inline" method="post" action="{% url 'panel:booking_cancel' s.active_booking.id %}"
+                  onsubmit="return confirm('{{ s.active_booking.patient_name|escapejs }} qabulini bekor qilasizmi?')">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn sm danger">Bekor qilish</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% elif not works_today %}
+  <div class="empty">Bu kun shifokorning dam olish kuni.</div>
+  {% else %}
+  <div class="empty">Bu kunga jadval tuzilmagan. «Jadvalni yangilash» tugmasini bosing (keyingi 14 kun tuziladi).</div>
+  {% endif %}
+</div>
+{% endblock %}

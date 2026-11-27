@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "core",
+    "panel",
 ]
 
 MIDDLEWARE = [
@@ -77,6 +78,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+LOGIN_URL = "panel:login"
+LOGIN_REDIRECT_URL = "panel:dashboard"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Qabul AI ---

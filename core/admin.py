@@ -1,9 +1,6 @@
-import csv
-
 from django.contrib import admin
-from django.http import HttpResponse
-from django.utils import timezone
 
+from .exports import bookings_csv_response
 from .models import Booking, Conversation, Doctor, Message, Slot, Specialty
 
 
@@ -15,14 +12,14 @@ class SpecialtyAdmin(admin.ModelAdmin):
 
 @admin.register(Doctor)
 class DoctorAdmin(admin.ModelAdmin):
-    list_display = ("full_name", "specialty", "active")
+    list_display = ("full_name", "specialty", "slot_minutes", "work_start", "work_end", "active")
     list_filter = ("specialty", "active")
     search_fields = ("full_name",)
 
 
 @admin.register(Slot)
 class SlotAdmin(admin.ModelAdmin):
-    list_display = ("date", "start_time", "doctor", "status")
+    list_display = ("date", "start_time", "duration_minutes", "doctor", "status")
     list_filter = ("status", "doctor", "date")
     ordering = ("date", "start_time")
     date_hierarchy = "date"
@@ -30,26 +27,7 @@ class SlotAdmin(admin.ModelAdmin):
 
 @admin.action(description="Tanlanganlarni CSV ga eksport qilish")
 def export_bookings_csv(modeladmin, request, queryset):
-    stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="qabullar_{stamp}.csv"'
-    response.write("﻿")  # UTF-8 BOM — Excel o'zbekcha harflarni to'g'ri ochadi
-    writer = csv.writer(response)
-    writer.writerow(["ID", "Sana", "Soat", "Shifokor", "Mutaxassislik", "Bemor", "Telefon", "Kanal", "Holat", "Yaratilgan"])
-    for b in queryset.select_related("slot__doctor__specialty"):
-        writer.writerow([
-            b.id,
-            b.slot.date.isoformat(),
-            b.slot.start_time.strftime("%H:%M"),
-            b.slot.doctor.full_name,
-            b.slot.doctor.specialty.name,
-            b.patient_name,
-            b.phone,
-            b.get_channel_display(),
-            b.get_status_display(),
-            timezone.localtime(b.created_at).strftime("%Y-%m-%d %H:%M"),
-        ])
-    return response
+    return bookings_csv_response(queryset)
 
 
 @admin.register(Booking)

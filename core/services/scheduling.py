@@ -10,37 +10,117 @@ from django.utils import timezone
 
 from core.models import Booking, Doctor, Slot
 
-WORKDAYS = {0, 1, 2, 3, 4, 5}  # dushanba–shanba
-DAY_START = dt.time(9, 0)
-DAY_END = dt.time(17, 0)
-LUNCH_START = dt.time(13, 0)
-LUNCH_END = dt.time(14, 0)
-SLOT_MINUTES = 30
 MAX_HORIZON_DAYS = 60
+SCHEDULE_DAYS_AHEAD = 14  # panel jadvalni shuncha kun oldinga tuzadi
+_D = dt.date(2000, 1, 1)
 
 
 class PhoneError(ValueError):
     pass
 
 
-def working_times():
-    """Bir ish kunidagi barcha slot boshlanish vaqtlari."""
-    times = []
-    cur = dt.datetime.combine(dt.date(2000, 1, 1), DAY_START)
-    end = dt.datetime.combine(dt.date(2000, 1, 1), DAY_END)
-    while cur < end:
-        t = cur.time()
-        if not (LUNCH_START <= t < LUNCH_END):
-            times.append(t)
-        cur += dt.timedelta(minutes=SLOT_MINUTES)
+def _min(t):
+    return t.hour * 60 + t.minute
+
+
+def _overlaps(a_start, a_end, b_start, b_end):
+    return a_start < b_end and b_start < a_end
+
+
+def doctor_times(doctor):
+    """Shifokorning bir ish kunidagi qabul boshlanish vaqtlari (davomiylik, ish soati, tushlik bo'yicha)."""
+    step = doctor.slot_minutes
+    if step <= 0:
+        return []
+    start, end = _min(doctor.work_start), _min(doctor.work_end)
+    lunch = None
+    if doctor.lunch_start and doctor.lunch_end and doctor.lunch_start < doctor.lunch_end:
+        lunch = (_min(doctor.lunch_start), _min(doctor.lunch_end))
+    times, cur = [], start
+    while cur + step <= end:
+        if lunch and _overlaps(cur, cur + step, *lunch):
+            cur = max(cur, lunch[1])  # tushlikdan keyin davom etamiz
+            continue
+        times.append(dt.time(cur // 60, cur % 60))
+        cur += step
     return times
 
 
-WORKING_TIMES = set(working_times())
+def working_times():
+    """Standart jadval (09:00–17:00, 13–14 tushlik, 30 daqiqa) — demo va testlar uchun."""
+    return doctor_times(Doctor())
 
 
-def is_working_slot(date, time):
-    return date.weekday() in WORKDAYS and time in WORKING_TIMES
+def slot_is_valid(slot):
+    """Slot shifokorning hozirgi ish kuni va ish soatlari ichidami."""
+    d = slot.doctor
+    if not d.active or slot.date.weekday() not in d.workdays:
+        return False
+    s, e = _min(slot.start_time), _min(slot.start_time) + slot.duration_minutes
+    if s < _min(d.work_start) or e > _min(d.work_end):
+        return False
+    if d.lunch_start and d.lunch_end and _overlaps(s, e, _min(d.lunch_start), _min(d.lunch_end)):
+        return False
+    return True
+
+
+def specialty_works_on(specialty_id, date):
+    """Shu kuni mutaxassislikning kamida bitta faol shifokori ishlaydimi."""
+    return any(date.weekday() in d.workdays for d in Doctor.objects.filter(specialty_id=specialty_id, active=True))
+
+
+def specialty_hours_contain(specialty_id, time):
+    m = _min(time)
+    return any(
+        _min(d.work_start) <= m < _min(d.work_end)
+        for d in Doctor.objects.filter(specialty_id=specialty_id, active=True)
+    )
+
+
+@transaction.atomic
+def generate_slots(doctor, start_date=None, days=SCHEDULE_DAYS_AHEAD):
+    """Shifokor jadvali bo'yicha slotlarni tuzadi/yangilaydi.
+
+    Band qilingan slotlarga tegilmaydi; yangi slotlar band vaqt bilan kesishmaydi.
+    Bo'sh eski slotlar o'chiriladi (tarixi bo'lsa 'off' qilinadi). Qaytaradi: {"created", "removed"}.
+    """
+    start_date = start_date or timezone.localdate()
+    grid = doctor_times(doctor) if doctor.active else []
+    step = doctor.slot_minutes
+    created = removed = 0
+    for i in range(days):
+        day = start_date + dt.timedelta(days=i)
+        day_slots = list(Slot.objects.filter(doctor=doctor, date=day))
+        booked = [(_min(s.start_time), _min(s.start_time) + s.duration_minutes)
+                  for s in day_slots if s.status == Slot.BOOKED]
+        desired = []
+        if day.weekday() in doctor.workdays:
+            desired = [t for t in grid if not any(_overlaps(_min(t), _min(t) + step, *b) for b in booked)]
+        desired_set = set(desired)
+        by_time = {}
+        for s in day_slots:
+            if s.status == Slot.BOOKED:
+                continue
+            if s.start_time in desired_set:
+                by_time[s.start_time] = s
+                changed = s.duration_minutes != step or s.status == Slot.OFF
+                if changed:
+                    s.duration_minutes = step
+                    if s.status == Slot.OFF:
+                        s.status = Slot.FREE
+                    s.save(update_fields=["duration_minutes", "status"])
+            elif s.status != Slot.OFF:
+                if s.bookings.exists():  # bekor qilingan yozuv tarixi saqlansin
+                    s.status = Slot.OFF
+                    s.save(update_fields=["status"])
+                else:
+                    s.delete()
+                removed += 1
+        new = [Slot(doctor=doctor, date=day, start_time=t, duration_minutes=step)
+               for t in desired if t not in by_time]
+        Slot.objects.bulk_create(new)
+        created += len(new)
+    return {"created": created, "removed": removed}
 
 
 def local_now(now=None):
@@ -81,13 +161,14 @@ def _slot_dict(slot):
         "doctor_id": slot.doctor_id,
         "date": slot.date.isoformat(),
         "time": slot.start_time.strftime("%H:%M"),
+        "duration_min": slot.duration_minutes,
     }
 
 
 def find_free_slots(specialty_id, date, doctor_id=None, now=None):
     """Berilgan kundagi bo'sh (kelajakdagi, ish vaqtidagi) slotlar."""
     now = local_now(now)
-    if date < now.date() or date.weekday() not in WORKDAYS:
+    if date < now.date():
         return []
     qs = (
         Slot.objects.filter(
@@ -104,7 +185,7 @@ def find_free_slots(specialty_id, date, doctor_id=None, now=None):
     return [
         _slot_dict(s)
         for s in qs
-        if s.start_time in WORKING_TIMES and _is_future(s.date, s.start_time, now)
+        if slot_is_valid(s) and _is_future(s.date, s.start_time, now)
     ]
 
 
@@ -150,7 +231,7 @@ def book_slot(slot_id, patient_name, phone, channel="web", now=None):
     slot = Slot.objects.select_related("doctor__specialty").filter(id=slot_id).first()
     if slot is None:
         return {"ok": False, "error": "slot_not_found"}
-    if not slot.doctor.active or not is_working_slot(slot.date, slot.start_time):
+    if not slot_is_valid(slot):
         return {"ok": False, "error": "outside_working_hours"}
     if not _is_future(slot.date, slot.start_time, now):
         return {"ok": False, "error": "slot_in_past"}
@@ -173,6 +254,7 @@ def book_slot(slot_id, patient_name, phone, channel="web", now=None):
         "specialty": slot.doctor.specialty.name,
         "date": slot.date.isoformat(),
         "time": slot.start_time.strftime("%H:%M"),
+        "duration_min": slot.duration_minutes,
         "patient_name": patient_name,
         "phone": phone,
     }

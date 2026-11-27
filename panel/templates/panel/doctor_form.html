@@ -1,0 +1,86 @@
+{% extends "panel/base.html" %}
+{% block title %}{% if doctor %}Tahrirlash{% else %}Yangi shifokor{% endif %}{% endblock %}
+{% block extra_head %}<style>
+  .form { max-width:640px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-weight:500; margin-bottom:4px; }
+  .field input:not([type=checkbox]), .field select, .field textarea { width:100%; font:inherit; padding:8px 11px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .field.has-err input, .field.has-err select { border-color:var(--danger); }
+  .help { color:var(--muted); font-size:13px; margin:4px 0 0; }
+  .ferr { color:var(--danger); font-size:13px; margin:4px 0 0; }
+  .check { display:flex !important; gap:8px; align-items:center; font-weight:500; }
+  #id_work_days { display:flex; flex-wrap:wrap; gap:6px; }
+  #id_work_days > div label { display:flex; gap:6px; align-items:center; font-weight:400; border:1px solid var(--line); border-radius:8px; padding:5px 10px; cursor:pointer; }
+  .preview { background:var(--accent-soft); border-radius:10px; padding:12px 14px; margin:6px 0 18px; font-size:14px; }
+  .preview b { font-variant-numeric:tabular-nums; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } }
+</style>{% endblock %}
+{% block content %}
+<p><a href="{% url 'panel:doctors' %}">← Shifokorlar</a></p>
+<h1>{% if doctor %}{{ doctor.full_name }}{% else %}Yangi shifokor{% endif %}</h1>
+<p class="sub">Saqlaganda keyingi 14 kunlik jadval avtomatik tuziladi. Allaqachon yozilgan bemorlar o'zgarmaydi.</p>
+
+<form method="post" class="card form" id="docform" novalidate>
+  {% csrf_token %}
+  {% with f=form %}
+  <div class="grid">
+    {% for field in f %}{% if field.name == "full_name" or field.name == "specialty" %}
+      <div class="field{% if field.errors %} has-err{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% for e in field.errors %}<p class="ferr">{{ e }}</p>{% endfor %}</div>
+    {% endif %}{% endfor %}
+  </div>
+
+  <div class="field{% if f.slot_minutes.errors %} has-err{% endif %}">
+    <label for="{{ f.slot_minutes.id_for_label }}">{{ f.slot_minutes.label }}</label>
+    {{ f.slot_minutes }}
+    <p class="help">{{ f.slot_minutes.help_text }}</p>
+    {% for e in f.slot_minutes.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+
+  <div class="grid">
+    {% for field in f %}{% if field.name in "work_start work_end lunch_start lunch_end" %}
+      <div class="field{% if field.errors %} has-err{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.name == "lunch_start" %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {% for e in field.errors %}<p class="ferr">{{ e }}</p>{% endfor %}</div>
+    {% endif %}{% endfor %}
+  </div>
+
+  <div class="field{% if f.work_days.errors %} has-err{% endif %}">
+    <label>{{ f.work_days.label }}</label>{{ f.work_days }}
+    {% for e in f.work_days.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+
+  <div class="preview" id="preview" aria-live="polite"></div>
+
+  <div class="field"><label class="check">{{ f.active }} {{ f.active.label }} (bot bu shifokorga yozadi)</label></div>
+  {% for e in f.non_field_errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  {% endwith %}
+  <div class="row"><button class="btn primary">Saqlash</button><a class="btn" href="{% url 'panel:doctors' %}">Bekor qilish</a></div>
+</form>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function mins(v) { if (!v) return null; var p = v.split(":"); return (+p[0]) * 60 + (+p[1]); }
+  function fmt(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+  function update() {
+    var step = +$("id_slot_minutes").value, s = mins($("id_work_start").value), e = mins($("id_work_end").value);
+    var ls = mins($("id_lunch_start").value), le = mins($("id_lunch_end").value);
+    if (!step || step < 5 || s === null || e === null || s >= e) { $("preview").textContent = ""; return; }
+    var times = [], cur = s;
+    while (cur + step <= e) {
+      if (ls !== null && le !== null && cur < le && cur + step > ls) { cur = Math.max(cur, le); continue; }
+      times.push(cur); cur += step;
+    }
+    var days = document.querySelectorAll("#id_work_days input:checked").length;
+    $("preview").innerHTML = times.length
+      ? "Kuniga <b>" + times.length + "</b> ta bemor (haftasiga <b>" + times.length * days + "</b>): " +
+        times.slice(0, 6).map(fmt).join(", ") + (times.length > 6 ? ", … " + fmt(times[times.length - 1]) : "")
+      : "Bu sozlamada kunga birorta ham qabul sig'maydi.";
+  }
+  document.getElementById("docform").addEventListener("input", update);
+  update();
+})();
+</script>
+{% endblock %}

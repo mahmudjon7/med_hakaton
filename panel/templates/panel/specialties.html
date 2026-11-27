@@ -1,0 +1,33 @@
+{% extends "panel/base.html" %}
+{% block title %}Mutaxassisliklar{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Mutaxassisliklar</h1>
+    <p class="sub">Bot bemorni shu ro'yxatdan biriga yo'naltiradi va kerakli hujjatlarni aytadi.</p>
+  </div>
+  <a class="btn primary" href="{% url 'panel:specialty_new' %}">+ Mutaxassislik qo'shish</a>
+</div>
+<div class="card" style="padding:0">
+  {% if specialties %}
+  <table>
+    <thead><tr><th>Nomi</th><th>Kerakli hujjatlar</th><th>Faol shifokorlar</th><th></th></tr></thead>
+    <tbody>
+    {% for s in specialties %}
+      <tr>
+        <td><strong>{{ s.name }}</strong></td>
+        <td class="muted" style="white-space:pre-line; font-size:13px">{{ s.required_docs|default:"—" }}</td>
+        <td class="num">{{ s.n }}</td>
+        <td style="text-align:right; white-space:nowrap">
+          <a class="btn sm" href="{% url 'panel:specialty_edit' s.id %}">Tahrirlash</a>
+          <form class="inline" method="post" action="{% url 'panel:specialty_delete' s.id %}"
+                onsubmit="return confirm('{{ s.name|escapejs }} ni o\'chirasizmi?')">{% csrf_token %}
+            <button class="btn sm danger">O'chirish</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Hali mutaxassislik yo'q.</div>{% endif %}
+</div>
+{% endblock %}

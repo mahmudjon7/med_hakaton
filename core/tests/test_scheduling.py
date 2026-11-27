@@ -171,3 +171,94 @@ def test_phone_normalization_bad(raw):
 
 def test_mask_phone():
     assert s.mask_phone("+998901234512") == "+998 90 *** ** 12"
+
+
+# --- shifokor jadvali (panel) ---
+
+def _times(doctor, date):
+    return [x.start_time.strftime("%H:%M") for x in Slot.objects.filter(doctor=doctor, date=date).exclude(status="off").order_by("start_time")]
+
+
+def test_doctor_times_20_minutes():
+    from core.models import Doctor
+    d = Doctor(slot_minutes=20)  # 09-17, tushlik 13-14
+    times = [t.strftime("%H:%M") for t in s.doctor_times(d)]
+    assert times[:4] == ["09:00", "09:20", "09:40", "10:00"]
+    assert "12:40" in times and "13:00" not in times and "14:00" in times
+    assert times[-1] == "16:40" and len(times) == 21
+
+
+def test_doctor_times_lunch_alignment_and_no_lunch():
+    from core.models import Doctor
+    d = Doctor(slot_minutes=40)
+    times = [t.strftime("%H:%M") for t in s.doctor_times(d)]
+    assert "12:20" in times and "13:00" not in times and times[times.index("12:20") + 1] == "14:00"
+    assert times[-1] == "16:00"  # 16:00+40 = 16:40; 16:40+40 > 17:00
+    d2 = Doctor(slot_minutes=60, lunch_start=None, lunch_end=None, work_start=dt.time(8), work_end=dt.time(12))
+    assert [t.hour for t in s.doctor_times(d2)] == [8, 9, 10, 11]
+
+
+def test_generate_slots_respects_workdays(clinic, now):
+    d = clinic["d1"]
+    d.work_days = "0,2"  # faqat dushanba va chorshanba
+    d.save()
+    s.generate_slots(d, MONDAY, 7)
+    assert _times(d, TUESDAY) == []
+    assert len(_times(d, WEDNESDAY)) == 14
+    assert Slot.objects.filter(doctor=d, date=SUNDAY).count() == 0
+
+
+def test_change_duration_keeps_bookings_and_avoids_overlap(clinic, now):
+    d = clinic["d1"]
+    booked = slot_at(d, TUESDAY, "10:00")
+    r = s.book_slot(booked.id, "Bemor", "+998901234567", now=now)
+    assert r["ok"]
+    d.slot_minutes = 20
+    d.save()
+    s.generate_slots(d, TUESDAY, 1)
+    times = _times(d, TUESDAY)
+    assert "10:00" in times  # band slot joyida
+    booked.refresh_from_db()
+    assert booked.status == "booked" and booked.duration_minutes == 30
+    assert "10:20" not in times  # 10:00–10:30 band bilan kesishadi
+    assert "09:40" in times and "10:40" in times
+    free = Slot.objects.filter(doctor=d, date=TUESDAY, status="free")
+    assert all(x.duration_minutes == 20 for x in free)
+
+
+def test_regenerate_is_idempotent_and_keeps_cancelled_history(clinic, now):
+    d = clinic["d1"]
+    slot = slot_at(d, TUESDAY, "09:30")
+    first = s.book_slot(slot.id, "Bemor", "+998901234567", now=now)
+    s.cancel_booking(booking_id=first["booking_id"], now=now)
+    d.slot_minutes = 40
+    d.save()
+    s.generate_slots(d, TUESDAY, 1)
+    slot.refresh_from_db()
+    assert slot.status == "off"  # 09:30 yangi jadvalda yo'q, lekin tarix o'chmadi
+    before = _times(d, TUESDAY)
+    assert s.generate_slots(d, TUESDAY, 1) == {"created": 0, "removed": 0}
+    assert _times(d, TUESDAY) == before
+    d.slot_minutes = 30
+    d.save()
+    s.generate_slots(d, TUESDAY, 1)
+    slot.refresh_from_db()
+    assert slot.status == "free"  # eski vaqt qayta jadvalga kirdi
+
+
+def test_blocked_slot_is_not_offered(clinic, now):
+    slot = slot_at(clinic["d1"], TUESDAY, "10:00")
+    slot.status = "blocked"
+    slot.save()
+    times = [x["time"] for x in s.find_free_slots(clinic["ter"].id, TUESDAY, now=now)]
+    assert "10:00" not in times
+    assert s.book_slot(slot.id, "B", "+998901234567", now=now)["error"] == "slot_taken"
+
+
+def test_slot_outside_new_hours_not_bookable(clinic, now):
+    d = clinic["d1"]
+    slot = slot_at(d, TUESDAY, "16:30")
+    d.work_end = dt.time(16, 0)
+    d.save()
+    assert s.book_slot(slot.id, "B", "+998901234567", now=now)["error"] == "outside_working_hours"
+    assert "16:30" not in [x["time"] for x in s.find_free_slots(clinic["ter"].id, TUESDAY, now=now)]

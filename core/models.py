@@ -1,3 +1,5 @@
+import datetime as dt
+
 from django.db import models
 
 
@@ -14,10 +16,23 @@ class Specialty(models.Model):
         return self.name
 
 
+WEEKDAY_CHOICES = [
+    ("0", "Dushanba"), ("1", "Seshanba"), ("2", "Chorshanba"), ("3", "Payshanba"),
+    ("4", "Juma"), ("5", "Shanba"), ("6", "Yakshanba"),
+]
+
+
 class Doctor(models.Model):
     full_name = models.CharField("F.I.Sh.", max_length=150)
-    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, related_name="doctors")
+    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, related_name="doctors", verbose_name="mutaxassislik")
     active = models.BooleanField("faol", default=True)
+    # Har shifokorning o'z jadvali: bir bemorga ketadigan vaqt, ish soatlari, tushlik, ish kunlari
+    slot_minutes = models.PositiveSmallIntegerField("bir bemorga (daqiqa)", default=30)
+    work_start = models.TimeField("ish boshlanishi", default=dt.time(9, 0))
+    work_end = models.TimeField("ish tugashi", default=dt.time(17, 0))
+    lunch_start = models.TimeField("tushlik boshlanishi", null=True, blank=True, default=dt.time(13, 0))
+    lunch_end = models.TimeField("tushlik tugashi", null=True, blank=True, default=dt.time(14, 0))
+    work_days = models.CharField("ish kunlari", max_length=20, default="0,1,2,3,4,5")
 
     class Meta:
         verbose_name = "shifokor"
@@ -27,15 +42,33 @@ class Doctor(models.Model):
     def __str__(self):
         return f"{self.full_name} ({self.specialty})"
 
+    @property
+    def workdays(self):
+        return {int(d) for d in self.work_days.split(",") if d.strip().isdigit()}
+
+    @property
+    def workdays_display(self):
+        names = dict(WEEKDAY_CHOICES)
+        return ", ".join(names[str(d)][:2] for d in sorted(self.workdays))
+
 
 class Slot(models.Model):
-    FREE, BOOKED = "free", "booked"
-    STATUS_CHOICES = [(FREE, "bo'sh"), (BOOKED, "band")]
+    FREE, BOOKED, BLOCKED, OFF = "free", "booked", "blocked", "off"
+    STATUS_CHOICES = [
+        (FREE, "bo'sh"), (BOOKED, "band"),
+        (BLOCKED, "yopilgan"),  # shifokor bu vaqtda band emas (yig'ilish va h.k.)
+        (OFF, "jadvaldan chiqarilgan"),  # jadval o'zgargan, eski yozuv tarix uchun qoldi
+    ]
 
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="slots")
     date = models.DateField("sana")
     start_time = models.TimeField("vaqt")
+    duration_minutes = models.PositiveSmallIntegerField("davomiyligi (daqiqa)", default=30)
     status = models.CharField("holat", max_length=10, choices=STATUS_CHOICES, default=FREE)
+
+    @property
+    def end_time(self):
+        return (dt.datetime.combine(self.date, self.start_time) + dt.timedelta(minutes=self.duration_minutes)).time()
 
     class Meta:
         verbose_name = "slot"

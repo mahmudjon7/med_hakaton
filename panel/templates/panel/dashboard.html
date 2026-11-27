@@ -1,0 +1,59 @@
+{% extends "panel/base.html" %}
+{% block title %}Qabullar{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Qabullar</h1>
+    <p class="sub">{{ day_label }}{% if day == today %} · bugun{% endif %}</p>
+  </div>
+  <form class="row" method="get">
+    <a class="btn sm" href="?date={{ prev.isoformat }}{% if doctor_id %}&doctor={{ doctor_id }}{% endif %}" aria-label="Oldingi kun">←</a>
+    <input type="date" name="date" value="{{ day.isoformat }}" onchange="this.form.submit()">
+    <a class="btn sm" href="?date={{ next.isoformat }}{% if doctor_id %}&doctor={{ doctor_id }}{% endif %}" aria-label="Keyingi kun">→</a>
+    {% if day != today %}<a class="btn sm" href="?">Bugun</a>{% endif %}
+    <select name="doctor" onchange="this.form.submit()" aria-label="Shifokor">
+      <option value="">Barcha shifokorlar</option>
+      {% for d in doctors %}<option value="{{ d.id }}" {% if doctor_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.full_name }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="stats">
+  <div class="card stat"><div class="n">{{ stats.bookings }}</div><div class="l">shu kungi qabullar</div></div>
+  <div class="card stat"><div class="n">{{ stats.free }}</div><div class="l">shu kuni bo'sh vaqtlar</div></div>
+  <div class="card stat"><div class="n">{{ stats.upcoming }}</div><div class="l">oldindagi barcha qabullar</div></div>
+  <div class="card stat"><div class="n">{{ stats.doctors }}</div><div class="l">faol shifokorlar</div></div>
+</div>
+
+<div class="card" style="padding:0">
+  {% if bookings %}
+  <table>
+    <thead><tr><th>Vaqt</th><th>Shifokor</th><th>Bemor</th><th>Telefon</th><th class="hide-sm">Kanal</th><th></th></tr></thead>
+    <tbody>
+    {% for b in bookings %}
+      <tr>
+        <td class="num"><strong>{{ b.slot.start_time|time:"H:i" }}</strong> <span class="muted">· {{ b.slot.duration_minutes }} daq</span></td>
+        <td>{{ b.slot.doctor.full_name }}<br><span class="muted">{{ b.slot.doctor.specialty.name }}</span></td>
+        <td>{{ b.patient_name }}</td>
+        <td class="num"><a href="tel:{{ b.phone }}">{{ b.phone }}</a></td>
+        <td class="hide-sm">{{ b.get_channel_display }}</td>
+        <td style="text-align:right">
+          <form class="inline" method="post" action="{% url 'panel:booking_cancel' b.id %}"
+                onsubmit="return confirm('{{ b.patient_name|escapejs }} qabulini bekor qilasizmi? Vaqt yana bo\'sh bo\'ladi.')">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn sm danger">Bekor qilish</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Bu kunga qabul yo'q.</div>
+  {% endif %}
+</div>
+
+<p class="muted" style="margin-top:14px">
+  <a href="{% url 'panel:export_csv' %}?from={{ day.isoformat }}&to={{ day.isoformat }}">Shu kunni CSV (Excel) ga yuklab olish</a>
+</p>
+{% endblock %}

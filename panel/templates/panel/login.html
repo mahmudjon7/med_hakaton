@@ -1,0 +1,25 @@
+{% extends "panel/base.html" %}
+{% block title %}Kirish{% endblock %}
+{% block extra_head %}<style>
+  .login { max-width:360px; margin:60px auto; }
+  .login label { display:block; font-weight:500; margin:12px 0 4px; }
+  .login input { width:100%; font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
+  .login .btn { width:100%; justify-content:center; margin-top:18px; padding:10px; }
+  .err { color:var(--danger); margin-top:10px; }
+</style>{% endblock %}
+{% block content %}
+<div class="login card">
+  <h1>Qabul AI</h1>
+  <p class="sub">Klinika paneliga kirish</p>
+  <form method="post">
+    {% csrf_token %}
+    <label for="id_username">Login</label>
+    <input id="id_username" name="username" autocomplete="username" required autofocus>
+    <label for="id_password">Parol</label>
+    <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+    {% if form.errors %}<p class="err">Login yoki parol noto'g'ri (yoki xodim huquqi yo'q).</p>{% endif %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary">Kirish</button>
+  </form>
+</div>
+{% endblock %}

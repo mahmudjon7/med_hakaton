@@ -1,0 +1,45 @@
+{% extends "panel/base.html" %}
+{% block title %}Shifokorlar{% endblock %}
+{% block extra_head %}<style>.acts { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }</style>{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Shifokorlar</h1>
+    <p class="sub">Har shifokorning o'z ish vaqti va bir bemorga ketadigan vaqti. Bot bo'sh vaqtni shunga qarab taklif qiladi.</p>
+  </div>
+  <a class="btn primary" href="{% url 'panel:doctor_new' %}">+ Shifokor qo'shish</a>
+</div>
+
+<div class="card" style="padding:0">
+  {% if doctors %}
+  <table>
+    <thead><tr><th>Shifokor</th><th>Bir bemorga</th><th class="hide-sm">Ish vaqti</th><th class="hide-sm">Kunlar</th><th>Oldindagi qabullar</th><th></th></tr></thead>
+    <tbody>
+    {% for d in doctors %}
+      <tr {% if not d.active %}style="opacity:.55"{% endif %}>
+        <td style="min-width:170px"><a href="{% url 'panel:doctor_schedule' d.id %}"><strong>{{ d.full_name }}</strong></a><br>
+            <span class="muted">{{ d.specialty.name }}</span>{% if not d.active %} <span class="pill off">faol emas</span>{% endif %}</td>
+        <td class="num"><strong>{{ d.slot_minutes }}</strong> daqiqa</td>
+        <td class="num hide-sm">{{ d.work_start|time:"H:i" }}–{{ d.work_end|time:"H:i" }}
+          {% if d.lunch_start %}<br><span class="muted">tushlik {{ d.lunch_start|time:"H:i" }}–{{ d.lunch_end|time:"H:i" }}</span>{% endif %}</td>
+        <td class="hide-sm">{{ d.workdays_display }}</td>
+        <td class="num">{{ d.upcoming }}</td>
+        <td><div class="acts">
+          <a class="btn sm" href="{% url 'panel:doctor_schedule' d.id %}">Jadval</a>
+          <a class="btn sm" href="{% url 'panel:doctor_edit' d.id %}">Tahrirlash</a>
+          {% if d.active %}
+          <form class="inline" method="post" action="{% url 'panel:doctor_delete' d.id %}"
+                onsubmit="return confirm('{{ d.full_name|escapejs }} ni olib tashlaysizmi?{% if d.upcoming %} Unga {{ d.upcoming }} ta bemor yozilgan — ular o\'chirilmaydi, lekin yangi yozuv qabul qilinmaydi.{% endif %}')">
+            {% csrf_token %}<button class="btn sm danger">Olib tashlash</button>
+          </form>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Hali shifokor yo'q. {% if has_specialties %}<a href="{% url 'panel:doctor_new' %}">Birinchisini qo'shing.</a>{% else %}<a href="{% url 'panel:specialty_new' %}">Avval mutaxassislik qo'shing.</a>{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

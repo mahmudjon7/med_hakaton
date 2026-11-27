@@ -182,7 +182,7 @@ def t_find_free_slots(args, ctx):
     result = {"date": date.isoformat(), "weekday": WEEKDAYS_UZ[date.weekday()], "specialty": spec.name}
     if date < now.date():
         return {**result, "day_status": "past", "free_count": 0, "slots": []}
-    if date.weekday() not in scheduling.WORKDAYS:
+    if not scheduling.specialty_works_on(spec.id, date):
         return {**result, "day_status": "not_working_day", "free_count": 0, "slots": [],
                 "next_free_days": scheduling.find_next_free_days(spec.id, date, limit=3, now=now)}
 
@@ -203,7 +203,7 @@ def t_find_free_slots(args, ctx):
         result["requested_time"] = {
             "time": req_time.strftime("%H:%M"),
             "free": bool(match),
-            "within_working_hours": req_time in scheduling.WORKING_TIMES,
+            "within_working_hours": scheduling.specialty_hours_contain(spec.id, req_time),
             "slot": match[0] if match else None,
             "nearest": [] if match else scheduling.nearest_slots(slots, req_time),
         }

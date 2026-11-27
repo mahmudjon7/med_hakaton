@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Klinika paneli{% endblock %} — Qabul AI</title>
+<style>
+  :root {
+    --bg:#f3f5f7; --card:#fff; --ink:#18232d; --muted:#667481; --line:#e2e7ec;
+    --accent:#0f7b6c; --accent-soft:#e3f2ef; --warn:#a45a00; --warn-soft:#fff4e2;
+    --danger:#b3261e; --danger-soft:#fdecea; --info-soft:#eaf1fb;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .top { background:var(--card); border-bottom:1px solid var(--line); }
+  .top-in { max-width:1100px; margin:0 auto; padding:0 20px; display:flex; align-items:center; gap:24px; min-height:56px; flex-wrap:wrap; }
+  .brand { font-weight:700; color:var(--ink); }
+  .brand small { color:var(--muted); font-weight:500; margin-left:6px; }
+  nav { display:flex; gap:4px; flex:1; flex-wrap:wrap; }
+  nav a { padding:6px 12px; border-radius:8px; color:var(--muted); font-weight:500; }
+  nav a.on, nav a:hover { background:var(--accent-soft); color:var(--accent); text-decoration:none; }
+  .user { color:var(--muted); font-size:13px; display:flex; gap:10px; align-items:center; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .head .sub { margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:20px; }
+  .stat .n { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat .l { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .btn { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; border:1px solid var(--line); background:var(--card); color:var(--ink);
+         padding:7px 14px; border-radius:8px; font:inherit; font-weight:500; cursor:pointer; text-decoration:none; }
+  .btn:hover { border-color:#c9d1d8; text-decoration:none; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover { filter:brightness(1.08); }
+  .btn.danger { color:var(--danger); }
+  .btn.danger:hover { background:var(--danger-soft); border-color:#f1c3bf; }
+  .btn.sm { padding:4px 10px; font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.free { background:var(--accent-soft); color:var(--accent); }
+  .pill.booked { background:var(--info-soft); color:#1f4e8c; }
+  .pill.blocked { background:#eceff2; color:var(--muted); }
+  .pill.off { background:var(--danger-soft); color:var(--danger); }
+  .pill.past { background:#f0f0f0; color:#999; }
+  .muted { color:var(--muted); }
+  .msgs { list-style:none; margin:0 0 16px; padding:0; display:grid; gap:8px; }
+  .msgs li { padding:10px 14px; border-radius:10px; background:var(--info-soft); }
+  .msgs li.success { background:var(--accent-soft); }
+  .msgs li.warning { background:var(--warn-soft); color:var(--warn); }
+  .msgs li.error { background:var(--danger-soft); color:var(--danger); }
+  form.inline { display:inline; }
+  .empty { padding:30px; text-align:center; color:var(--muted); }
+  input[type=date], select { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  @media (max-width:700px) {
+    .hide-sm { display:none; }
+    th, td { padding:8px 6px; }
+  }
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<div class="top"><div class="top-in">
+  <a class="brand" href="{% url 'panel:dashboard' %}">Qabul AI<small>klinika paneli</small></a>
+  <nav>
+    {% with u=request.resolver_match.url_name %}
+    <a href="{% url 'panel:dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Qabullar</a>
+    <a href="{% url 'panel:doctors' %}" class="{% if 'doctor' in u %}on{% endif %}">Shifokorlar</a>
+    <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
+    {% endwith %}
+  </nav>
+  <div class="user">
+    {{ user.get_username }}
+    {% if user.is_superuser %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
+    <form class="inline" method="post" action="{% url 'panel:logout' %}">{% csrf_token %}<button class="btn sm">Chiqish</button></form>
+  </div>
+</div></div>
+{% endif %}
+<main>
+  {% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
