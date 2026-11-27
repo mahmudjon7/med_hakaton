@@ -17,4 +17,5 @@ def home(request):
 def clinic_page(request, slug):
     clinic = get_object_or_404(Clinic, slug=slug)
     catalog = clinic_catalog(clinic) if clinic.service_ok else []
-    return render(request, "public/clinic.html", {"clinic": clinic, "catalog": catalog})
+    template = "public/clinic_form.html" if request.GET.get("usul") == "forma" else "public/clinic.html"
+    return render(request, template, {"clinic": clinic, "catalog": catalog})

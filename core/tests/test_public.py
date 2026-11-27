@@ -136,16 +136,18 @@ def test_booking_requires_csrf(site):
 
 
 def test_clinic_page_renders(client, site):
-    page = client.get("/k/sayt/").content.decode()
+    page = client.get("/k/sayt/?usul=forma").content.decode()
     assert "Klinika sayt" in page and "Dr. Sayt" in page and 'var SLUG = "sayt"' in page
     assert client.get("/k/yoq/").status_code == 404
 
 
-def test_clinic_page_has_ai_chat_as_default(client, site):
+def test_clinic_site_landing_is_ai_first(client, site):
     page = client.get("/k/sayt/").content.decode()
-    assert 'id="aiLog"' in page and 'data-clinic="sayt"' in page and "/api/chat" in page
-    assert 'id="tabAi" aria-controls="paneAi" aria-selected="true"' in page
-    assert 'id="paneForm" role="tabpanel" aria-labelledby="tabForm" hidden' in page
+    assert "Qayeringiz bezovta qilyapti?" in page
+    assert 'data-mode="landing"' in page and 'data-clinic="sayt"' in page and "/api/chat" in page
+    assert "Dr. Sayt" in page and "data-ask=" in page          # shifokor kartasi AI suhbatni boshlaydi
+    assert "?usul=forma" in page and "var SLUG" not in page   # forma alohida sahifada
+    assert "Klinika sayt" in page.split("</header>")[0]       # sarlavha klinika nomi bilan
 
 
 def test_full_screen_chat_uses_same_component(client, site):

@@ -44,19 +44,19 @@
 {% block head %}{% endblock %}
 </head>
 <body>
-<header class="site"><div class="wrap">
+{% block header %}<header class="site"><div class="wrap">
   <a class="logo" href="{% url 'public:home' %}"><i>+</i>Qabul AI</a>
   <nav class="hdr-links">
     <a href="{% url 'public:home' %}#klinikalar">Klinikalar</a>
     <a class="hide-sm" href="{% url 'public:home' %}#klinikalar-uchun">Klinikalar uchun</a>
     <a href="{% url 'panel:login' %}">Xodimlar</a>
   </nav>
-</div></header>
+</div></header>{% endblock %}
 <main>{% block content %}{% endblock %}</main>
-<footer class="site"><div class="wrap">
+{% block footer %}<footer class="site"><div class="wrap">
   <span>Qabul AI — klinikalar uchun onlayn yozilish xizmati</span>
   <span>Tashxis qo'yilmaydi. Shoshilinch holatda: <strong>103</strong></span>
-</div></footer>
+</div></footer>{% endblock %}
 {% block scripts %}{% endblock %}
 </body>
 </html>
