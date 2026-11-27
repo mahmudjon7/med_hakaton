@@ -26,8 +26,7 @@ SECRET = os.getenv("BOT_SHARED_SECRET", "")
 REFRESH_SECONDS = 60
 
 ERROR_TEXT = "Kechirasiz, texnik nosozlik. Bir ozdan keyin urinib ko'ring yoki klinika registraturasiga qo'ng'iroq qiling."
-VOICE_TEXT = "Ovozli xabarni yuklab bo'lmadi, iltimos, qayta yuboring yoki yozib yuboring."
-MAX_VOICE_SEC = 90
+VOICE_TEXT = "Hozircha ovozli xabarni tushuna olmayman, iltimos, yozib yuboring."
 
 log = logging.getLogger("bot")
 dp = Dispatcher()
@@ -68,46 +67,9 @@ async def on_text(message: Message):
     await message.answer(await ask_backend(message.bot.id, message.from_user.id, message.text))
 
 
-async def ask_backend_voice(bot_id: int, user_id: int, audio: bytes, mime: str) -> str:
-    clinic = BOT_CLINIC.get(bot_id)
-    if clinic is None:
-        return ERROR_TEXT
-    try:
-        r = await http.post(
-            f"{BACKEND_URL}/api/voice",
-            data={"clinic": clinic, "channel": "telegram", "user_id": str(user_id)},
-            files={"audio": ("voice.ogg", audio, mime)},
-            headers={"X-Bot-Secret": SECRET},
-        )
-    except httpx.HTTPError as e:
-        log.warning("Backend bilan aloqa yo'q: %s", type(e).__name__)
-        return ERROR_TEXT
-    if r.status_code != 200:
-        try:
-            return r.json().get("error") or ERROR_TEXT
-        except ValueError:
-            return ERROR_TEXT
-    data = r.json()
-    reply = data.get("reply") or ERROR_TEXT
-    transcript = data.get("transcript")
-    # Bemor nimani eshitganimizni ko'rsin (xato eshitilgan bo'lsa, tuzatib yozadi)
-    return f"🎤 «{transcript}»\n\n{reply}" if transcript else reply
-
-
-@dp.message(F.voice | F.audio)
+@dp.message(F.voice)
 async def on_voice(message: Message):
-    media = message.voice or message.audio
-    if media.duration and media.duration > MAX_VOICE_SEC:
-        await message.answer(f"Ovozli xabar juda uzun. Iltimos, {MAX_VOICE_SEC} soniyadan qisqaroq gapiring.")
-        return
-    await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-    try:
-        buf = await message.bot.download(media)
-    except TelegramAPIError:
-        await message.answer(VOICE_TEXT)
-        return
-    mime = getattr(media, "mime_type", None) or "audio/ogg"
-    await message.answer(await ask_backend_voice(message.bot.id, message.from_user.id, buf.getvalue(), mime))
+    await message.answer(VOICE_TEXT)
 
 
 @dp.message()

@@ -11,8 +11,7 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from core.models import Clinic
-from core.services.chat import FALLBACK_TECH, ChatService
-from core.services.llm import LLMError
+from core.services.chat import ChatService
 
 log = logging.getLogger(__name__)
 
@@ -45,36 +44,6 @@ def _rate_limited(key):
     return count > settings.CHAT_RATE_LIMIT_PER_MIN
 
 
-class _Reject(Exception):
-    def __init__(self, message, status):
-        super().__init__(message)
-        self.response = _error(message, status)
-
-
-def _check_sender(request, data):
-    """Klinika, kanal, user_id va so'rovlar chegarasi — /api/chat va /api/voice uchun umumiy."""
-    channel = data.get("channel")
-    user_id = str(data.get("user_id") or "")
-    slug = str(data.get("clinic") or "")
-    clinic = Clinic.objects.filter(slug=slug).first() if SLUG_RE.match(slug) else None
-    if clinic is None:
-        raise _Reject("Klinika topilmadi", 404)
-    if channel == "telegram":
-        if not _bot_secret_ok(request):
-            raise _Reject("Ruxsat yo'q", 403)
-        if not USER_ID_RE.match(user_id):
-            raise _Reject("user_id noto'g'ri", 400)
-    elif channel == "web":
-        if not WEB_USER_ID_RE.match(user_id):
-            raise _Reject("user_id noto'g'ri", 400)
-    else:
-        raise _Reject("channel 'telegram' yoki 'web' bo'lishi kerak", 400)
-    ip = request.META.get("REMOTE_ADDR", "?")
-    if _rate_limited(f"{clinic.id}:{channel}:{user_id}") or (channel == "web" and _rate_limited(f"ip:{ip}")):
-        raise _Reject("Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring", 429)
-    return clinic, channel, user_id
-
-
 @csrf_exempt  # bot va veb JSON orqali; telegram kanali umumiy maxfiy kalit bilan himoyalangan
 @require_POST
 def api_chat(request):
@@ -85,56 +54,37 @@ def api_chat(request):
     if not isinstance(body, dict):
         return _error("JSON obyekt kerak", 400)
 
+    channel = body.get("channel")
+    user_id = str(body.get("user_id") or "")
     text = body.get("text")
+    slug = str(body.get("clinic") or "")
+    clinic = Clinic.objects.filter(slug=slug).first() if SLUG_RE.match(slug) else None
+    if clinic is None:
+        return _error("Klinika topilmadi", 404)
+
+    if channel == "telegram":
+        if not _bot_secret_ok(request):
+            return _error("Ruxsat yo'q", 403)
+        if not USER_ID_RE.match(user_id):
+            return _error("user_id noto'g'ri", 400)
+    elif channel == "web":
+        if not WEB_USER_ID_RE.match(user_id):
+            return _error("user_id noto'g'ri", 400)
+    else:
+        return _error("channel 'telegram' yoki 'web' bo'lishi kerak", 400)
+
     if not isinstance(text, str) or not text.strip():
         return _error("Xabar bo'sh", 400)
     text = text.strip()
     if len(text) > settings.CHAT_MAX_TEXT:
         return _error(f"Xabar juda uzun ({settings.CHAT_MAX_TEXT} belgidan oshmasin)", 400)
-    try:
-        clinic, channel, user_id = _check_sender(request, body)
-    except _Reject as r:
-        return r.response
+
+    ip = request.META.get("REMOTE_ADDR", "?")
+    if _rate_limited(f"{clinic.id}:{channel}:{user_id}") or (channel == "web" and _rate_limited(f"ip:{ip}")):
+        return _error("Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring", 429)
 
     result = get_service().handle(clinic, channel, user_id, text)
     return JsonResponse(result)
-
-
-VOICE_MAX_BYTES = 4 * 1024 * 1024          # ~1–2 daqiqa nutq
-VOICE_TYPES = {"audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/mpeg", "audio/mp3",
-               "audio/aac", "audio/mp4", "audio/x-m4a", "audio/flac"}
-NO_SPEECH = "Ovozingizni tushuna olmadim. Iltimos, yana bir bor aniqroq gapiring yoki yozib yuboring."
-
-
-@csrf_exempt  # /api/chat bilan bir xil himoya (telegram — maxfiy kalit, veb — tasodifiy user_id + chegara)
-@require_POST
-def api_voice(request):
-    """Ovozli xabar: audio -> matn (Gemini) -> odatdagi AI suhbat. Javobda transcript ham qaytadi."""
-    audio = request.FILES.get("audio")
-    if audio is None:
-        return _error("Audio fayl yo'q", 400)
-    if audio.size > VOICE_MAX_BYTES:
-        return _error("Ovozli xabar juda uzun. Qisqaroq gapiring (1 daqiqagacha).", 400)
-    mime = (audio.content_type or "").split(";")[0].strip().lower()
-    if mime not in VOICE_TYPES:
-        return _error("Bu audio formati qo'llab-quvvatlanmaydi", 400)
-    try:
-        clinic, channel, user_id = _check_sender(request, request.POST)
-    except _Reject as r:
-        return r.response
-
-    service = get_service()
-    if not clinic.service_ok:  # AI ga pul sarflamasdan
-        return JsonResponse({"transcript": "", **service.handle(clinic, channel, user_id, "ovozli xabar")})
-    try:
-        transcript = service.llm.transcribe(audio.read(), mime)
-    except LLMError:
-        log.exception("Transkripsiya xatosi")
-        return JsonResponse({"transcript": "", "reply": FALLBACK_TECH, "booking": None})
-    if not transcript:
-        return JsonResponse({"transcript": "", "reply": NO_SPEECH, "booking": None})
-    result = service.handle(clinic, channel, user_id, transcript)
-    return JsonResponse({"transcript": transcript, **result})
 
 
 def _bot_secret_ok(request):
