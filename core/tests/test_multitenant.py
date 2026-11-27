@@ -218,3 +218,15 @@ def test_super_admin_password_reset(client, owner, two):
 def test_super_dashboard_lists_clinics(client, owner, two):
     page = client.get("/super/").content.decode()
     assert "Klinika a" in page and "Klinika b" in page
+
+
+def test_prompt_lists_only_staffed_specialties_of_own_clinic(two):
+    (ca, sa, da), (cb, sb, db_) = two
+    Specialty.objects.create(clinic=cb, name="Nevrolog")
+    Doctor.objects.create(full_name="Dr. N", specialty=Specialty.objects.get(clinic=cb, name="Nevrolog"))
+    Specialty.objects.create(clinic=ca, name="Bo'sh mutaxassislik")  # shifokorsiz
+    llm = FakeLLM([text("ok")])
+    ChatService(llm=llm).handle(ca, "web", "s" * 20, "boshim og'riyapti")
+    prompt = llm.requests[0][1]
+    assert "faqat shular bor): Terapevt." in prompt
+    assert "Nevrolog" not in prompt and "Bo'sh mutaxassislik" not in prompt

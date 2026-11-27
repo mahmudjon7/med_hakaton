@@ -6,7 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from google.genai import types
 
-from core.models import Conversation, Message
+from core.models import Conversation, Message, Specialty
 from core.services import scheduling, tools
 from core.services.llm import GeminiLLM, LLMError
 
@@ -36,6 +36,17 @@ def build_system_prompt(now=None, conversation=None, clinic=None):
         .replace("{manzil}", (clinic.address if clinic and clinic.address else settings.CLINIC_ADDRESS))
         .replace("{telefon}", (clinic.phone if clinic and clinic.phone else "ko'rsatilmagan"))
     )
+    if clinic is not None:
+        # Mavjud mutaxassisliklar har doim promptda: model ro'yxatda yo'q shifokorni "o'ylab topmasin"
+        specs = list(Specialty.objects.filter(clinic=clinic, doctors__active=True).distinct()
+                     .order_by("name").values_list("name", flat=True))
+        listing = ", ".join(specs) if specs else "hozircha yo'q"
+        prompt += (
+            f"\n\nKLINIKADAGI MUTAXASSISLIKLAR (to'liq ro'yxat, faqat shular bor): {listing}.\n"
+            "Ro'yxatda yo'q mutaxassislik yoki shifokorni HECH QACHON aytma. Shikoyatga mosi ro'yxatda bo'lmasa, "
+            "buni ochiq ayt va ro'yxatdagi eng mos (odatda Terapevt, agar bo'lsa) shifokorni yoki registraturaga "
+            "qo'ng'iroqni taklif qil.\n"
+        )
     if conversation is not None:
         name = conversation.patient_name or "hali aytilmagan"
         phone = conversation.patient_phone or "hali aytilmagan"
@@ -87,6 +98,16 @@ def _load_history(conversation):
     return contents
 
 
+def _last_model_text(history):
+    """Bemorning joriy xabaridan oldingi oxirgi model matni (tasdiq savolini aniqlash uchun)."""
+    for c in reversed(history):
+        if c.role == "model" and _has_text(c):
+            return " ".join(p.text for p in c.parts if p.text)
+        if c.role == "user" and _has_text(c):
+            return ""
+    return ""
+
+
 def _save(conversation, role, content):
     return Message.objects.create(
         conversation=conversation, role=role, content=content.model_dump(mode="json", exclude_none=True)
@@ -117,7 +138,7 @@ class ChatService:
         contents = history + [user_content]
 
         ctx = {"channel": channel, "now": now, "conversation": conversation, "user_msg_id": user_msg.id,
-               "clinic": clinic}
+               "clinic": clinic, "user_text": text, "last_model_text": _last_model_text(history)}
         system_prompt = build_system_prompt(now, conversation)
         booking = None
 

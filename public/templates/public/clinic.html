@@ -52,6 +52,10 @@
   .ok pre { white-space:pre-wrap; font:inherit; margin:6px 0 0; background:#f6f8f7; padding:10px 12px; border-radius:10px; }
   .loading { color:var(--muted); padding:8px 0; }
   .closed { padding:30px; text-align:center; }
+  .modes { display:flex; gap:4px; margin:22px 0 14px; background:#e9eeec; padding:4px; border-radius:12px; width:fit-content; max-width:100%; }
+  .modes button { border:0; background:none; padding:9px 16px; border-radius:9px; font:inherit; font-weight:600; color:var(--muted); cursor:pointer; }
+  .modes button[aria-selected="true"] { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  #paneForm .layout { margin-top:0; }
 </style>{% endblock %}
 {% block content %}
 <section class="top"><div class="wrap">
@@ -64,7 +68,6 @@
   {% if clinic.service_ok %}
   <div class="alt">
     {% if clinic.telegram_bot_username %}<a class="btn sm" href="https://t.me/{{ clinic.telegram_bot_username }}" target="_blank" rel="noopener">Telegram bot orqali yozilish</a>{% endif %}
-    <a class="btn sm" href="{% url 'clinic_chat_page' clinic.slug %}">AI yordamchi bilan yozishish</a>
   </div>
   {% endif %}
 </div></section>
@@ -78,6 +81,14 @@
 {% elif not catalog %}
   <div class="card closed" style="margin-top:22px"><h2>Hozircha onlayn qabul qiladigan shifokor yo'q</h2></div>
 {% else %}
+  <div class="modes" role="tablist" aria-label="Yozilish usuli">
+    <button role="tab" id="tabAi" aria-controls="paneAi" aria-selected="true">AI yordamchi bilan</button>
+    <button role="tab" id="tabForm" aria-controls="paneForm" aria-selected="false">O'zim tanlayman</button>
+  </div>
+  <div id="paneAi" role="tabpanel" aria-labelledby="tabAi">
+    {% include "public/_ai_chat.html" %}
+  </div>
+  <div id="paneForm" role="tabpanel" aria-labelledby="tabForm" hidden>
   <div class="layout" id="app">
     <section class="card stepbox" id="s1">
       <h2><b>1</b> Shifokorni tanlang <span class="summary" id="s1sum"></span><button class="change" id="s1chg" hidden>O'zgartirish</button></h2>
@@ -110,6 +121,7 @@
     </section>
   </div>
   <section class="card ok" id="done" hidden aria-live="polite"></section>
+  </div>
 {% endif %}
 </div>
 {{ catalog|json_script:"catalog" }}
@@ -261,5 +273,16 @@
   }
 
   renderSpecs(); renderDocs();
+
+  // Yorliqlar: AI suhbat / o'zim tanlayman
+  function mode(name) {
+    var ai = name !== "forma";
+    $("tabAi").setAttribute("aria-selected", ai); $("tabForm").setAttribute("aria-selected", !ai);
+    $("paneAi").hidden = !ai; $("paneForm").hidden = ai;
+    if (ai) { var t = $("aiText"); if (t && window.innerWidth > 700) t.focus(); }
+  }
+  $("tabAi").onclick = function () { mode("ai"); history.replaceState(null, "", location.pathname); };
+  $("tabForm").onclick = function () { mode("forma"); history.replaceState(null, "", "?usul=forma"); };
+  mode(new URLSearchParams(location.search).get("usul") === "forma" ? "forma" : "ai");
 })();
 </script>{% endif %}{% endblock %}

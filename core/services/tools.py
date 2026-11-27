@@ -3,6 +3,7 @@
 Barcha argumentlar shu yerda tekshiriladi. Noto'g'ri argument -> tushunarli xato (dict), hech qachon exception emas.
 """
 import datetime as dt
+import re
 import logging
 
 from django.conf import settings
@@ -318,6 +319,33 @@ def t_prepare_booking(args, ctx):
     return r
 
 
+# Faqat rozilik bildiradigan so'zlar ("ha, lekin 10:00 da" kabi shartli javob rozilik EMAS)
+AFFIRM_CORE = {
+    "ha", "haa", "xa", "xaa", "mayli", "roziman", "tasdiqlayman", "albatta", "ok", "okey", "xop", "xo'p",
+    "bo'ladi", "boladi", "yozing", "yozavering", "ҳа", "ха", "майли", "розиман", "бўлади", "да", "конечно",
+    "хорошо", "давайте", "давай", "ок", "yes",
+}
+AFFIRM_EXTRA = {"yozib", "qo'ying", "qoying", "iltimos", "rahmat", "to'g'ri", "togri", "ha-ha", "bo'pti",
+                "пожалуйста", "спасибо", "запишите", "ёзинг", "ёзиб", "қўйинг"}
+
+
+def is_affirmative(text):
+    words = re.findall(r"[\w'ʻ‘’-]+", (text or "").lower().replace("ʻ", "'").replace("‘", "'").replace("’", "'"))
+    if not words or len(words) > 6:
+        return False
+    return any(w in AFFIRM_CORE for w in words) and all(w in AFFIRM_CORE or w in AFFIRM_EXTRA for w in words)
+
+
+def _confirmed_in_text(slot_id, ctx):
+    """Model oldingi xabarida AYNAN shu vaqtni aytib savol bergan, bemor esa keyingi xabarida "ha" degan."""
+    question = (ctx.get("last_model_text") or "").strip()
+    answer = ctx.get("user_text") or ""
+    if not question.endswith("?") or not is_affirmative(answer):
+        return False
+    slot = _slot_in_clinic(slot_id, ctx)
+    return slot is not None and slot.start_time.strftime("%H:%M") in question
+
+
 def t_book_slot(args, ctx):
     slot_id = _int(args, "slot_id")
     name = _str(args, "patient_name")
@@ -325,7 +353,7 @@ def t_book_slot(args, ctx):
 
     conv = ctx.get("conversation")
     if conv is not None:  # bemor tasdig'i kodda majburiy
-        confirmed = conv.pending_slot_id == slot_id and conv.pending_user_msg_id != ctx.get("user_msg_id")
+        confirmed = (conv.pending_slot_id == slot_id and conv.pending_user_msg_id != ctx.get("user_msg_id"))             or _confirmed_in_text(slot_id, ctx)
         if not confirmed:
             return _request_confirmation(conv, slot_id, name, phone, ctx)
         conv.pending_slot_id = conv.pending_user_msg_id = None

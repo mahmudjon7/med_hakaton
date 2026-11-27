@@ -141,6 +141,18 @@ def test_clinic_page_renders(client, site):
     assert client.get("/k/yoq/").status_code == 404
 
 
+def test_clinic_page_has_ai_chat_as_default(client, site):
+    page = client.get("/k/sayt/").content.decode()
+    assert 'id="aiLog"' in page and 'data-clinic="sayt"' in page and "/api/chat" in page
+    assert 'id="tabAi" aria-controls="paneAi" aria-selected="true"' in page
+    assert 'id="paneForm" role="tabpanel" aria-labelledby="tabForm" hidden' in page
+
+
+def test_full_screen_chat_uses_same_component(client, site):
+    page = client.get("/c/sayt/chat/").content.decode()
+    assert 'class="ai full"' in page and "Klinika sayt" in page
+
+
 def test_site_booking_appears_in_panel_feed(client, site):
     from django.contrib.auth.models import User
     from core.models import ClinicStaff

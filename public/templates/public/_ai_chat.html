@@ -1,0 +1,155 @@
+{# ChatGPT uslubidagi AI suhbat. Kerak: clinic. Ixtiyoriy: full (to'liq ekran). Backend: /api/chat (Telegram bilan bir xil). #}
+<style>
+  .ai { display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .ai.full { border:0; border-radius:0; height:calc(100dvh - 61px); }
+  .ai:not(.full) { height:min(640px, calc(100dvh - 140px)); min-height:460px; }
+  .ai-head { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .ai-ava { width:34px; height:34px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-weight:700; flex:none; }
+  .ai-head b { display:block; font-size:15px; }
+  .ai-head small { color:var(--muted); font-size:12px; display:flex; align-items:center; gap:5px; }
+  .ai-head small i { width:7px; height:7px; border-radius:50%; background:#22a06b; }
+  .ai-new { margin-left:auto; background:none; border:1px solid var(--line); border-radius:9px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:var(--muted); }
+  .ai-new:hover { color:var(--accent); border-color:var(--accent); }
+  .ai-log { flex:1; overflow-y:auto; padding:18px 16px 8px; display:flex; flex-direction:column; gap:14px; scroll-behavior:smooth; }
+  .ai-row { display:flex; gap:10px; align-items:flex-end; max-width:100%; }
+  .ai-row.me { justify-content:flex-end; }
+  .ai-row .ai-ava { width:28px; height:28px; font-size:13px; }
+  .ai-msg { max-width:min(78%, 560px); padding:10px 14px; border-radius:18px; white-space:pre-wrap; word-wrap:break-word; line-height:1.5; font-size:15.5px; }
+  .ai-row.bot .ai-msg { background:#f1f4f3; border-bottom-left-radius:6px; }
+  .ai-row.me .ai-msg { background:var(--accent); color:#fff; border-bottom-right-radius:6px; }
+  .ai-typing { display:inline-flex; gap:4px; padding:14px 16px; }
+  .ai-typing span { width:7px; height:7px; border-radius:50%; background:#9aa8a4; animation:aiDot 1.2s infinite; }
+  .ai-typing span:nth-child(2) { animation-delay:.15s; } .ai-typing span:nth-child(3) { animation-delay:.3s; }
+  @keyframes aiDot { 0%, 60%, 100% { opacity:.3; transform:translateY(0); } 30% { opacity:1; transform:translateY(-3px); } }
+  .ai-booked { align-self:stretch; margin-left:38px; border:1px solid #b8ded6; background:var(--accent-soft); border-radius:14px; padding:12px 14px; font-size:14px; }
+  .ai-booked strong { color:var(--accent-ink); display:block; margin-bottom:4px; font-size:15px; }
+  .ai-sugg { display:flex; gap:8px; flex-wrap:wrap; padding:0 16px 10px; }
+  .ai-sugg[hidden] { display:none; }
+  .ai-sugg button { border:1px solid var(--line); background:#fff; border-radius:99px; padding:7px 13px; font:inherit; font-size:14px; cursor:pointer; color:var(--ink); }
+  .ai-sugg button:hover { border-color:var(--accent); color:var(--accent); }
+  .ai-form { display:flex; gap:8px; align-items:flex-end; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); }
+  .ai-form textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:16px; padding:11px 14px; font:inherit; font-size:15.5px; line-height:1.4; max-height:140px; background:#f8faf9; }
+  .ai-form textarea:focus { outline:none; border-color:var(--accent); background:#fff; }
+  .ai-send { width:44px; height:44px; border-radius:50%; border:0; background:var(--accent); color:#fff; cursor:pointer; display:grid; place-items:center; flex:none; }
+  .ai-send:disabled { background:#b9c6c2; cursor:default; }
+  .ai-send svg { width:20px; height:20px; }
+  .ai-foot { text-align:center; font-size:12px; color:var(--muted); padding:0 12px 8px; background:var(--card); }
+  @media (max-width:600px) { .ai-msg { max-width:86%; } .ai-booked { margin-left:0; } }
+</style>
+
+<div class="ai{% if full %} full{% endif %}" id="ai" data-clinic="{{ clinic.slug }}">
+  <div class="ai-head">
+    <div class="ai-ava" aria-hidden="true">AI</div>
+    <div><b>{{ clinic.name }} — AI yordamchi</b><small><i></i>onlayn · o'zbek tilida yozing</small></div>
+    <button class="ai-new" id="aiNew" type="button" title="Suhbatni yangidan boshlash">Yangi suhbat</button>
+  </div>
+  <div class="ai-log" id="aiLog" aria-live="polite"></div>
+  <div class="ai-sugg" id="aiSugg">
+    <button type="button">Qabulga yozilmoqchiman</button>
+    <button type="button">Qanday shifokorlar bor?</button>
+    <button type="button">Ertaga bo'sh vaqt bormi?</button>
+  </div>
+  <form class="ai-form" id="aiForm">
+    <textarea id="aiText" rows="1" maxlength="1000" placeholder="Xabar yozing…" aria-label="Xabar"></textarea>
+    <button class="ai-send" id="aiSend" type="submit" aria-label="Yuborish" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+  <div class="ai-foot">AI tashxis qo'ymaydi. Shoshilinch holatda: 103</div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("ai"); if (!root) return;
+  var CLINIC = root.dataset.clinic;
+  var KEY = "qabul_ai_session_" + CLINIC, HIST = "qabul_ai_history_" + CLINIC;
+  var GREETING = "Assalomu alaykum! Men «{{ clinic.name|escapejs }}» AI yordamchisiman.\n\n" +
+    "Shikoyatingizni yoki qaysi shifokor kerakligini yozing — mos mutaxassis va bo'sh vaqtni topib, qabulga yozib qo'yaman. " +
+    "Buning uchun faqat ismingiz va telefon raqamingiz kerak bo'ladi.";
+  var memory = {};
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { memory[k] = v; } }
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+    var s = ""; for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s;
+  }
+  var userId = load(KEY);
+  if (!userId || !/^[A-Za-z0-9_-]{16,64}$/.test(userId)) { userId = newId(); save(KEY, userId); }
+
+  var log = document.getElementById("aiLog"), form = document.getElementById("aiForm"),
+      input = document.getElementById("aiText"), send = document.getElementById("aiSend"),
+      sugg = document.getElementById("aiSugg");
+  var history = [], busy = false;
+  try { history = JSON.parse(load(HIST) || "[]"); } catch (e) { history = []; }
+
+  function scroll() { log.scrollTop = log.scrollHeight; }
+  function row(role) {
+    var r = document.createElement("div"); r.className = "ai-row " + role;
+    if (role === "bot") { var a = document.createElement("div"); a.className = "ai-ava"; a.textContent = "AI"; a.setAttribute("aria-hidden", "true"); r.appendChild(a); }
+    log.appendChild(r); return r;
+  }
+  function bubble(role, text) {
+    var r = row(role), m = document.createElement("div"); m.className = "ai-msg"; m.textContent = text; r.appendChild(m); scroll(); return m;
+  }
+  function bookedCard(b) {
+    var c = document.createElement("div"); c.className = "ai-booked";
+    var s = document.createElement("strong"); s.textContent = "✓ Qabul band qilindi · #" + b.booking_id; c.appendChild(s);
+    c.appendChild(document.createTextNode(b.doctor + " (" + b.specialty + ") — " + b.date + ", soat " + b.time));
+    log.appendChild(c); scroll();
+  }
+  function remember(entry) { history.push(entry); history = history.slice(-80); save(HIST, JSON.stringify(history)); }
+  function renderHistory() {
+    log.innerHTML = "";
+    bubble("bot", GREETING);
+    history.forEach(function (h) { if (h.booking) bookedCard(h.booking); else bubble(h.role, h.text); });
+    sugg.hidden = history.length > 0;
+  }
+
+  // ChatGPT kabi: javob asta-sekin paydo bo'ladi
+  function typeOut(el, text, done) {
+    var i = 0, step = Math.max(2, Math.round(text.length / 90));
+    (function tick() {
+      i = Math.min(text.length, i + step); el.textContent = text.slice(0, i); scroll();
+      if (i < text.length) setTimeout(tick, 16); else if (done) done();
+    })();
+  }
+
+  async function ask(text) {
+    if (busy || !text.trim()) return;
+    busy = true; sugg.hidden = true; send.disabled = true;
+    bubble("me", text); remember({ role: "me", text: text });
+    var r = row("bot"), t = document.createElement("div"); t.className = "ai-msg ai-typing";
+    t.innerHTML = "<span></span><span></span><span></span>"; t.setAttribute("aria-label", "Yozmoqda"); r.appendChild(t); scroll();
+    var data = {};
+    try {
+      var resp = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clinic: CLINIC, channel: "web", user_id: userId, text: text }) });
+      data = await resp.json().catch(function () { return {}; });
+    } catch (e) { data = { reply: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." }; }
+    var reply = data.reply || data.error || "Kechirasiz, texnik nosozlik. Birozdan keyin urinib ko'ring.";
+    t.className = "ai-msg"; t.removeAttribute("aria-label");
+    typeOut(t, reply, function () {
+      remember({ role: "bot", text: reply });
+      if (data.booking) { bookedCard(data.booking); remember({ booking: data.booking }); }
+      busy = false; send.disabled = !input.value.trim(); input.focus();
+    });
+  }
+
+  function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
+  input.addEventListener("input", function () { autosize(); send.disabled = busy || !input.value.trim(); });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault(); var v = input.value.trim(); if (!v) return;
+    input.value = ""; autosize(); ask(v);
+  });
+  sugg.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { ask(b.textContent); }); });
+  document.getElementById("aiNew").addEventListener("click", function () {
+    if (history.length && !confirm("Suhbatni yangidan boshlaysizmi? Yozilgan qabullaringiz bekor bo'lmaydi.")) return;
+    userId = newId(); save(KEY, userId); history = []; save(HIST, "[]"); renderHistory(); input.focus();
+  });
+
+  renderHistory();
+})();
+</script>

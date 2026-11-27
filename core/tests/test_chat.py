@@ -359,3 +359,34 @@ def test_failed_turn_is_removed_from_history(clinic, now):
     svc.handle(clinic["clinic"], "web", "q" * 20, "ha", now=now)
     texts = [p.text for c in llm.requests[-1][0] for p in c.parts if p.text]
     assert texts == ["10:00 ga", "Yozib qo'yaymi?", "ha"]  # ikki marta "ha" emas
+
+
+def test_yes_to_question_naming_the_time_books_without_second_confirmation(clinic, now):
+    """AI vaqtni aytib so'radi ("09:00 ga yozib qo'yaymi?"), bemor "ha" dedi — qayta so'ramay band qiladi."""
+    slot = _tuesday_slot(clinic, "09:00")
+    args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
+    llm = FakeLLM([text("Seshanba soat 09:00 bo'sh. Yozib qo'yaymi?"), call("book_slot", **args), text("Yozildingiz!")])
+    svc = ChatService(llm=llm)
+    svc.handle(clinic["clinic"], "web", "y" * 20, "seshanba ertalab", now=now)
+    r = svc.handle(clinic["clinic"], "web", "y" * 20, "ha, yozib qo'ying", now=now)
+    assert r["booking"] and r["booking"]["time"] == "09:00"
+
+
+@pytest.mark.parametrize("answer", ["ha lekin 10:00 da", "boshqa vaqt", "10:30", "yo'q"])
+def test_conditional_or_negative_answer_is_not_confirmation(clinic, now, answer):
+    slot = _tuesday_slot(clinic, "09:00")
+    args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
+    llm = FakeLLM([text("Seshanba soat 09:00 bo'sh. Yozib qo'yaymi?"), call("book_slot", **args), text("?")])
+    svc = ChatService(llm=llm)
+    svc.handle(clinic["clinic"], "web", "n" * 20, "seshanba ertalab", now=now)
+    r = svc.handle(clinic["clinic"], "web", "n" * 20, answer, now=now)
+    assert r["booking"] is None and not Booking.objects.exists()
+
+
+def test_yes_to_question_about_other_time_is_not_confirmation(clinic, now):
+    slot = _tuesday_slot(clinic, "11:00")
+    args = dict(slot_id=slot.id, patient_name="Ali", phone="901234567")
+    llm = FakeLLM([text("09:00 ga yozib qo'yaymi?"), call("book_slot", **args), text("?")])
+    svc = ChatService(llm=llm)
+    svc.handle(clinic["clinic"], "web", "o" * 20, "ertalab", now=now)
+    assert svc.handle(clinic["clinic"], "web", "o" * 20, "ha", now=now)["booking"] is None
