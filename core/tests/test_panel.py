@@ -148,3 +148,28 @@ def test_csv_export(client, staff, spec):
     r = client.get(f"/panel/export.csv?from={day}&to={day}")
     body = r.content.decode("utf-8")
     assert body.startswith("﻿") and "O'g'il Bemor" in body and ",20," in body
+
+
+def test_live_stamp_changes_on_new_booking(client, staff, spec):
+    client.post("/panel/doctors/new/", doctor_post(spec))
+    first = client.get("/panel/live/").json()
+    day = timezone.localdate() + dt.timedelta(days=1)
+    r = scheduling.book_slot(Slot.objects.get(date=day, start_time=dt.time(9)).id, "Bot Bemor", "+998901234567", "telegram")
+    second = client.get("/panel/live/").json()
+    assert first["stamp"] != second["stamp"] and second["last_id"] == r["booking_id"]
+    page = client.get(f"/panel/?date={day}").content.decode()
+    assert f'data-booking-id="{r["booking_id"]}"' in page and "Telegram" in page
+
+
+def test_live_requires_staff(client, db):
+    assert client.get("/panel/live/").status_code == 302
+
+
+def test_seed_refuses_when_real_conversations_exist(db):
+    from django.core.management import CommandError, call_command
+    from core.models import Conversation
+    Conversation.objects.create(channel="telegram", external_id="123")
+    with pytest.raises(CommandError):
+        call_command("seed_demo")
+    call_command("seed_demo", "--force")
+    assert Booking.objects.exists()

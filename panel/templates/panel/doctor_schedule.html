@@ -17,7 +17,8 @@
 <div class="head">
   <div>
     <h1>{{ doctor.full_name }}</h1>
-    <p class="sub">{{ doctor.specialty.name }}{% if not doctor.active %} · <span class="pill off">faol emas</span>{% endif %}</p>
+    <p class="sub">{{ doctor.specialty.name }}{% if not doctor.active %} · <span class="pill off">faol emas</span>{% endif %}
+      · <span class="live" id="live"><i></i>jonli</span></p>
   </div>
   <div class="row">
     <a class="btn" href="{% url 'panel:doctor_edit' doctor.id %}">Ish vaqtini o'zgartirish</a>
@@ -56,7 +57,7 @@
     <thead><tr><th>Vaqt</th><th>Holat</th><th>Bemor</th><th></th></tr></thead>
     <tbody>
     {% for s in slots %}
-      <tr class="{% if s.past %}past{% endif %}">
+      <tr class="{% if s.past %}past{% endif %}"{% if s.active_booking %} data-booking-id="{{ s.active_booking.id }}"{% endif %}>
         <td class="num"><strong>{{ s.start_time|time:"H:i" }}</strong>–{{ s.end_time|time:"H:i" }}</td>
         <td>{% if s.past and s.status != 'booked' %}<span class="pill past">o'tgan</span>{% else %}<span class="pill {{ s.status }}">{{ s.get_status_display }}</span>{% endif %}</td>
         <td>{% if s.active_booking %}{{ s.active_booking.patient_name }} <span class="muted">· {{ s.active_booking.phone }}</span>{% endif %}</td>
@@ -85,3 +86,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block live %}{% include "panel/_live.html" %}{% endblock %}

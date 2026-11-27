@@ -13,9 +13,9 @@ from core.tests.conftest import MONDAY
 TUESDAY = (MONDAY + dt.timedelta(days=1)).isoformat()
 
 
-def call(name, **args):
+def call(_tool, **args):
     return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(
-        role="model", parts=[types.Part(function_call=types.FunctionCall(name=name, args=args))]))])
+        role="model", parts=[types.Part(function_call=types.FunctionCall(name=_tool, args=args))]))])
 
 
 def text(t):
@@ -120,7 +120,9 @@ def test_history_is_limited_and_starts_with_user_text(clinic, now, settings):
     contents = llm.requests[-1][0]
     assert contents[0].role == "user" and contents[0].parts[0].text
     assert contents[-1].parts[0].text == "uchinchi"
-    assert len(contents) <= 4
+    texts = [c for c in contents[:-1] if any(p.text for p in c.parts)]
+    assert len(texts) <= 3  # faqat matnli xabarlar limitga kiradi
+    assert any(p.function_call for c in contents for p in c.parts)  # tool chaqiruvi tushib qolmadi
 
 
 def test_conversations_are_separated_by_channel(clinic, now):
@@ -157,14 +159,14 @@ def api_error(code):
 def test_retry_once_on_429():
     sleeps = []
     client = FakeClient([api_error(429), text("ok")])
-    llm = GeminiLLM(model="test-model", client=client, sleep=sleeps.append)
+    llm = GeminiLLM(model="test-model", client=client, sleep=sleeps.append, fallback_models=[])
     assert llm.generate([], "sys").text == "ok"
     assert client.models.calls == 2 and sleeps == [2.0]
 
 
 def test_second_429_raises_llm_error():
     client = FakeClient([api_error(429), api_error(429)])
-    llm = GeminiLLM(model="test-model", client=client, sleep=lambda s: None)
+    llm = GeminiLLM(model="test-model", client=client, sleep=lambda s: None, fallback_models=[])
     with pytest.raises(LLMError):
         llm.generate([], "sys")
     assert client.models.calls == 2
@@ -172,7 +174,7 @@ def test_second_429_raises_llm_error():
 
 def test_400_is_not_retried():
     client = FakeClient([api_error(400)])
-    llm = GeminiLLM(model="test-model", client=client, sleep=lambda s: None)
+    llm = GeminiLLM(model="test-model", client=client, sleep=lambda s: None, fallback_models=[])
     with pytest.raises(LLMError):
         llm.generate([], "sys")
     assert client.models.calls == 1
@@ -291,3 +293,62 @@ def test_prepare_booking_reports_taken_slot_and_bad_phone(clinic, now):
     ChatService(llm=llm).handle("web", "f" * 20, "10:00", now=now)
     assert last_tool_result(llm.requests[1][0])["error"] == "slot_taken"
     assert last_tool_result(llm.requests[2][0])["error"] == "invalid_phone"
+
+
+def test_phone_is_remembered_from_text_and_put_in_prompt(clinic, now, settings):
+    settings.CHAT_HISTORY_LIMIT = 2
+    llm = FakeLLM([text("ok")] * 6)
+    svc = ChatService(llm=llm)
+    svc.handle("web", "m" * 20, "raqamim +998 94 027 76 47", now=now)
+    for t in ("terapevt", "Ad6145252", "1-dekabr", "9:00"):
+        svc.handle("web", "m" * 20, t, now=now)
+    conv = Conversation.objects.get(external_id="m" * 20)
+    assert conv.patient_phone == "+998940277647"  # pasportga o'xshash matn telefonni almashtirmadi
+    prompt = llm.requests[-1][1]
+    assert "Telefon: +998940277647" in prompt
+    assert all("+998 94" not in (c.parts[0].text or "") for c in llm.requests[-1][0])  # xabar tarixdan chiqqan
+
+
+def test_save_patient_info_tool(clinic, now):
+    llm = FakeLLM([call("save_patient_info", name="Muhammadrizo", phone="94 027 76 47"), text("Rahmat"),
+                   call("save_patient_info", phone="Ad6145252"), text("Xato")])
+    svc = ChatService(llm=llm)
+    svc.handle("web", "p" * 20, "Muhammadrizo 940277647", now=now)
+    assert "Ism: Muhammadrizo" in llm.requests[1][1]  # keyingi chaqiruvda prompt yangilandi
+    svc.handle("web", "p" * 20, "Ad6145252", now=now)
+    assert last_tool_result(llm.requests[3][0])["error"] == "invalid_phone"
+    conv = Conversation.objects.get(external_id="p" * 20)
+    assert (conv.patient_name, conv.patient_phone) == ("Muhammadrizo", "+998940277647")
+
+
+def test_too_far_date(clinic, now):
+    from core.services.tools import dispatch
+    far = (now.date() + dt.timedelta(days=90)).isoformat()
+    r = dispatch("find_free_slots", {"specialty_id": clinic["ter"].id, "date": far}, {"now": now})
+    assert r["day_status"] == "too_far"
+
+
+def test_429_switches_to_fallback_model_without_sleep():
+    sleeps = []
+    client = FakeClient([api_error(429), text("zaxira")])
+    llm = GeminiLLM(model="asosiy", client=client, sleep=sleeps.append, fallback_models=["zaxira-model"])
+    assert llm.generate([], "sys").text == "zaxira"
+    assert client.models.calls == 2 and sleeps == []
+
+
+def test_all_models_exhausted_raises():
+    client = FakeClient([api_error(429), api_error(429), api_error(429)])
+    llm = GeminiLLM(model="a", client=client, sleep=lambda s: None, fallback_models=["b"])
+    with pytest.raises(LLMError):
+        llm.generate([], "sys")
+    assert client.models.calls == 3  # a, b, b (backoff bilan)
+
+
+def test_failed_turn_is_removed_from_history(clinic, now):
+    llm = FakeLLM([text("Yozib qo'yaymi?"), call("list_specialties"), LLMError("429"), text("Yozildi")])
+    svc = ChatService(llm=llm)
+    svc.handle("web", "q" * 20, "10:00 ga", now=now)
+    assert svc.handle("web", "q" * 20, "ha", now=now)["reply"] == FALLBACK_TECH
+    svc.handle("web", "q" * 20, "ha", now=now)
+    texts = [p.text for c in llm.requests[-1][0] for p in c.parts if p.text]
+    assert texts == ["10:00 ga", "Yozib qo'yaymi?", "ha"]  # ikki marta "ha" emas

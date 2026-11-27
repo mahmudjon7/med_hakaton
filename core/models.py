@@ -33,6 +33,7 @@ class Doctor(models.Model):
     lunch_start = models.TimeField("tushlik boshlanishi", null=True, blank=True, default=dt.time(13, 0))
     lunch_end = models.TimeField("tushlik tugashi", null=True, blank=True, default=dt.time(14, 0))
     work_days = models.CharField("ish kunlari", max_length=20, default="0,1,2,3,4,5")
+    schedule_until = models.DateField("jadval shu kungacha tuzilgan", null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "shifokor"
@@ -116,6 +117,9 @@ class Conversation(models.Model):
     # Tasdiq kutilayotgan slot: book_slot faqat bemorning KEYINGI xabaridan keyin bajariladi
     pending_slot_id = models.IntegerField(null=True, blank=True)
     pending_user_msg_id = models.IntegerField(null=True, blank=True)
+    # Bemor aytgan ism/telefon: tarix qisqartirilsa ham yo'qolmasin (har so'rovda promptga qo'shiladi)
+    patient_name = models.CharField(max_length=150, blank=True)
+    patient_phone = models.CharField(max_length=13, blank=True)
 
     class Meta:
         verbose_name = "suhbat"

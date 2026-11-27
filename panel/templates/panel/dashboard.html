@@ -4,7 +4,8 @@
 <div class="head">
   <div>
     <h1>Qabullar</h1>
-    <p class="sub">{{ day_label }}{% if day == today %} · bugun{% endif %}</p>
+    <p class="sub">{{ day_label }}{% if day == today %} · bugun{% endif %}
+      · <span class="live" id="live" title="Bot yoki veb-chatdan yangi qabul tushsa, sahifa o'zi yangilanadi"><i></i>jonli</span></p>
   </div>
   <form class="row" method="get">
     <a class="btn sm" href="?date={{ prev.isoformat }}{% if doctor_id %}&doctor={{ doctor_id }}{% endif %}" aria-label="Oldingi kun">←</a>
@@ -31,7 +32,7 @@
     <thead><tr><th>Vaqt</th><th>Shifokor</th><th>Bemor</th><th>Telefon</th><th class="hide-sm">Kanal</th><th></th></tr></thead>
     <tbody>
     {% for b in bookings %}
-      <tr>
+      <tr data-booking-id="{{ b.id }}">
         <td class="num"><strong>{{ b.slot.start_time|time:"H:i" }}</strong> <span class="muted">· {{ b.slot.duration_minutes }} daq</span></td>
         <td>{{ b.slot.doctor.full_name }}<br><span class="muted">{{ b.slot.doctor.specialty.name }}</span></td>
         <td>{{ b.patient_name }}</td>
@@ -57,3 +58,4 @@
   <a href="{% url 'panel:export_csv' %}?from={{ day.isoformat }}&to={{ day.isoformat }}">Shu kunni CSV (Excel) ga yuklab olish</a>
 </p>
 {% endblock %}
+{% block live %}{% include "panel/_live.html" %}{% endblock %}

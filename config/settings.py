@@ -85,6 +85,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # --- Qabul AI ---
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "")
+GEMINI_FALLBACK_MODELS = os.getenv("GEMINI_FALLBACK_MODELS", "")  # vergul bilan, 429 da navbat bilan
 BOT_SHARED_SECRET = os.getenv("BOT_SHARED_SECRET", "")
 CLINIC_ADDRESS = os.getenv("CLINIC_ADDRESS", "Toshkent sh., Namuna ko'chasi 1-uy (demo manzil)")
 CHAT_HISTORY_LIMIT = 20

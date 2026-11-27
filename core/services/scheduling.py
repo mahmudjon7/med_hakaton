@@ -11,8 +11,8 @@ from django.utils import timezone
 from core.models import Booking, Doctor, Slot
 
 MAX_HORIZON_DAYS = 60
-SCHEDULE_DAYS_AHEAD = 14  # panel jadvalni shuncha kun oldinga tuzadi
-_D = dt.date(2000, 1, 1)
+SCHEDULE_DAYS_AHEAD = 14  # jadval kamida shuncha kun oldinga tuzilgan bo'ladi
+BOOKING_HORIZON_DAYS = 60  # bundan uzoq sanaga yozilmaydi
 
 
 class PhoneError(ValueError):
@@ -120,7 +120,38 @@ def generate_slots(doctor, start_date=None, days=SCHEDULE_DAYS_AHEAD):
                for t in desired if t not in by_time]
         Slot.objects.bulk_create(new)
         created += len(new)
+    last = start_date + dt.timedelta(days=days - 1)
+    if days > 0 and (doctor.schedule_until is None or last > doctor.schedule_until):
+        doctor.schedule_until = last
+        Doctor.objects.filter(pk=doctor.pk).update(schedule_until=last)
     return {"created": created, "removed": removed}
+
+
+def rebuild_schedule(doctor, today=None):
+    """Sozlama o'zgarganda: bugundan boshlab allaqachon tuzilgan butun davrni qayta tuzadi."""
+    today = today or timezone.localdate()
+    until = max(doctor.schedule_until or today, today + dt.timedelta(days=SCHEDULE_DAYS_AHEAD - 1))
+    return generate_slots(doctor, today, (until - today).days + 1)
+
+
+def ensure_schedule(doctor, until, today=None):
+    """Jadval `until` gacha tuzilmagan bo'lsa, yetishmagan kunlarni qo'shadi (kun o'tishi bilan o'zi uzayadi)."""
+    today = today or timezone.localdate()
+    if not doctor.active or until < today:
+        return
+    until = min(until, today + dt.timedelta(days=BOOKING_HORIZON_DAYS))
+    start = today if doctor.schedule_until is None or doctor.schedule_until < today         else doctor.schedule_until + dt.timedelta(days=1)
+    if start <= until:
+        generate_slots(doctor, start, (until - start).days + 1)
+
+
+def ensure_specialty_schedule(specialty_id, until, today=None):
+    for d in Doctor.objects.filter(specialty_id=specialty_id, active=True):
+        ensure_schedule(d, until, today)
+
+
+def is_too_far(date, now=None):
+    return date > local_now(now).date() + dt.timedelta(days=BOOKING_HORIZON_DAYS)
 
 
 def local_now(now=None):
@@ -168,8 +199,10 @@ def _slot_dict(slot):
 def find_free_slots(specialty_id, date, doctor_id=None, now=None):
     """Berilgan kundagi bo'sh (kelajakdagi, ish vaqtidagi) slotlar."""
     now = local_now(now)
-    if date < now.date():
+    if date < now.date() or is_too_far(date, now):
         return []
+    ensure_specialty_schedule(specialty_id, max(date, now.date() + dt.timedelta(days=SCHEDULE_DAYS_AHEAD - 1)),
+                              today=now.date())
     qs = (
         Slot.objects.filter(
             date=date,
@@ -194,8 +227,11 @@ def find_next_free_days(specialty_id, from_date, limit=5, now=None):
     now = local_now(now)
     start = max(from_date, now.date())
     result = []
+    last = now.date() + dt.timedelta(days=BOOKING_HORIZON_DAYS)
     for i in range(MAX_HORIZON_DAYS):
         day = start + dt.timedelta(days=i)
+        if day > last:
+            break
         free = find_free_slots(specialty_id, day, now=now)
         if free:
             result.append({"date": day.isoformat(), "free_count": len(free)})

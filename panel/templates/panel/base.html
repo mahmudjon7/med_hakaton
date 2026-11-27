@@ -60,6 +60,11 @@
   form.inline { display:inline; }
   .empty { padding:30px; text-align:center; color:var(--muted); }
   input[type=date], select { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--accent); animation:pulse 2s infinite; }
+  .live.off i { background:#c4ccd3; animation:none; }
+  @keyframes pulse { 50% { opacity:.3; } }
+  tr.new td { background:#e8f7ec; transition:background 4s; }
   @media (max-width:700px) {
     .hide-sm { display:none; }
     th, td { padding:8px 6px; }
@@ -89,5 +94,6 @@
   {% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% block content %}{% endblock %}
 </main>
+{% block live %}{% endblock %}
 </body>
 </html>

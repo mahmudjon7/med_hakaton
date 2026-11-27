@@ -18,11 +18,19 @@ class LLMError(RuntimeError):
     pass
 
 
+class _QuotaError(Exception):
+    pass
+
+
 class GeminiLLM:
-    def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep):
+    def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep, fallback_models=None):
         self.model = model or settings.GEMINI_MODEL
         if not self.model:
             raise LLMError("GEMINI_MODEL .env da berilmagan")
+        # 429 (kvota) bo'lsa navbatdagi modelga darhol o'tiladi: bepul tarifda kvota har model uchun alohida
+        if fallback_models is None:
+            fallback_models = [m.strip() for m in settings.GEMINI_FALLBACK_MODELS.split(",") if m.strip()]
+        self.fallback_models = [m for m in fallback_models if m != self.model]
         if client is None:
             key = api_key or settings.GEMINI_API_KEY
             if not key:
@@ -33,17 +41,32 @@ class GeminiLLM:
         self.tools = [types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in TOOL_DECLARATIONS])]
 
     def generate(self, contents, system_instruction):
-        """Bitta model chaqiruvi. 429/5xx da 1 marta backoff bilan qayta urinadi."""
+        """Bitta model chaqiruvi.
+
+        429: zaxira model bo'lsa darhol unga o'tadi, bo'lmasa 1 marta backoff bilan qayta urinadi.
+        5xx/tarmoq: 1 marta backoff bilan qayta urinadi.
+        """
         config = types.GenerateContentConfig(
             system_instruction=system_instruction,
             tools=self.tools,
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             temperature=0.3,
         )
+        models = [self.model] + self.fallback_models
+        for model in models[:-1]:
+            try:
+                return self._generate_one(model, contents, config, retry_429=False)
+            except _QuotaError:
+                log.warning("Gemini 429 (%s kvotasi tugadi), keyingi modelga o'tilmoqda", model)
+        return self._generate_one(models[-1], contents, config, retry_429=True)
+
+    def _generate_one(self, model, contents, config, retry_429):
         for attempt in range(2):
             try:
-                return self.client.models.generate_content(model=self.model, contents=contents, config=config)
+                return self.client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as e:
+                if e.code == 429 and not retry_429:
+                    raise _QuotaError() from e
                 if e.code in RETRY_STATUS and attempt == 0:
                     log.warning("Gemini %s, qayta urinish", e.code)
                     self.sleep(BACKOFF_SECONDS)

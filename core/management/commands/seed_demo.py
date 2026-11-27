@@ -5,11 +5,11 @@ Faqat SOXTA ma'lumot. Qayta ishga tushirilsa, demo jadval qaytadan yaratiladi.
 import datetime as dt
 import random
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import Booking, Doctor, Slot, Specialty
+from core.models import Booking, Conversation, Doctor, Slot, Specialty
 from core.services.scheduling import generate_slots
 
 # (mutaxassislik, shifokor, bir bemorga daqiqa, hujjatlar)
@@ -44,9 +44,16 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--days", type=int, default=7, help="nechta ish kuni")
         parser.add_argument("--seed", type=int, default=42)
+        parser.add_argument("--force", action="store_true",
+                            help="bot/veb orqali kelgan haqiqiy yozuvlar bo'lsa ham hammasini o'chirish")
 
     @transaction.atomic
-    def handle(self, *args, days, seed, **opts):
+    def handle(self, *args, days, seed, force, **opts):
+        if Conversation.objects.exists() and not force:
+            raise CommandError(
+                "Bazada bot/veb-chat orqali kelgan suhbatlar bor — seed_demo barcha qabullarni o'chiradi. "
+                "Rostdan ham hammasini o'chirib demo ma'lumot yaratish kerak bo'lsa: seed_demo --force"
+            )
         rng = random.Random(seed)
         Booking.objects.all().delete()
         Slot.objects.all().delete()

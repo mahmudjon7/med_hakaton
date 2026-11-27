@@ -3,7 +3,8 @@ import datetime as dt
 
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -42,6 +43,8 @@ def dashboard(request):
     if doctor_id.isdigit():
         bookings = bookings.filter(slot__doctor_id=int(doctor_id))
     today = timezone.localdate()
+    for d in Doctor.objects.filter(active=True):
+        scheduling.ensure_schedule(d, max(day, today + dt.timedelta(days=scheduling.SCHEDULE_DAYS_AHEAD - 1)))
     now = scheduling.local_now()
     free_today = [
         s for s in Slot.objects.filter(date=day, status=Slot.FREE).select_related("doctor")
@@ -59,6 +62,18 @@ def dashboard(request):
         "bookings": bookings, "stats": stats,
         "doctors": Doctor.objects.filter(active=True), "doctor_id": doctor_id,
     })
+
+
+@staff_required
+def live_stamp(request):
+    """Panel har necha soniyada so'raydi: qabullar o'zgargan bo'lsa, sahifa yangilanadi."""
+    agg = Booking.objects.aggregate(
+        last=Max("id"),
+        active=Count("id", filter=Q(status=Booking.ACTIVE)),
+        cancelled=Count("id", filter=Q(status=Booking.CANCELLED)),
+    )
+    blocked = Slot.objects.filter(status=Slot.BLOCKED).count()
+    return JsonResponse({"stamp": f"{agg['last']}:{agg['active']}:{agg['cancelled']}:{blocked}", "last_id": agg["last"] or 0})
 
 
 @staff_required
@@ -104,9 +119,9 @@ def doctor_form(request, pk=None):
     form = DoctorForm(request.POST or None, instance=doctor)
     if request.method == "POST" and form.is_valid():
         doctor = form.save()
-        r = scheduling.generate_slots(doctor)
+        r = scheduling.rebuild_schedule(doctor)
         messages.success(request, (
-            f"{doctor.full_name} saqlandi. Keyingi {scheduling.SCHEDULE_DAYS_AHEAD} kunlik jadval yangilandi: "
+            f"{doctor.full_name} saqlandi. Jadval yangilandi: "
             f"{r['created']} ta yangi vaqt, {r['removed']} ta eski bo'sh vaqt olib tashlandi. "
             "Band qilingan qabullar o'zgarmadi."
         ))
@@ -123,7 +138,7 @@ def doctor_delete(request, pk):
             slot__doctor=doctor, status=Booking.ACTIVE, slot__date__gte=timezone.localdate()).count()
         doctor.active = False
         doctor.save(update_fields=["active"])
-        scheduling.generate_slots(doctor)  # faolsiz: kelajakdagi bo'sh vaqtlar olib tashlanadi
+        scheduling.rebuild_schedule(doctor)  # faolsiz: kelajakdagi bo'sh vaqtlar olib tashlanadi
         msg = f"{doctor.full_name} ro'yxatdan olib tashlandi (faolsiz). Qabullar tarixi saqlandi."
         if upcoming:
             msg += f" Diqqat: {upcoming} ta oldindan yozilgan bemor bor — ular bilan bog'laning."
@@ -141,6 +156,8 @@ def doctor_delete(request, pk):
 def doctor_schedule(request, pk):
     doctor = get_object_or_404(Doctor.objects.select_related("specialty"), pk=pk)
     day = _date_param(request)
+    today = timezone.localdate()
+    scheduling.ensure_schedule(doctor, max(day, today + dt.timedelta(days=13)))
     slots = list(
         Slot.objects.filter(doctor=doctor, date=day).exclude(status=Slot.OFF)
         .prefetch_related("bookings").order_by("start_time")
@@ -149,7 +166,6 @@ def doctor_schedule(request, pk):
     for s in slots:
         s.active_booking = next((b for b in s.bookings.all() if b.status == Booking.ACTIVE), None)
         s.past = dt.datetime.combine(s.date, s.start_time) <= now.replace(tzinfo=None)
-    today = timezone.localdate()
     week = []
     counts = {
         r["date"]: r for r in Slot.objects.filter(doctor=doctor, date__range=(today, today + dt.timedelta(days=13)))
@@ -186,7 +202,7 @@ def slot_toggle(request, pk):
 @require_POST
 def doctor_regenerate(request, pk):
     doctor = get_object_or_404(Doctor, pk=pk)
-    r = scheduling.generate_slots(doctor)
+    r = scheduling.rebuild_schedule(doctor)
     messages.success(request, f"Jadval qayta tuzildi: {r['created']} ta yangi vaqt, {r['removed']} ta olib tashlandi.")
     return redirect("panel:doctor_schedule", pk=pk)
 

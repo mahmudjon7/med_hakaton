@@ -17,6 +17,17 @@ MANY_FREE_THRESHOLD = 8
 
 TOOL_DECLARATIONS = [
     {
+        "name": "save_patient_info",
+        "description": (
+            "Bemor ismi va/yoki telefonini saqlaydi (telefon tekshiriladi). Bemor ism yoki telefon aytishi bilan chaqir. "
+            "Saqlangan ma'lumot keyin 'BEMOR MA'LUMOTI' bo'limida ko'rinadi."
+        ),
+        "parameters_json_schema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "phone": {"type": "string"}},
+        },
+    },
+    {
         "name": "list_specialties",
         "description": "Klinikadagi mutaxassisliklar ro'yxati (id va nomi). Mutaxassislikni faqat shu ro'yxatdan tanla.",
         "parameters_json_schema": {"type": "object", "properties": {}},
@@ -35,7 +46,7 @@ TOOL_DECLARATIONS = [
         "description": (
             "Berilgan kundagi bo'sh vaqtlar. Bemor aniq soat aytsa, `time` ni ham ber: javobda "
             "`requested_time.free` (bo'shmi) va `requested_time.nearest` (eng yaqin bo'sh vaqtlar) bo'ladi. "
-            "`day_status`: many_free | some_free | full | past | not_working_day."
+            "`day_status`: many_free | some_free | full | past | not_working_day | too_far."
         ),
         "parameters_json_schema": {
             "type": "object",
@@ -182,6 +193,9 @@ def t_find_free_slots(args, ctx):
     result = {"date": date.isoformat(), "weekday": WEEKDAYS_UZ[date.weekday()], "specialty": spec.name}
     if date < now.date():
         return {**result, "day_status": "past", "free_count": 0, "slots": []}
+    if scheduling.is_too_far(date, now):
+        return {**result, "day_status": "too_far", "free_count": 0, "slots": [],
+                "message": f"Faqat {scheduling.BOOKING_HORIZON_DAYS} kun oldinga yozish mumkin"}
     if not scheduling.specialty_works_on(spec.id, date):
         return {**result, "day_status": "not_working_day", "free_count": 0, "slots": [],
                 "next_free_days": scheduling.find_next_free_days(spec.id, date, limit=3, now=now)}
@@ -236,7 +250,8 @@ def _request_confirmation(conv, slot_id, name, phone, ctx):
         return {"ok": False, "error": "slot_taken"}
     conv.pending_slot_id = slot_id
     conv.pending_user_msg_id = ctx.get("user_msg_id")
-    conv.save(update_fields=["pending_slot_id", "pending_user_msg_id"])
+    conv.patient_name, conv.patient_phone = name[:150], phone
+    conv.save(update_fields=["pending_slot_id", "pending_user_msg_id", "patient_name", "patient_phone"])
     return {
         "ok": False,
         "error": "confirmation_required",
@@ -247,6 +262,27 @@ def _request_confirmation(conv, slot_id, name, phone, ctx):
             "weekday": WEEKDAYS_UZ[slot.date.weekday()], "time": slot.start_time.strftime("%H:%M"),
         },
     }
+
+
+def t_save_patient_info(args, ctx):
+    conv = ctx.get("conversation")
+    if conv is None:
+        raise ToolArgError("Suhbat konteksti yo'q")
+    name, phone = args.get("name"), args.get("phone")
+    if not name and not phone:
+        raise ToolArgError("name yoki phone kerak")
+    fields = []
+    if name:
+        conv.patient_name = _str(args, "name")
+        fields.append("patient_name")
+    if phone:
+        try:
+            conv.patient_phone = scheduling.normalize_phone(_str(args, "phone", max_len=30))
+        except scheduling.PhoneError:
+            return {"ok": False, "error": "invalid_phone", "message": "Raqam noto'g'ri, qayta so'ra (namuna: +998 90 123 45 67)"}
+        fields.append("patient_phone")
+    conv.save(update_fields=fields)
+    return {"ok": True, "name": conv.patient_name or None, "phone": conv.patient_phone or None}
 
 
 def t_prepare_booking(args, ctx):
@@ -295,6 +331,7 @@ def t_cancel_booking(args, ctx):
 
 
 TOOLS = {
+    "save_patient_info": t_save_patient_info,
     "list_specialties": t_list_specialties,
     "get_required_docs": t_get_required_docs,
     "find_free_slots": t_find_free_slots,

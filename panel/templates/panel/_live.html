@@ -1,0 +1,38 @@
+<script>
+/* Jonli yangilanish: har 10 soniyada qabullar o'zgardimi deb so'raydi; o'zgarsa sahifani yangilaydi.
+   Yangi qabul qatorlari (data-booking-id) qisqa vaqt yashil bilan ajratiladi. */
+(function () {
+  var URL = "{% url 'panel:live' %}", KEY = "panel_seen_booking_id", INTERVAL = 10000;
+  var badge = document.getElementById("live");
+  var stamp = null;
+  function get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+
+  var seen = parseInt(get(KEY) || "0", 10);
+  var maxId = 0;
+  document.querySelectorAll("[data-booking-id]").forEach(function (row) {
+    var id = parseInt(row.getAttribute("data-booking-id"), 10);
+    if (seen && id > seen) row.classList.add("new");
+    if (id > maxId) maxId = id;
+  });
+
+  function poll() {
+    if (document.hidden) return;
+    fetch(URL, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        if (badge) badge.classList.remove("off");
+        if (stamp === null) { stamp = d.stamp; if (!seen) set(KEY, String(d.last_id)); return; }
+        if (d.stamp !== stamp) {
+          set(KEY, String(Math.max(seen, maxId)));
+          location.reload();
+        }
+      })
+      .catch(function () { if (badge) badge.classList.add("off"); });
+  }
+  poll();
+  setInterval(poll, INTERVAL);
+  document.addEventListener("visibilitychange", poll);
+  window.addEventListener("beforeunload", function () { if (maxId > seen) set(KEY, String(maxId)); });
+})();
+</script>

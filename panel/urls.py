@@ -11,6 +11,7 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(next_page="panel:login"), name="logout"),
     path("", views.dashboard, name="dashboard"),
     path("export.csv", views.export_csv, name="export_csv"),
+    path("live/", views.live_stamp, name="live"),
     path("bookings/<int:pk>/cancel/", views.booking_cancel, name="booking_cancel"),
     path("doctors/", views.doctors, name="doctors"),
     path("doctors/new/", views.doctor_form, name="doctor_new"),

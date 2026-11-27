@@ -262,3 +262,29 @@ def test_slot_outside_new_hours_not_bookable(clinic, now):
     d.save()
     assert s.book_slot(slot.id, "B", "+998901234567", now=now)["error"] == "outside_working_hours"
     assert "16:30" not in [x["time"] for x in s.find_free_slots(clinic["ter"].id, TUESDAY, now=now)]
+
+
+def test_schedule_extends_itself(clinic, now):
+    """Jadval qo'lda tuzilmagan uzoq kun so'ralsa, o'zi tuziladi (kun o'tishi bilan uzayadi)."""
+    far = MONDAY + dt.timedelta(days=30)  # dushanba, 2027-01-06 atrofida
+    while far.weekday() == 6:
+        far += dt.timedelta(days=1)
+    assert not Slot.objects.filter(date=far).exists()
+    slots = s.find_free_slots(clinic["ter"].id, far, now=now)
+    assert len(slots) == 14
+    clinic["d1"].refresh_from_db()
+    assert clinic["d1"].schedule_until >= far
+    # ikkinchi marta — yangi slot qo'shilmaydi
+    before = Slot.objects.count()
+    s.find_free_slots(clinic["ter"].id, far, now=now)
+    assert Slot.objects.count() == before
+
+
+def test_next_free_days_beyond_14_days(clinic, now):
+    Slot.objects.filter(doctor=clinic["d1"]).update(status="booked")  # mavjud 3 kun to'liq band
+    days = s.find_next_free_days(clinic["ter"].id, MONDAY, now=now)
+    assert days and days[0]["date"] == (MONDAY + dt.timedelta(days=3)).isoformat()
+
+
+def test_too_far_returns_nothing(clinic, now):
+    assert s.find_free_slots(clinic["ter"].id, MONDAY + dt.timedelta(days=61), now=now) == []
