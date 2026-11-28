@@ -106,6 +106,7 @@ def main():
     model_name = llm.model
 
     results = []
+    stamp = dt.datetime.now()
     for i, d in enumerate(dialogs, 1):
         trace.clear()
         calls["n"] = 0
@@ -171,13 +172,13 @@ def main():
         }
         results.append(res)
         print(f"{i:2}. {'OK ' if res['ok'] else 'XATO'} {d['id']}: {'; '.join(problems) or '-'}", flush=True)
+        write_report(results, model_name, full_label, stamp, final=False)  # oraliq natija yo'qolmasin
 
     tools.dispatch = original_dispatch
-    write_report(results, model_name, full_label)
+    write_report(results, model_name, full_label, stamp)
 
 
-def write_report(results, model, full_label):
-    now = dt.datetime.now()
+def write_report(results, model, full_label, now, final=True):
     out_dir = ROOT / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
     (out_dir / f"{model}_{now:%Y%m%d_%H%M}.json").write_text(
@@ -216,7 +217,8 @@ def write_report(results, model, full_label):
                 lines.append(f"- **AI:** {t['ai'].replace(chr(10), ' / ')}")
             lines.append("")
     (ROOT / "docs" / "EVAL.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"\nNatija: {ok}/{len(results)}. Hisobot: docs/EVAL.md")
+    if final:
+        print(f"\nNatija: {ok}/{len(results)}. Hisobot: docs/EVAL.md", flush=True)
 
 
 if __name__ == "__main__":

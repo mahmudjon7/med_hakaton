@@ -1,5 +1,6 @@
 """Gemini klienti — LLM bilan ishlaydigan yagona joy."""
 import logging
+import os
 import time
 
 from django.conf import settings
@@ -12,6 +13,7 @@ log = logging.getLogger(__name__)
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
 BACKOFF_SECONDS = 2.0
+GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "30000"))
 
 
 class LLMError(RuntimeError):
@@ -35,7 +37,8 @@ class GeminiLLM:
             key = api_key or settings.GEMINI_API_KEY
             if not key:
                 raise LLMError("GEMINI_API_KEY .env da berilmagan")
-            client = genai.Client(api_key=key)
+            # Timeout majburiy: aks holda osilib qolgan so'rov bemor chatini cheksiz "yozmoqda…" holatida qoldiradi
+            client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
         self.client = client
         self.sleep = sleep
         self.tools = [types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in TOOL_DECLARATIONS])]

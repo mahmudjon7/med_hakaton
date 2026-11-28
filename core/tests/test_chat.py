@@ -390,3 +390,9 @@ def test_yes_to_question_about_other_time_is_not_confirmation(clinic, now):
     svc = ChatService(llm=llm)
     svc.handle(clinic["clinic"], "web", "o" * 20, "ertalab", now=now)
     assert svc.handle(clinic["clinic"], "web", "o" * 20, "ha", now=now)["booking"] is None
+
+
+def test_gemini_client_has_timeout(settings):
+    settings.GEMINI_API_KEY = "test-key"
+    llm = GeminiLLM(model="m")
+    assert llm.client._api_client._http_options.timeout == 30000
