@@ -259,3 +259,12 @@ def test_prepare_demo_creates_jury_accounts(db, monkeypatch):
     n = Booking.objects.count()
     call_command("prepare_demo")              # qayta ishga tushirish demo qabullarni o'chirmaydi
     assert Booking.objects.count() == n
+
+
+def test_prompt_contains_clinic_required_docs(two):
+    (ca, sa, da), _ = two
+    sa.required_docs = "- Pasport yoki ID karta\n- EKG natijasi (bo'lsa)"
+    sa.save()
+    llm = FakeLLM([text("ok")])
+    ChatService(llm=llm).handle(ca, "web", "d" * 20, "qanday hujjat kerak?")
+    assert "- Terapevt: Pasport yoki ID karta; EKG natijasi (bo'lsa)" in llm.requests[0][1]

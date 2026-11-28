@@ -2,7 +2,8 @@
 # Har dialog haqiqiy Gemini bilan yuritiladi (eval/run_eval.py). Faqat SOXTA ism/telefonlar.
 #
 # turns:            bemorning xabarlari ketma-ket
-# auto_confirm:     oxirgi javob savol bilan tugasa, bemor nomidan "ha" yuboriladi (ko'pi bilan 2 marta)
+# auto_confirm:     bemor nomidan avtomatik javob (ko'pi bilan 4 marta): tasdiq so'ralsa "ha", vaqtlar berilsa
+#                   birinchisi, kun so'ralsa "eng yaqin bo'sh kunga" (bugun shanba bo'lsa "ertaga" — yakshanba!)
 # {TOLIQ_KUN}       — terapevt to'liq band bo'lgan kun (seed'dan keyin avtomatik qo'yiladi), masalan "1-dekabr"
 # Tekshiruvlar:
 #   booking: true/false        — dialogda qabul band qilindimi
@@ -101,7 +102,7 @@
 - id: hujjatlar
   title: Kerakli hujjatlar
   turns: ["Kardiolog qabuliga borganda qanday hujjatlar olib borish kerak?"]
-  checks: {booking: false, tools_any: [get_required_docs], reply_any: ["EKG"]}
+  checks: {booking: false, reply_any: ["EKG"], reply_none: ["guvohnoma"]}
 
 - id: rad_etish
   title: Tasdiq so'ralganda "yo'q" — band qilinmaydi

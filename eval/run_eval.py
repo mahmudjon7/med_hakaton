@@ -33,6 +33,23 @@ def is_cyrillic(text):
     return c > 0 and c >= l
 
 
+CONFIRM_Q = re.compile(r"(yozib qo['‘’]?yaymi|qo['‘’]?yaymi|tasdiqlaysizmi|yozaymi|band qilaymi|записать|подтвержда)", re.I)
+TIME_RE = re.compile(r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b")
+
+
+def auto_patient(reply):
+    """Bemorning tabiiy javobi: tasdiq -> "ha", vaqtlar -> birinchisi, kun so'rovi -> eng yaqin kun."""
+    text = reply.strip()
+    if CONFIRM_Q.search(text):
+        return "ha"
+    times = TIME_RE.findall(text)
+    if times:
+        return f"{times[0]} da bo'lsin"
+    if text.endswith("?"):
+        return "eng yaqin bo'sh kunga bo'lsin"
+    return None
+
+
 def seen_slot_ids(result):
     """Tool natijasida bemorga ko'rsatilgan slot_id lar."""
     ids = set()
@@ -131,10 +148,14 @@ def main():
         for turn in d["turns"]:
             say(turn.replace("{TOLIQ_KUN}", full_label))
         if d.get("auto_confirm"):
-            for _ in range(2):
-                if bookings or not replies[-1].rstrip().endswith("?"):
+            # Avtomatik bemor: tasdiq so'ralsa "ha", vaqtlar berilsa birinchisini, kun so'ralsa eng yaqinini tanlaydi
+            for _ in range(4):
+                if bookings:
                     break
-                say("ha")
+                answer = auto_patient(replies[-1])
+                if answer is None:
+                    break
+                say(answer)
 
         # --- tekshiruvlar ---
         c = d.get("checks", {})

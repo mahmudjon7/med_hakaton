@@ -52,15 +52,22 @@ def build_system_prompt(now=None, conversation=None, clinic=None):
     )
     if clinic is not None:
         # Mavjud mutaxassisliklar har doim promptda: model ro'yxatda yo'q shifokorni "o'ylab topmasin"
-        specs = list(Specialty.objects.filter(clinic=clinic, doctors__active=True).distinct()
-                     .order_by("name").values_list("name", flat=True))
-        listing = ", ".join(specs) if specs else "hozircha yo'q"
+        specs = list(Specialty.objects.filter(clinic=clinic, doctors__active=True).distinct().order_by("name"))
+        listing = ", ".join(s.name for s in specs) if specs else "hozircha yo'q"
         prompt += (
             f"\n\nKLINIKADAGI MUTAXASSISLIKLAR (to'liq ro'yxat, faqat shular bor): {listing}.\n"
             "Ro'yxatda yo'q mutaxassislik yoki shifokorni HECH QACHON aytma. Shikoyatga mosi ro'yxatda bo'lmasa, "
             "buni ochiq ayt va ro'yxatdagi eng mos (odatda Terapevt, agar bo'lsa) shifokorni yoki registraturaga "
             "qo'ng'iroqni taklif qil.\n"
         )
+        # Hujjatlar ham promptda: model "umumiy bilimidan" emas, klinika talab qilgan ro'yxatni aytsin
+        docs = [f"- {s.name}: " + "; ".join(x.strip("- ").strip() for x in s.required_docs.splitlines() if x.strip())
+                for s in specs if s.required_docs.strip()]
+        if docs:
+            prompt += (
+                "QABULGA KERAKLI HUJJATLAR (klinika belgilagan; aynan shularni ayt, o'zingdan qo'shma):\n"
+                + "\n".join(docs) + "\n"
+            )
     if conversation is not None:
         name = conversation.patient_name or "hali aytilmagan"
         phone = conversation.patient_phone or "hali aytilmagan"
