@@ -7,6 +7,14 @@
     <p class="sub">Qabul suhbatidan AI tuzgan va shifokor tekshirgan yozuvlar. Yangi yozuv: "Qabullar" ro'yxatida bemor qatoridagi "AI-kotib" tugmasi.</p>
   </div>
 </div>
+<form class="card row" method="get" action="{% url 'panel:notes_export' %}" style="flex-wrap:wrap; gap:10px; align-items:flex-end">
+  <label>Dan<br><input type="date" name="from" value="{{ today|date:'Y-m-01' }}"></label>
+  <label>Gacha<br><input type="date" name="to" value="{{ today|date:'Y-m-d' }}"></label>
+  <label class="row" style="gap:6px"><input type="checkbox" name="status" value="final"> faqat tasdiqlanganlar</label>
+  <button class="btn primary" type="submit">Excel (.xlsx) yuklab olish</button>
+  <a class="btn" href="{% url 'panel:notes_export' %}">Hammasi (Excel)</a>
+  <span class="muted" style="font-size:13px">DMED bilan avtomatik ulanish hozircha yo'q — fayl qo'lda ko'chirish/arxiv uchun.</span>
+</form>
 <div class="card" style="padding:0; overflow-x:auto">
   {% if notes %}
   <table>

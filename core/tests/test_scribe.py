@@ -120,6 +120,27 @@ def test_print_json_and_list(client, env):
     assert "Bemor a" in client.get("/panel/notes/").content.decode()
 
 
+def test_notes_excel_export(client, env):
+    import io
+    from openpyxl import load_workbook
+
+    ba, bb = env["ba"], env["bb"]
+    save(client, ba, "final")
+    VisitNote.objects.create(booking=bb, complaint="Maxfiy shikoyat")  # boshqa klinika
+    r = client.get("/panel/notes/export.xlsx")
+    assert r.status_code == 200 and ".xlsx" in r["Content-Disposition"]
+    ws = load_workbook(io.BytesIO(r.content)).active
+    rows = list(ws.iter_rows(values_only=True))
+    assert rows[0][0] == "Yozuv ID" and len(rows) == 2
+    flat = " ".join(str(v) for v in rows[1])
+    assert "Bemor a" in flat and "Arterial gipertenziya" in flat and "tasdiqlangan" in flat
+    assert "Maxfiy shikoyat" not in " ".join(str(v) for row in rows for v in row)
+    d = ba.slot.date
+    far = d.replace(year=d.year + 1).isoformat()
+    ws = load_workbook(io.BytesIO(client.get(f"/panel/notes/export.xlsx?from={far}&to={far}").content)).active
+    assert ws.max_row == 1  # faqat sarlavha
+
+
 def test_other_clinic_is_isolated(client, env):
     bb = env["bb"]
     other = VisitNote.objects.create(booking=bb, complaint="Maxfiy shikoyat")

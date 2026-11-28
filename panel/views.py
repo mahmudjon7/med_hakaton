@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.exports import bookings_csv_response
+from core.exports import bookings_csv_response, notes_xlsx_response
 from core.models import WEEKDAY_CHOICES, Booking, Clinic, Doctor, Slot, Specialty, VisitNote
 from core.services.llm import LLMError
 from core.services import scheduling
@@ -409,4 +409,16 @@ def note_json(request, pk):
 def notes(request):
     items = (VisitNote.objects.filter(booking__slot__doctor__specialty__clinic=request.clinic)
              .select_related("booking__slot__doctor__specialty").order_by("-updated_at")[:200])
-    return render(request, "panel/notes.html", {"notes": items})
+    return render(request, "panel/notes.html", {"notes": items, "today": timezone.localdate()})
+
+
+@clinic_required
+def notes_export(request):
+    """Excel (.xlsx): ixtiyoriy ?from=YYYY-MM-DD&to=YYYY-MM-DD (qabul sanasi bo'yicha)."""
+    qs = VisitNote.objects.filter(booking__slot__doctor__specialty__clinic=request.clinic)
+    if request.GET.get("from") or request.GET.get("to"):
+        start, end = _date_param(request, "from"), _date_param(request, "to")
+        qs = qs.filter(booking__slot__date__range=(min(start, end), max(start, end)))
+    if request.GET.get("status") == "final":
+        qs = qs.filter(status="final")
+    return notes_xlsx_response(qs)

@@ -24,6 +24,7 @@ urlpatterns = [
     path("bookings/<int:booking_pk>/note/process/", views.note_process, name="note_process"),
     path("bookings/<int:booking_pk>/note/save/", views.note_save, name="note_save"),
     path("notes/", views.notes, name="notes"),
+    path("notes/export.xlsx", views.notes_export, name="notes_export"),
     path("notes/<int:pk>/print/", views.note_print, name="note_print"),
     path("notes/<int:pk>.json", views.note_json, name="note_json"),
     path("specialties/", views.specialties, name="specialties"),
