@@ -88,6 +88,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Qabul AI ---
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+# Ixtiyoriy: bir nechta kalit vergul bilan (birinchisi asosiy). Bo'sh bo'lsa GEMINI_API_KEY ishlatiladi.
+GEMINI_API_KEYS = os.getenv("GEMINI_API_KEYS", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "")
 GEMINI_FALLBACK_MODELS = os.getenv("GEMINI_FALLBACK_MODELS", "")  # vergul bilan, 429 da navbat bilan
 BOT_SHARED_SECRET = os.getenv("BOT_SHARED_SECRET", "")

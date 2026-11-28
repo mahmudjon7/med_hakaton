@@ -80,6 +80,7 @@ sudo systemctl restart qabul-web qabul-bot
 ## Muhim
 
 - **Bitta Telegram token faqat bitta joyda ishlashi mumkin.** Serverda bot ishga tushgach, shu tokenli botni o'z kompyuteringizda to'xtating — aks holda ikkalasi ham xato beradi.
-- Gemini bepul tarifi: 15 so'rov/daqiqa/model. Hakamlar bir vaqtda sinasa sekinlashishi mumkin; haqiqiy klinikalar uchun pullik tarif.
+- Gemini bepul tarifi: 15 so'rov/daqiqa/model. Hakamlar bir vaqtda sinasa sekinlashishi mumkin. **Haqiqiy klinikalar uchun AI Studio'da billing yoqing** (Gemini Plus/Pro obunasi API limitini OSHIRMAYDI — API alohida to'lanadi). Pullik tarifda limit ancha yuqori va ma'lumotlar modelni o'qitishga ishlatilmaydi.
+- Zaxira: `GEMINI_API_KEYS=asosiy_kalit,zaxira_kalit` — birinchisi ishlamasa (limit, kalit xatosi, server) suhbat keyingisi bilan uzilmay davom etadi. Limit loyihaga qo'yiladi: zaxira kalit boshqa loyihadan bo'lsin.
 - Baza — SQLite (`/srv/qabul/db.sqlite3`). Zaxira: `sqlite3 db.sqlite3 ".backup backup.sqlite3"` (cron bilan kuniga 1 marta).
 - 30-noyabr 00:00 dan keyin hakamlar ko'radigan versiyani o'zgartirmang (hakaton qoidasi).

@@ -396,3 +396,44 @@ def test_gemini_client_has_timeout(settings):
     settings.GEMINI_API_KEY = "test-key"
     llm = GeminiLLM(model="m")
     assert llm.client._api_client._http_options.timeout == 30000
+
+
+def test_second_key_continues_when_first_is_exhausted():
+    """1-kalit limiti tugadi (429) — suhbat 2-kalit bilan davom etadi, kutmasdan."""
+    k1, k2 = FakeClient([api_error(429)]), FakeClient([text("davom etamiz")])
+    sleeps = []
+    llm = GeminiLLM(model="m", clients=[k1, k2], sleep=sleeps.append, fallback_models=[])
+    assert llm.generate([], "sys").text == "davom etamiz"
+    assert k1.models.calls == 1 and k2.models.calls == 1 and sleeps == []
+
+
+@pytest.mark.parametrize("code", [401, 403, 503])
+def test_bad_or_down_key_falls_back(code):
+    k1, k2 = FakeClient([api_error(code), api_error(code)]), FakeClient([text("ok")])
+    llm = GeminiLLM(model="m", clients=[k1, k2], sleep=lambda s: None, fallback_models=[])
+    assert llm.generate([], "sys").text == "ok"
+
+
+def test_bad_request_does_not_switch_keys():
+    k1, k2 = FakeClient([api_error(400)]), FakeClient([text("ok")])
+    llm = GeminiLLM(model="m", clients=[k1, k2], sleep=lambda s: None, fallback_models=[])
+    with pytest.raises(LLMError):
+        llm.generate([], "sys")
+    assert k2.models.calls == 0
+
+
+def test_keys_then_models_order():
+    k1 = FakeClient([api_error(429), api_error(429)])
+    k2 = FakeClient([api_error(429), text("k2-zaxira-model")])
+    llm = GeminiLLM(model="a", clients=[k1, k2], sleep=lambda s: None, fallback_models=["b"])
+    assert llm.generate([], "sys").text == "k2-zaxira-model"
+    assert k1.models.calls == 2 and k2.models.calls == 2
+
+
+def test_keys_from_settings(settings):
+    settings.GEMINI_API_KEYS = "kalit-1, kalit-2, kalit-1"
+    llm = GeminiLLM(model="m")
+    assert len(llm.clients) == 2  # takrorlar olib tashlanadi
+    settings.GEMINI_API_KEYS = ""
+    settings.GEMINI_API_KEY = "yolgiz"
+    assert len(GeminiLLM(model="m").clients) == 1

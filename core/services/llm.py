@@ -61,7 +61,7 @@ SCRIBE_PROMPT = (
 
 
 class GeminiLLM:
-    def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep, fallback_models=None):
+    def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep, fallback_models=None, clients=None):
         self.model = model or settings.GEMINI_MODEL
         if not self.model:
             raise LLMError("GEMINI_MODEL .env da berilmagan")
@@ -69,13 +69,21 @@ class GeminiLLM:
         if fallback_models is None:
             fallback_models = [m.strip() for m in settings.GEMINI_FALLBACK_MODELS.split(",") if m.strip()]
         self.fallback_models = [m for m in fallback_models if m != self.model]
-        if client is None:
-            key = api_key or settings.GEMINI_API_KEY
-            if not key:
-                raise LLMError("GEMINI_API_KEY .env da berilmagan")
-            # Timeout majburiy: aks holda osilib qolgan so'rov bemor chatini cheksiz "yozmoqda…" holatida qoldiradi
-            client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
-        self.client = client
+        if clients is None:
+            if client is not None:
+                clients = [client]
+            else:
+                # Bir nechta kalit: GEMINI_API_KEYS (vergul bilan; birinchisi asosiy, masalan pullik) yoki GEMINI_API_KEY.
+                # Limit Google Cloud LOYIHASIGA qo'yiladi — zaxira kalit boshqa loyihadan bo'lsagina yangi limit beradi.
+                raw = api_key or getattr(settings, "GEMINI_API_KEYS", "") or settings.GEMINI_API_KEY
+                keys = list(dict.fromkeys(k.strip() for k in raw.split(",") if k.strip()))
+                if not keys:
+                    raise LLMError("GEMINI_API_KEY .env da berilmagan")
+                # Timeout majburiy: aks holda osilib qolgan so'rov bemor chatini cheksiz "yozmoqda…" holatida qoldiradi
+                clients = [genai.Client(api_key=k, http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
+                           for k in keys]
+        self.clients = clients
+        self.client = clients[0]
         self.sleep = sleep
         self.tools = [types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in TOOL_DECLARATIONS])]
 
@@ -94,13 +102,16 @@ class GeminiLLM:
         return self._with_fallback(contents, config)
 
     def _with_fallback(self, contents, config):
+        """Kalitlar x modellar bo'yicha navbat bilan: biri ishlamasa (limit, kalit xatosi, server) keyingisi davom etadi."""
         models = [self.model] + self.fallback_models
-        for model in models[:-1]:
+        attempts = [(i, c, m) for i, c in enumerate(self.clients) for m in models]
+        for i, client, model in attempts[:-1]:
             try:
-                return self._generate_one(model, contents, config, retry_429=False)
-            except _QuotaError:
-                log.warning("Gemini 429 (%s kvotasi tugadi), keyingi modelga o'tilmoqda", model)
-        return self._generate_one(models[-1], contents, config, retry_429=True)
+                return self._generate_one(client, model, contents, config, last=False)
+            except _QuotaError as e:
+                log.warning("Gemini: kalit #%d, %s ishlamadi (%s) — keyingisiga o'tilmoqda", i + 1, model, e)
+        _, client, model = attempts[-1]
+        return self._generate_one(client, model, contents, config, last=True)
 
     def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
         """AI-kotib: qabul suhbati (audio yoki matn) -> {"transcript", "complaint", ..., "next_visit"}.
@@ -132,40 +143,27 @@ class GeminiLLM:
             result["transcript"] = transcript.strip()
         return result
 
-    def _generate_one(self, model, contents, config, retry_429):
+    def _generate_one(self, client, model, contents, config, last):
+        """Bitta kalit+model. last=False: 429/401/403/5xx/tarmoqda _QuotaError (keyingisiga o'tish uchun)."""
         for attempt in range(2):
             try:
-                return self.client.models.generate_content(model=model, contents=contents, config=config)
+                return client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as e:
-                if e.code == 429 and not retry_429:
-                    raise _QuotaError() from e
+                if e.code == 429 and not last:
+                    raise _QuotaError("429") from e
                 if e.code in RETRY_STATUS and attempt == 0:
                     log.warning("Gemini %s, qayta urinish", e.code)
                     self.sleep(BACKOFF_SECONDS)
                     continue
+                if not last and (e.code in (401, 403) or e.code >= 500 or e.code == 429):
+                    raise _QuotaError(str(e.code)) from e
                 raise LLMError(f"Gemini xatosi: {e.code}") from e
             except Exception as e:  # tarmoq xatolari
                 if attempt == 0:
                     log.warning("Gemini tarmoq xatosi: %s, qayta urinish", type(e).__name__)
                     self.sleep(BACKOFF_SECONDS)
                     continue
+                if not last:
+                    raise _QuotaError(type(e).__name__) from e
                 raise LLMError(f"Gemini tarmoq xatosi: {type(e).__name__}") from e
         raise LLMError("unreachable")
-
-    def transcribe(self, audio_bytes, mime_type="audio/ogg"):
-        """Ovozli xabarni matnga o'giradi (stretch, M6)."""
-        try:
-            resp = self.client.models.generate_content(
-                model=self.model,
-                contents=[
-                    types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
-                    "Bu audioni so'zma-so'z matnga o'gir (o'zbek yoki rus tilida bo'lishi mumkin). "
-                    "Faqat matnning o'zini qaytar, izohsiz.",
-                ],
-            )
-        except Exception as e:
-            raise LLMError(f"Transkripsiya xatosi: {type(e).__name__}") from e
-        text = (resp.text or "").strip()
-        if not text:
-            raise LLMError("Bo'sh transkripsiya")
-        return text
