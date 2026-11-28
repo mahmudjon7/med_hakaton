@@ -245,3 +245,17 @@ def test_admin_url_opens_web_admin_panel(client, two):
     login_as(client, ca, "admin_a")
     assert client.get("/admin/")["Location"] == "/panel/"
     assert client.get("/django-admin/").status_code == 302              # klinika admini kira olmaydi
+
+
+def test_prepare_demo_creates_jury_accounts(db, monkeypatch):
+    from django.core.management import call_command
+    monkeypatch.setenv("JURY_PASSWORD", "jury-test-pass-123")
+    call_command("prepare_demo", "--owner")
+    demo = Clinic.objects.get(slug="demo")
+    jury = User.objects.get(username="hakam")
+    assert jury.check_password("jury-test-pass-123") and not jury.is_staff and jury.clinic_staff.clinic == demo
+    assert User.objects.get(username="hakam_platforma").is_superuser
+    assert demo.service_ok and Doctor.objects.filter(specialty__clinic=demo).count() == 3
+    n = Booking.objects.count()
+    call_command("prepare_demo")              # qayta ishga tushirish demo qabullarni o'chirmaydi
+    assert Booking.objects.count() == n

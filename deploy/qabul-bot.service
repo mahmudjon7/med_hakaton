@@ -1,0 +1,15 @@
+[Unit]
+Description=Qabul AI — Telegram botlar (barcha klinikalar)
+After=network.target qabul-web.service
+
+[Service]
+User=qabul
+Group=qabul
+WorkingDirectory=/srv/qabul
+EnvironmentFile=/srv/qabul/.env
+ExecStart=/srv/qabul/.venv/bin/python -m bot.main
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

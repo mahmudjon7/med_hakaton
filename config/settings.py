@@ -60,7 +60,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": os.getenv("DJANGO_DB_PATH") or BASE_DIR / "db.sqlite3",
         # Parallel yozuvlar navbat kutadi (bot + veb bir vaqtda band qilganda "database is locked" bo'lmasin)
         "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
         # Test bazasi faylda: haqiqiy parallel band qilish testi uchun (xotiradagi shared-cache lock beradi)
@@ -81,6 +81,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 LOGIN_URL = "panel:login"
 LOGIN_REDIRECT_URL = "panel:dashboard"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -94,6 +95,17 @@ CLINIC_ADDRESS = os.getenv("CLINIC_ADDRESS", "Toshkent sh., Namuna ko'chasi 1-uy
 CHAT_HISTORY_LIMIT = 20
 CHAT_MAX_TEXT = 1000
 CHAT_RATE_LIMIT_PER_MIN = 20
+
+# --- Server (DJANGO_DEBUG=0) uchun xavfsizlik ---
+# CSRF_TRUSTED_ORIGINS: masalan https://qabul.example.uz (vergul bilan)
+CSRF_TRUSTED_ORIGINS = [o for o in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+if not DEBUG:
+    # Statik fayllar (Django admin CSS) gunicorn orqasida — nginx bo'lmasa ham ishlaydi
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # nginx HTTPS ni proxy qiladi
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.getenv("DJANGO_SECURE_COOKIES", "1") == "1"
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
 
 LOGGING = {
     "version": 1,

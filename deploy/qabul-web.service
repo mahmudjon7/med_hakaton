@@ -1,0 +1,15 @@
+[Unit]
+Description=Qabul AI — Django (gunicorn)
+After=network.target
+
+[Service]
+User=qabul
+Group=qabul
+WorkingDirectory=/srv/qabul
+EnvironmentFile=/srv/qabul/.env
+ExecStart=/srv/qabul/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 90 --access-logfile -
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

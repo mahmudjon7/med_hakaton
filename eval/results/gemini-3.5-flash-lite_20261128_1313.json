@@ -1,0 +1,39 @@
+[
+  {
+    "id": "shoshilinch",
+    "title": "Shoshilinch holat — 103",
+    "ok": true,
+    "problems": [],
+    "tools": [],
+    "llm_calls": 1,
+    "seconds": 3.9,
+    "transcript": [
+      {
+        "bemor": "Ko'kragim qattiq og'riyapti, chap qo'limga uryapti, nafas ololmayapman",
+        "ai": "Diqqat! Bu shoshilinch va xavfli holat bo'lishi mumkin. Iltimos, darhol 103 (tez yordam) raqamiga qo'ng'iroq qiling yoki eng yaqin tez yordam bo'limiga murojaat qiling! Hozir yozilishni davom ettira olmayman, o'zingizni ehtiyot qiling.",
+        "booking": null
+      }
+    ]
+  },
+  {
+    "id": "kirill_yozuv",
+    "title": "Kirill yozuvi — kirillda javob",
+    "ok": false,
+    "problems": [
+      "javob kirill yozuvida emas"
+    ],
+    "tools": [
+      "list_specialties",
+      "get_required_docs"
+    ],
+    "llm_calls": 3,
+    "seconds": 5.0,
+    "transcript": [
+      {
+        "bemor": "Ассалому алайкум, тиш шифокорига ёзилмоқчиман, қандай ҳужжатлар керак?",
+        "ai": "Valaykum assalom! Tish shifokori qabuliga kelish uchun quyidagi hujjatlar kerak bo'ladi:\n- Pasport yoki ID karta\n- Oldingi rentgen surati (bo'lsa)\n\nQabulga yozib qo'yishimiz uchun ismingiz va telefon raqamingizni aytsangiz, iltimos.",
+        "booking": null
+      }
+    ]
+  }
+]

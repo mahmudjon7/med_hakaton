@@ -21,6 +21,20 @@ FALLBACK_TECH = (
 FALLBACK_EMPTY = "Kechirasiz, savolingizni boshqacharoq yozib bera olasizmi?"
 
 
+CYRILLIC_RE = re.compile(r"[а-яёўқғҳ]", re.IGNORECASE)
+LATIN_RE = re.compile(r"[a-z]", re.IGNORECASE)
+CYRILLIC_HINT = (
+    "\n\nMUHIM — YOZUV: bemorning oxirgi xabari KIRILL yozuvida. Javobingni TO'LIQ kirill yozuvida yoz "
+    "(o'zbekcha bo'lsa o'zbek kirillida: ў, қ, ғ, ҳ; ruscha bo'lsa rus tilida). Tool natijalaridagi lotin matnlarni "
+    "(shifokor ismi, mutaxassislik, hujjatlar, manzil) ham kirillga o'girib yoz. Raqam va vaqtlar o'zgarmaydi.\n"
+)
+
+
+def writes_cyrillic(text):
+    c, l = len(CYRILLIC_RE.findall(text or "")), len(LATIN_RE.findall(text or ""))
+    return c > 0 and c >= l
+
+
 PHONE_CANDIDATE_RE = re.compile(r"(?<!\d)(?:\+?998[\s\-]?)?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)")
 
 
@@ -139,7 +153,7 @@ class ChatService:
 
         ctx = {"channel": channel, "now": now, "conversation": conversation, "user_msg_id": user_msg.id,
                "clinic": clinic, "user_text": text, "last_model_text": _last_model_text(history)}
-        system_prompt = build_system_prompt(now, conversation)
+        system_prompt = build_system_prompt(now, conversation) + (CYRILLIC_HINT if writes_cyrillic(text) else "")
         booking = None
 
         try:
@@ -171,7 +185,8 @@ class ChatService:
                         booking = {k: result[k] for k in ("booking_id", "doctor", "specialty", "date", "time")}
                     parts.append(types.Part.from_function_response(name=call.name, response={"result": result}))
                 if any(c.name == "save_patient_info" for c in calls):
-                    system_prompt = build_system_prompt(now, conversation)
+                    system_prompt = build_system_prompt(now, conversation) + (
+                        CYRILLIC_HINT if writes_cyrillic(text) else "")
                 tool_content = types.Content(role="user", parts=parts)
                 _save(conversation, "tool", tool_content)
                 contents.append(tool_content)
