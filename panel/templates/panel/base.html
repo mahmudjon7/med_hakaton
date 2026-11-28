@@ -86,6 +86,7 @@
     <a href="{% url 'panel:dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Qabullar</a>
     <a href="{% url 'panel:doctors' %}" class="{% if 'doctor' in u %}on{% endif %}">Shifokorlar</a>
     <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
+    <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">Yozuvlar</a>
     {% endwith %}
     {% endblock %}
   </nav>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Tibbiy yozuv #{{ note.id }} — {{ b.patient_name }}</title>
+<style>
+  @page { size: A4; margin: 18mm; }
+  body { font: 12pt/1.5 Georgia, "Times New Roman", serif; color: #111; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 17pt; margin: 0 0 2px; }
+  .sub { color: #444; margin: 0 0 14px; font-size: 11pt; }
+  table.meta { border-collapse: collapse; width: 100%; margin-bottom: 18px; font-size: 11pt; }
+  table.meta td { padding: 4px 8px; border: 1px solid #bbb; vertical-align: top; }
+  table.meta td:first-child { width: 28%; color: #444; }
+  h2 { font-size: 12.5pt; margin: 16px 0 4px; border-bottom: 1px solid #999; padding-bottom: 2px; }
+  .val { white-space: pre-wrap; }
+  .empty { color: #888; font-style: italic; }
+  .sign { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11pt; }
+  .draft { color: #a00; font-weight: bold; }
+  .foot { margin-top: 24px; font-size: 9.5pt; color: #666; }
+  .noprint { margin-bottom: 16px; }
+  @media print { .noprint { display: none; } body { margin: 0; } }
+</style>
+</head>
+<body>
+<p class="noprint"><button onclick="window.print()">Chop etish / PDF</button></p>
+<h1>{{ b.slot.doctor.specialty.clinic.name }}</h1>
+<p class="sub">{% if b.slot.doctor.specialty.clinic.address %}{{ b.slot.doctor.specialty.clinic.address }}{% endif %}{% if b.slot.doctor.specialty.clinic.phone %} · {{ b.slot.doctor.specialty.clinic.phone }}{% endif %}</p>
+<h1 style="font-size:15pt">Qabul yozuvi № {{ note.id }} {% if note.status != 'final' %}<span class="draft">(QORALAMA — tasdiqlanmagan)</span>{% endif %}</h1>
+<table class="meta">
+  <tr><td>Bemor</td><td>{{ b.patient_name }}, {{ b.phone }}</td></tr>
+  <tr><td>Shifokor</td><td>{{ b.slot.doctor.full_name }} — {{ b.slot.doctor.specialty.name }}</td></tr>
+  <tr><td>Qabul sanasi</td><td>{{ b.slot.date|date:"d.m.Y" }}, {{ b.slot.start_time|time:"H:i" }}</td></tr>
+</table>
+{% for label, value in fields %}
+<h2>{{ label }}</h2>
+{% if value %}<div class="val">{{ value }}</div>{% else %}<div class="empty">qayd etilmagan</div>{% endif %}
+{% endfor %}
+<div class="sign">
+  <span>Shifokor: {{ b.slot.doctor.full_name }}</span>
+  <span>Imzo: ____________________</span>
+</div>
+<p class="foot">Yozuv AI-kotib yordamida suhbatdan tuzilgan{% if note.finalized_at %} va shifokor tomonidan {{ note.finalized_at|date:"d.m.Y H:i" }} da tasdiqlangan{% endif %}. Qabul AI.</p>
+</body>
+</html>

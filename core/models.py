@@ -198,3 +198,63 @@ class Message(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class VisitNote(models.Model):
+    """AI-kotib: qabul suhbatidan tuzilgan tibbiy yozuv. Shifokor tekshirib tasdiqlaydi.
+
+    Audio saqlanmaydi (maxfiylik) — faqat matn (transkripsiya) va tuzilgan maydonlar.
+    """
+
+    DRAFT, FINAL = "draft", "final"
+    STATUS_CHOICES = [(DRAFT, "qoralama"), (FINAL, "tasdiqlangan")]
+    SOURCE_CHOICES = [("audio", "ovoz"), ("text", "matn")]
+    FIELDS = [
+        ("complaint", "Shikoyatlar"),
+        ("history", "Kasallik tarixi (anamnez)"),
+        ("examination", "Ko'rik natijalari"),
+        ("diagnosis", "Tashxis (shifokor aytgani)"),
+        ("plan", "Tavsiya va davolash rejasi"),
+        ("next_visit", "Keyingi qabul / nazorat"),
+    ]
+
+    booking = models.OneToOneField(Booking, on_delete=models.CASCADE, related_name="note", verbose_name="qabul")
+    transcript = models.TextField("suhbat matni", blank=True)
+    complaint = models.TextField("shikoyatlar", blank=True)
+    history = models.TextField("anamnez", blank=True)
+    examination = models.TextField("ko'rik", blank=True)
+    diagnosis = models.TextField("tashxis (shifokor aytgani)", blank=True)
+    plan = models.TextField("tavsiya va davolash", blank=True)
+    next_visit = models.TextField("keyingi qabul", blank=True)
+    source = models.CharField("manba", max_length=10, choices=SOURCE_CHOICES, default="text")
+    status = models.CharField("holat", max_length=10, choices=STATUS_CHOICES, default=DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="visit_notes")
+    created_at = models.DateTimeField("yaratilgan", auto_now_add=True)
+    updated_at = models.DateTimeField("o'zgartirilgan", auto_now=True)
+    finalized_at = models.DateTimeField("tasdiqlangan", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "tibbiy yozuv (AI-kotib)"
+        verbose_name_plural = "tibbiy yozuvlar (AI-kotib)"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Yozuv #{self.id} — {self.booking.patient_name}"
+
+    def as_dict(self):
+        b = self.booking
+        return {
+            "note_id": self.id,
+            "status": self.status,
+            "clinic": b.slot.doctor.specialty.clinic.name,
+            "doctor": b.slot.doctor.full_name,
+            "specialty": b.slot.doctor.specialty.name,
+            "visit_date": b.slot.date.isoformat(),
+            "visit_time": b.slot.start_time.strftime("%H:%M"),
+            "patient": {"name": b.patient_name, "phone": b.phone},
+            "note": {key: getattr(self, key) for key, _ in self.FIELDS},
+            "transcript": self.transcript,
+            "source": self.source,
+            "finalized_at": self.finalized_at.isoformat() if self.finalized_at else None,
+        }

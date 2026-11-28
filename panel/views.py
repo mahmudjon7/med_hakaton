@@ -16,7 +16,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.exports import bookings_csv_response
-from core.models import WEEKDAY_CHOICES, Booking, Clinic, Doctor, Slot, Specialty
+from core.models import WEEKDAY_CHOICES, Booking, Clinic, Doctor, Slot, Specialty, VisitNote
+from core.services.llm import LLMError
 from core.services import scheduling
 
 from .forms import DoctorForm, SpecialtyForm
@@ -98,7 +99,7 @@ def dashboard(request):
     doctor_id = request.GET.get("doctor") or ""
     bookings = (
         _bookings(request).filter(slot__date=day, status=Booking.ACTIVE)
-        .select_related("slot__doctor__specialty")
+        .select_related("slot__doctor__specialty", "note")
         .order_by("slot__start_time", "slot__doctor__full_name")
     )
     if doctor_id.isdigit():
@@ -303,3 +304,109 @@ def specialty_delete(request, pk):
         spec.delete()
         messages.success(request, f"{spec.name} o'chirildi.")
     return redirect("panel:specialties")
+
+
+# --- AI-kotib: qabul suhbatidan tibbiy yozuv ---
+
+NOTE_AUDIO_MAX_BYTES = 15 * 1024 * 1024          # ~7 daqiqa WAV (16 kHz mono)
+NOTE_AUDIO_TYPES = {"audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/mpeg", "audio/mp3",
+                    "audio/aac", "audio/mp4", "audio/x-m4a", "audio/flac"}
+
+
+def _scribe_llm():
+    from core.views import get_service  # bitta Gemini klienti (zaxira modellar bilan)
+    return get_service().llm
+
+
+@clinic_required
+def note_page(request, booking_pk):
+    booking = get_object_or_404(_bookings(request).select_related("slot__doctor__specialty"), pk=booking_pk)
+    note = VisitNote.objects.filter(booking=booking).first()
+    fields = [(key, label, getattr(note, key) if note else "") for key, label in VisitNote.FIELDS]
+    return render(request, "panel/note.html", {"booking": booking, "note": note, "fields": fields})
+
+
+@clinic_required
+@require_POST
+def note_process(request, booking_pk):
+    """Audio yoki matndan AI yozuv qoralamasi (saqlamaydi — shifokor tekshirib saqlaydi)."""
+    booking = get_object_or_404(_bookings(request), pk=booking_pk)
+    note = VisitNote.objects.filter(booking=booking).first()
+    if note and note.status == VisitNote.FINAL:
+        return JsonResponse({"error": "Yozuv tasdiqlangan — o'zgartirib bo'lmaydi."}, status=409)
+    audio = request.FILES.get("audio")
+    transcript = (request.POST.get("transcript") or "").strip()
+    try:
+        if audio is not None:
+            mime = (audio.content_type or "").split(";")[0].strip().lower()
+            if mime not in NOTE_AUDIO_TYPES:
+                return JsonResponse({"error": "Bu audio formati qo'llab-quvvatlanmaydi."}, status=400)
+            if audio.size > NOTE_AUDIO_MAX_BYTES:
+                return JsonResponse({"error": "Audio juda uzun (7 daqiqagacha)."}, status=400)
+            result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime)
+            result["source"] = "audio"
+        elif transcript:
+            result = _scribe_llm().scribe(transcript=transcript[:20000])
+            result["source"] = "text"
+        else:
+            return JsonResponse({"error": "Audio yozing yoki suhbat matnini kiriting."}, status=400)
+    except LLMError:
+        return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
+    if not (result.get("transcript") or "").strip():
+        return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
+    return JsonResponse(result)
+
+
+@clinic_required
+@require_POST
+def note_save(request, booking_pk):
+    booking = get_object_or_404(_bookings(request), pk=booking_pk)
+    note = VisitNote.objects.filter(booking=booking).first()
+    if note and note.status == VisitNote.FINAL:
+        messages.error(request, "Yozuv allaqachon tasdiqlangan.")
+        return redirect("panel:note", booking_pk=booking.pk)
+    note = note or VisitNote(booking=booking, created_by=request.user)
+    for key, _ in VisitNote.FIELDS:
+        setattr(note, key, (request.POST.get(key) or "").strip()[:5000])
+    note.transcript = (request.POST.get("transcript") or "").strip()[:30000]
+    if request.POST.get("source") in ("audio", "text"):
+        note.source = request.POST["source"]
+    if not any(getattr(note, key) for key, _ in VisitNote.FIELDS):
+        messages.error(request, "Yozuv bo'sh — avval suhbatni yozib oling yoki maydonlarni to'ldiring.")
+        return redirect("panel:note", booking_pk=booking.pk)
+    if request.POST.get("action") == "final":
+        note.status = VisitNote.FINAL
+        note.finalized_at = timezone.now()
+        messages.success(request, "Yozuv tasdiqlandi va saqlandi.")
+    else:
+        messages.success(request, "Qoralama saqlandi.")
+    note.save()
+    return redirect("panel:note", booking_pk=booking.pk)
+
+
+def _note(request, pk):
+    return get_object_or_404(
+        VisitNote.objects.select_related("booking__slot__doctor__specialty__clinic"),
+        pk=pk, booking__slot__doctor__specialty__clinic=request.clinic)
+
+
+@clinic_required
+def note_print(request, pk):
+    note = _note(request, pk)
+    fields = [(label, getattr(note, key)) for key, label in VisitNote.FIELDS]
+    return render(request, "panel/note_print.html", {"note": note, "b": note.booking, "fields": fields})
+
+
+@clinic_required
+def note_json(request, pk):
+    note = _note(request, pk)
+    resp = JsonResponse(note.as_dict(), json_dumps_params={"ensure_ascii": False, "indent": 2})
+    resp["Content-Disposition"] = f'attachment; filename="yozuv_{note.id}.json"'
+    return resp
+
+
+@clinic_required
+def notes(request):
+    items = (VisitNote.objects.filter(booking__slot__doctor__specialty__clinic=request.clinic)
+             .select_related("booking__slot__doctor__specialty").order_by("-updated_at")[:200])
+    return render(request, "panel/notes.html", {"notes": items})

@@ -68,7 +68,10 @@
           {% elif not s.past and s.status == 'blocked' %}
             <form class="inline" method="post" action="{% url 'panel:slot_toggle' s.id %}">{% csrf_token %}
               <button class="btn sm">Ochish</button></form>
+          {% elif s.active_booking and s.past %}
+            <a class="btn sm" href="{% url 'panel:note' s.active_booking.id %}">AI-kotib</a>
           {% elif s.active_booking and not s.past %}
+            <a class="btn sm" href="{% url 'panel:note' s.active_booking.id %}">AI-kotib</a>
             <form class="inline" method="post" action="{% url 'panel:booking_cancel' s.active_booking.id %}"
                   onsubmit="return confirm('{{ s.active_booking.patient_name|escapejs }} qabulini bekor qilasizmi?')">{% csrf_token %}
               <input type="hidden" name="next" value="{{ request.get_full_path }}">

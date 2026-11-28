@@ -1,0 +1,32 @@
+{% extends "panel/base.html" %}
+{% block title %}Tibbiy yozuvlar{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Tibbiy yozuvlar (AI-kotib)</h1>
+    <p class="sub">Qabul suhbatidan AI tuzgan va shifokor tekshirgan yozuvlar. Yangi yozuv: "Qabullar" ro'yxatida bemor qatoridagi "AI-kotib" tugmasi.</p>
+  </div>
+</div>
+<div class="card" style="padding:0; overflow-x:auto">
+  {% if notes %}
+  <table>
+    <thead><tr><th>Qabul</th><th>Bemor</th><th>Shifokor</th><th>Shikoyat</th><th>Holat</th><th></th></tr></thead>
+    <tbody>
+    {% for n in notes %}
+      <tr>
+        <td class="num">{{ n.booking.slot.date|date:"d.m" }} {{ n.booking.slot.start_time|time:"H:i" }}</td>
+        <td>{{ n.booking.patient_name }}</td>
+        <td>{{ n.booking.slot.doctor.full_name }}<br><span class="muted">{{ n.booking.slot.doctor.specialty.name }}</span></td>
+        <td class="muted" style="font-size:13px; max-width:340px">{{ n.complaint|truncatechars:110 }}</td>
+        <td>{% if n.status == 'final' %}<span class="pill free">tasdiqlangan</span>{% else %}<span class="pill blocked">qoralama</span>{% endif %}</td>
+        <td><div class="row" style="justify-content:flex-end">
+          <a class="btn sm" href="{% url 'panel:note' n.booking_id %}">Ochish</a>
+          <a class="btn sm" href="{% url 'panel:note_print' n.id %}" target="_blank" rel="noopener">Chop etish</a>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Hali yozuv yo'q.</div>{% endif %}
+</div>
+{% endblock %}

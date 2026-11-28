@@ -13,6 +13,7 @@ Bemor klinika saytida yoki Telegram botida o'z so'zi bilan yozadi ("ikki kundan 
 | "Vaqtni o'zim tanlayman" forma | `/k/<slug>/?usul=forma` | Bemor |
 | Telegram bot (bir jarayonda barcha klinikalar boti) | `bot/main.py` | Bemor |
 | Klinika paneli: qabullar (real-time), shifokorlar, jadval, mutaxassisliklar, CSV | `/panel/` (yoki `/admin`) | Klinika registratori |
+| **AI-kotib:** qabul suhbatini yozib olish (yoki matn) → tuzilgan tibbiy yozuv → shifokor tasdiqlaydi → chop etish / JSON | `/panel/bookings/<id>/note/`, `/panel/notes/` | Shifokor |
 | Super panel: klinikalar, obuna, Telegram tokenlari, adminlar | `/super/` | Platforma egasi |
 | Ochiq API (sayt/mobil ilova uchun) | `/api/public/...`, `/api/chat` | Frontend |
 
@@ -41,6 +42,8 @@ Telegram bot (ixtiyoriy): Super panel → klinika → Telegram bot tokenini kiri
 ```bash
 python -m bot.main
 ```
+
+AI-kotibni ovoz bilan sinash ssenariysi: [docs/AI_KOTIB_SINOV.md](docs/AI_KOTIB_SINOV.md).
 
 ## Testlar va baholash
 

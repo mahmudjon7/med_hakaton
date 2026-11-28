@@ -62,7 +62,8 @@
         <td>{{ b.patient_name }}</td>
         <td class="num"><a href="tel:{{ b.phone }}">{{ b.phone }}</a></td>
         <td class="hide-sm">{{ b.get_channel_display }}</td>
-        <td style="text-align:right">
+        <td style="text-align:right; white-space:nowrap">
+          <a class="btn sm" href="{% url 'panel:note' b.id %}" title="Qabul suhbatidan tibbiy yozuv">{% if b.note %}Yozuv{% if b.note.status == 'final' %} ✓{% endif %}{% else %}AI-kotib{% endif %}</a>
           <form class="inline" method="post" action="{% url 'panel:booking_cancel' b.id %}"
                 onsubmit="return confirm('{{ b.patient_name|escapejs }} qabulini bekor qilasizmi? Vaqt yana bo\'sh bo\'ladi.')">
             {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
