@@ -31,15 +31,15 @@
   .cross { width:30px; height:30px; background:var(--red); position:relative; flex:none; border-radius:6px; }
   .cross::before, .cross::after { content:""; position:absolute; background:#fff; left:50%; top:50%; transform:translate(-50%, -50%); }
   .cross::before { width:16px; height:5px; } .cross::after { width:5px; height:16px; }
-  .top nav { display:flex; gap:24px; margin-left:auto; font-size:15px; }
-  .top nav a { text-decoration:none; color:var(--ink-2); }
-  .top nav a:hover { color:var(--med); }
-  .top nav a.jury { color:var(--red); font-weight:600; }
+  .top .wrap > nav { display:flex; gap:24px; margin-left:auto; font-size:15px; }
+  .top .wrap > nav a { text-decoration:none; color:var(--ink-2); }
+  .top .wrap > nav a:hover { color:var(--med); }
+  .top .wrap > nav a.jury { color:var(--red); font-weight:600; }
   .top .enter { text-decoration:none; font-weight:600; font-size:14px; padding:9px 16px; border:1.5px solid var(--med); color:var(--med); border-radius:6px; }
   .top .enter:hover { background:var(--med); color:#fff; }
   .mnav { display:none; }
   @media (max-width:980px) {
-    .top nav { display:none; } .top .enter { margin-left:auto; }
+    .top .wrap > nav { display:none; } .top .enter { margin-left:auto; }
     .mnav { display:flex; gap:8px; overflow-x:auto; padding:8px var(--pad) 10px; border-top:1px solid var(--line-2);
             scrollbar-width:none; -webkit-overflow-scrolling:touch; }
     .mnav::-webkit-scrollbar { display:none; }
