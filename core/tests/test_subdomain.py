@@ -45,7 +45,7 @@ def test_subdomain_home_is_clinic_chat_and_main_is_landing(client, env):
     page = client.get("/", **host("a")).content.decode()
     assert "Klinika a" in page
     main = client.get("/", HTTP_HOST=BASE)
-    assert main.status_code == 200 and "Klinika a" not in main.content.decode()
+    assert main.status_code == 200 and "<title>Klinika a" not in main.content.decode()
     assert client.get("/ai/", **host("a")).status_code == 302          # subdomenda AI chat = shu klinika
     assert client.get("/", **host("yoq")).status_code == 404           # noma'lum klinika
 

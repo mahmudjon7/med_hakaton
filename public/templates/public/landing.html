@@ -1,257 +1,278 @@
 {% extends "public/base.html" %}
 {% block title %}Qabul AI — klinikalar uchun sun'iy intellekt{% endblock %}
-{% block description %}Qabul AI: bemorni eng yaqin klinikaga yozadigan AI yordamchi va shifokor uchun ovozdan tibbiy yozuv tuzadigan AI-kotib.{% endblock %}
-{% block head %}<style>
-  :root { --night:#071512; --night-2:#0c211d; --mint:#5fe0c1; --teal:#14967f; --teal-d:#0b5e53; --sky:#7cb8ff; --paper:#f3f1ec; }
-  body { background:var(--night); color:#eef6f3; font:16px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+{% block description %}Qabul AI: bemorni eng yaqin klinikaga yozadigan AI registrator va qabul suhbatidan tayyor tibbiy yozuv tuzadigan AI-kotib.{% endblock %}
+{% block head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#f4f1ea; --paper-2:#ebe6db; --ink:#15201c; --ink-2:#2b3833; --muted:#66706b; --rule:#d6cfc1;
+    --green:#0d5c4b; --green-2:#0a4a3c; --signal:#c8412a;
+    --serif:"Fraunces", Georgia, "Times New Roman", serif;
+    --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --pad:clamp(18px, 4.5vw, 64px);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 var(--sans); -webkit-font-smoothing:antialiased; }
   main { min-height:0; }
   a { color:inherit; }
-  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  .wrap { max-width:1240px; margin:0 auto; padding:0 var(--pad); }
+  .eyebrow { font:500 12px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
 
-  /* --- sarlavha --- */
-  .nav { position:absolute; inset:0 0 auto 0; z-index:10; display:flex; align-items:center; gap:18px; padding:18px clamp(16px, 4vw, 40px); }
-  .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; text-decoration:none; color:#fff; }
-  .logo i { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; font-style:normal;
-            background:linear-gradient(140deg, var(--mint), var(--teal-d)); box-shadow:0 6px 18px -6px rgba(95,224,193,.6); }
-  .nav-links { display:flex; gap:clamp(12px, 3vw, 34px); margin:0 auto; }
-  .nav-links a { color:rgba(238,246,243,.62); text-decoration:none; font-size:15px; font-weight:500; }
-  .nav-links a:hover { color:#fff; }
-  .nav .login { color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 16px; border-radius:99px;
-                border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.06); }
-  .nav .login:hover { background:rgba(255,255,255,.14); }
-  @media (max-width:720px) { .nav-links { display:none; } .nav .login { margin-left:auto; } }
+  /* --- yuqori qator --- */
+  .top { border-bottom:1px solid var(--ink); }
+  .top .wrap { display:flex; align-items:center; gap:28px; height:68px; }
+  .mark { font:600 22px/1 var(--serif); letter-spacing:-.02em; text-decoration:none; display:flex; align-items:baseline; gap:8px; }
+  .mark sup { font:500 10px/1 var(--mono); letter-spacing:.12em; color:var(--green); }
+  .top nav { display:flex; gap:26px; margin-left:auto; font-size:15px; }
+  .top nav a { text-decoration:none; color:var(--ink-2); }
+  .top nav a:hover { text-decoration:underline; text-underline-offset:4px; }
+  .top nav a.jury { color:var(--green); font-weight:600; }
+  .top .enter { text-decoration:none; font-weight:600; font-size:14px; padding:9px 16px; border:1px solid var(--ink); }
+  .top .enter:hover { background:var(--ink); color:var(--paper); }
+  @media (max-width:900px) { .top nav { display:none; } .top .enter { margin-left:auto; } }
 
-  /* --- hero: to'q fon, aurora va karusel --- */
-  .hero { position:relative; min-height:min(100dvh, 920px); display:grid; place-items:center; overflow:hidden; isolation:isolate;
-          background:radial-gradient(900px 600px at 50% 40%, #12302a 0%, var(--night) 65%); }
-  .hero::before { content:""; position:absolute; inset:0; z-index:-1; opacity:.5;
-                  background-image:radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px); background-size:22px 22px;
-                  -webkit-mask-image:radial-gradient(ellipse at center, #000 20%, transparent 70%); mask-image:radial-gradient(ellipse at center, #000 20%, transparent 70%); }
-  .glow { position:absolute; border-radius:50%; filter:blur(90px); opacity:.45; z-index:-1; animation:float 18s ease-in-out infinite alternate; }
-  .glow.a { width:520px; height:520px; left:-120px; top:-80px; background:#1fa98b; }
-  .glow.b { width:460px; height:460px; right:-120px; bottom:-120px; background:#2b6fd6; animation-delay:-7s; }
-  @keyframes float { to { transform:translate3d(50px, 40px, 0) scale(1.1); } }
+  /* --- hero --- */
+  .hero .wrap { display:grid; grid-template-columns:minmax(0, 1.85fr) minmax(0, 1fr); gap:0; }
+  .hero-main { padding:clamp(40px, 7vw, 96px) clamp(0px, 3vw, 48px) clamp(40px, 6vw, 80px) 0; border-right:1px solid var(--rule); }
+  .hero h1 { font:400 clamp(40px, 5.1vw, 76px)/1.04 var(--serif); letter-spacing:-.012em; margin:22px 0 28px; font-variation-settings:"opsz" 60; }
+  .hero h1 em { font-style:italic; color:var(--green); }
+  .lede { font-size:clamp(17px, 1.6vw, 20px); color:var(--ink-2); max-width:560px; margin:0 0 34px; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; gap:10px; padding:15px 24px; font:600 16px/1 var(--sans); text-decoration:none; border:1px solid var(--ink); }
+  .btn.primary { background:var(--green); border-color:var(--green); color:#fff; }
+  .btn.primary:hover { background:var(--green-2); }
+  .btn:not(.primary):hover { background:var(--ink); color:var(--paper); }
+  .btn .arr { font-family:var(--mono); }
 
-  /* bezak kartalari (yon tomonlarda, qiyshaygan) */
-  .deco { position:absolute; z-index:-1; border-radius:22px; padding:16px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
-          box-shadow:0 30px 80px -30px rgba(0,0,0,.7); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#dff3ee; font-size:13px; }
-  .deco.chat { left:clamp(-60px, 3vw, 60px); top:22%; width:280px; transform:rotate(-9deg); }
-  .deco.chat p { margin:0 0 8px; padding:9px 12px; border-radius:14px; background:rgba(255,255,255,.1); }
-  .deco.chat p.me { margin-left:40px; background:linear-gradient(140deg, var(--teal), var(--teal-d)); }
-  .deco.note { right:clamp(-60px, 3vw, 60px); top:18%; width:270px; transform:rotate(8deg); }
-  .deco.note b { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--mint); margin:8px 0 2px; }
-  .deco.note .row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.08); }
-  .deco.wave { left:12%; bottom:8%; width:250px; transform:rotate(6deg); display:flex; align-items:center; gap:12px; }
-  .deco.wave .play { width:40px; height:40px; border-radius:50%; background:var(--mint); color:var(--night); display:grid; place-items:center; flex:none; }
-  .bars { display:flex; align-items:center; gap:3px; height:34px; }
-  .bars span { width:4px; border-radius:3px; background:var(--mint); animation:eq 1.2s ease-in-out infinite; }
-  @keyframes eq { 0%, 100% { height:20%; } 50% { height:100%; } }
-  .deco.pin { right:14%; bottom:10%; transform:rotate(-7deg); display:flex; gap:10px; align-items:center; }
-  .deco.pin i { width:34px; height:34px; border-radius:50%; background:rgba(124,184,255,.25); display:grid; place-items:center; font-style:normal; }
-  @media (max-width:1100px) { .deco.chat, .deco.note { display:none; } }
-  @media (max-width:720px) { .hero .deco { display:none !important; } }
-
-  /* karusel */
-  .slides { position:relative; width:min(860px, 92vw); text-align:center; padding:110px 0 40px; }
-  .slide { display:none; animation:fadeUp .6s ease both; }
-  .slide.on { display:block; }
-  @keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
-  .kicker { display:inline-flex; gap:8px; align-items:center; padding:6px 14px; border-radius:99px; font-size:13px; font-weight:600;
-            color:var(--mint); background:rgba(95,224,193,.1); border:1px solid rgba(95,224,193,.25); }
-  .slide h1 { font-size:clamp(46px, 10vw, 120px); line-height:.98; letter-spacing:-.045em; margin:22px 0 18px; font-weight:800; color:#fff; }
-  .slide p { font-size:clamp(17px, 2.4vw, 23px); color:rgba(238,246,243,.8); max-width:640px; margin:0 auto 34px; }
-  .cta { display:inline-flex; align-items:center; gap:10px; padding:16px 34px; border-radius:99px; font-weight:700; font-size:18px; text-decoration:none;
-         background:var(--paper); color:#0d1a17; box-shadow:0 18px 40px -16px rgba(95,224,193,.55); transition:transform .15s; }
-  .cta:hover { transform:translateY(-2px); }
-  .cta.ghost { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.35); box-shadow:none; }
-  .ctrl { display:flex; align-items:center; justify-content:center; gap:22px; margin-top:44px; }
-  .arrow { width:56px; height:56px; border-radius:50%; border:1.5px solid rgba(255,255,255,.4); background:transparent; color:#fff; cursor:pointer;
-           display:grid; place-items:center; font-size:22px; }
-  .arrow:hover { background:rgba(255,255,255,.1); }
-  .dots { display:flex; gap:8px; align-items:center; }
-  .dots button { width:10px; height:10px; border-radius:99px; border:0; background:rgba(255,255,255,.45); cursor:pointer; padding:0; transition:width .3s; }
-  .dots button.on { width:90px; background:#fff; }
-
-  /* --- kartalar bo'limi (och fon) --- */
-  .cards { background:var(--paper); color:#0f1d24; padding:clamp(48px, 8vw, 90px) clamp(14px, 3vw, 28px); }
-  .cards h2 { max-width:1180px; margin:0 auto 26px; font-size:clamp(28px, 4vw, 44px); letter-spacing:-.03em; }
-  .cards h2 span { color:#5c6b67; font-weight:500; }
-  .grid { max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(2, 1fr); gap:clamp(16px, 2.4vw, 28px); }
-  .card { position:relative; overflow:hidden; border-radius:42px; min-height:620px; padding:30px; display:flex; flex-direction:column; color:#fff; isolation:isolate; }
-  .card.qabul { background:radial-gradient(500px 380px at 80% 10%, #1d8f78 0%, transparent 60%), linear-gradient(160deg, #0e3a33, #06120f 70%); }
-  .card.kotib { background:radial-gradient(520px 420px at 15% 15%, #2a5fbf 0%, transparent 60%), linear-gradient(160deg, #142447, #070b16 70%); }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; }
-  .chips span { padding:8px 16px; border-radius:99px; font-size:14px; font-weight:600; background:rgba(255,255,255,.14); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
-  .mock { margin:26px 0 auto; border-radius:26px; padding:20px; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.1); }
-  .card h3 { font-size:clamp(36px, 4.6vw, 54px); letter-spacing:-.035em; line-height:1.02; margin:26px 0 12px; }
-  .card p.d { color:rgba(255,255,255,.82); font-size:17px; margin:0 0 24px; max-width:460px; }
-  .card .cta { align-self:flex-start; padding:14px 30px; font-size:17px; background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.45); box-shadow:none; }
-  .card .cta:hover { background:rgba(255,255,255,.12); }
-  /* qabul mock: chat */
-  .m-msg { padding:10px 14px; border-radius:16px; margin:0 0 10px; font-size:15px; max-width:85%; background:rgba(255,255,255,.12); }
-  .m-msg.me { margin-left:auto; background:linear-gradient(140deg, var(--teal), var(--teal-d)); }
-  .m-opt { display:flex; gap:12px; align-items:center; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.95); color:#0f1d24; margin-top:6px; }
-  .m-opt b { display:block; font-size:15px; } .m-opt small { color:#5c6b67; }
-  .m-opt .st { margin-left:auto; font-size:12px; font-weight:700; color:#fff; background:var(--teal); padding:4px 10px; border-radius:99px; white-space:nowrap; }
-  /* kotib mock: audio + yozuv */
-  .m-audio { display:flex; align-items:center; gap:14px; padding:12px; border-radius:18px; background:rgba(255,255,255,.08); }
-  .m-audio .play { width:48px; height:48px; border-radius:50%; background:#5b6cf0; display:grid; place-items:center; flex:none; font-size:18px; }
-  .m-audio .bars span { background:#9fb2ff; }
-  .m-note { margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:14px; }
-  .m-note div { padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.08); }
-  .m-note small { display:block; color:#9fb2ff; font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
-  .m-files { display:flex; gap:8px; margin-top:12px; }
-  .m-files span { padding:8px 14px; border-radius:12px; font-size:14px; font-weight:600; background:rgba(255,255,255,.92); color:#142447; }
-  @media (max-width:900px) { .grid { grid-template-columns:1fr; } .card { min-height:0; border-radius:32px; } }
-  @media (max-width:520px) {
-    .card { padding:20px; border-radius:28px; } .mock { padding:14px; border-radius:20px; }
-    .m-note { grid-template-columns:1fr; } .m-files { flex-wrap:wrap; } .m-files span { padding:7px 11px; font-size:13px; white-space:nowrap; }
-    .m-opt { flex-wrap:wrap; } .m-opt .st { margin-left:0; }
+  .facts { padding:clamp(40px, 7vw, 96px) 0 40px clamp(20px, 3vw, 44px); display:flex; flex-direction:column; }
+  .fact { padding:18px 0 20px; border-top:1px solid var(--rule); }
+  .fact:first-of-type { border-top:1px solid var(--ink); }
+  .fact b { display:block; font:400 clamp(38px, 4vw, 54px)/1 var(--serif); letter-spacing:-.01em; font-variation-settings:"opsz" 60; }
+  .fact b.sig { color:var(--signal); }
+  .fact span { display:block; margin-top:8px; color:var(--muted); font-size:14.5px; max-width:300px; }
+  @media (max-width:900px) {
+    .hero .wrap { grid-template-columns:1fr; }
+    .hero-main { border-right:0; padding-right:0; }
+    .facts { padding:0 0 32px; display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+    .fact:first-of-type { border-top:1px solid var(--rule); }
   }
 
-  /* --- demo (hakamlar uchun, parolsiz) --- */
-  .demo { background:var(--paper); color:#0f1d24; padding:0 clamp(14px, 3vw, 28px) clamp(48px, 7vw, 80px); }
-  .demo .box { max-width:1180px; margin:0 auto; border-radius:32px; padding:clamp(22px, 3vw, 36px); background:#fff; border:1px solid #dfe8e4; }
-  .demo h2 { margin:0 0 6px; font-size:clamp(24px, 3.2vw, 34px); letter-spacing:-.02em; }
-  .demo .lead { margin:0 0 22px; color:#5c6b67; }
-  .demo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
-  .demo-grid a { display:flex; flex-direction:column; gap:6px; padding:18px; border-radius:22px; text-decoration:none; color:#0f1d24;
-                 background:#f3f8f6; border:1px solid #dfe8e4; transition:transform .15s, border-color .15s; }
-  .demo-grid a:hover { transform:translateY(-2px); border-color:#1d8f78; }
-  .demo-grid b { font-size:17px; } .demo-grid small { color:#5c6b67; font-size:14px; }
-  .demo-grid .go { margin-top:auto; padding-top:8px; font-weight:700; color:#0b5e53; font-size:14px; }
-  @media (max-width:900px) { .demo-grid { grid-template-columns:1fr 1fr; } }
-  @media (max-width:520px) { .demo-grid { grid-template-columns:1fr; } }
+  /* --- bo'lim sarlavhasi --- */
+  .sec { border-top:1px solid var(--ink); padding:clamp(48px, 7vw, 96px) 0; }
+  .sec-head { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:24px; margin-bottom:clamp(28px, 4vw, 48px); }
+  .sec-head h2 { font:400 clamp(32px, 4.4vw, 58px)/1.02 var(--serif); letter-spacing:-.01em; margin:0; font-variation-settings:"opsz" 60; }
+  .sec-head p { margin:6px 0 0; color:var(--ink-2); font-size:18px; max-width:620px; }
+  @media (max-width:900px) { .sec-head { grid-template-columns:1fr; } }
 
-  .foot { background:var(--paper); color:#5c6b67; text-align:center; font-size:14px; padding:0 16px 40px; }
-  .foot a { color:#0b5e53; font-weight:600; }
+  /* --- namuna: suhbat -> yozuv --- */
+  .specimen { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); border:1px solid var(--ink); background:#fbfaf6; }
+  .transcript { padding:26px 26px 30px; border-right:1px solid var(--ink); }
+  .transcript .eyebrow, .record .eyebrow { display:block; margin-bottom:18px; }
+  .line { display:grid; grid-template-columns:76px 1fr; gap:10px; padding:9px 0; border-bottom:1px dashed var(--rule); font-size:15px; }
+  .line i { font:500 12px/1.9 var(--mono); font-style:normal; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .line.dr i { color:var(--green); }
+  .wave { display:flex; align-items:flex-end; gap:3px; height:30px; margin:20px 0 6px; }
+  .wave span { width:3px; background:var(--ink); }
+  .wave-cap { font:400 12px var(--mono); color:var(--muted); }
+  .record { padding:26px 28px 24px; }
+  .rec-title { display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--ink); padding-bottom:10px; margin-bottom:6px; }
+  .rec-title h3 { font:500 24px/1.1 var(--serif); margin:0; }
+  .rec-title small { font:400 12px var(--mono); color:var(--muted); }
+  .field { display:grid; grid-template-columns:150px 1fr; gap:14px; padding:10px 0; border-bottom:1px solid var(--rule); font-size:15px; }
+  .field > span:first-child { font:500 11.5px/1.9 var(--mono); text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .num { font-family:var(--mono); font-size:14.5px; }
+  .icd { font:500 13px var(--mono); border:1px solid var(--ink); padding:1px 7px; margin-left:8px; }
+  table.meds { width:100%; border-collapse:collapse; font-size:14px; }
+  table.meds th { text-align:left; font:500 11px var(--mono); text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:0 8px 4px 0; }
+  table.meds td { padding:3px 8px 3px 0; }
+  .exports { display:flex; gap:8px; margin-top:18px; flex-wrap:wrap; align-items:center; }
+  .exports span { font:500 13px var(--mono); padding:7px 12px; border:1px solid var(--ink); }
+  .exports .ok { margin-left:auto; font:500 13px var(--sans); color:var(--green); border:0; padding:0; }
+  .note-line { margin-top:14px; font-size:13px; color:var(--muted); }
+  @media (max-width:900px) {
+    .specimen { grid-template-columns:1fr; }
+    .transcript { border-right:0; border-bottom:1px solid var(--ink); }
+    .field { grid-template-columns:1fr; gap:2px; }
+  }
+
+  /* --- uch tomon --- */
+  .three { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); border-top:1px solid var(--ink); }
+  .col { padding:26px 26px 30px 0; }
+  .col + .col { padding-left:26px; border-left:1px solid var(--rule); }
+  .col .n { font:400 64px/1 var(--serif); color:var(--green); letter-spacing:-.04em; }
+  .col h3 { font:500 26px/1.15 var(--serif); margin:16px 0 10px; letter-spacing:-.01em; }
+  .col ul { list-style:none; padding:0; margin:0; font-size:15px; }
+  .col li { padding:8px 0; border-top:1px solid var(--rule); }
+  .col li::before { content:"—"; color:var(--muted); margin-right:10px; }
+  @media (max-width:900px) {
+    .three { grid-template-columns:1fr; }
+    .col, .col + .col { padding:24px 0; border-left:0; }
+    .col + .col { border-top:1px solid var(--rule); }
+  }
+
+  /* --- bemor suhbati --- */
+  .dialog { max-width:760px; border-left:2px solid var(--ink); padding-left:22px; }
+  .dialog p { margin:0 0 14px; font-size:18px; }
+  .dialog p b { font:500 12px var(--mono); text-transform:uppercase; letter-spacing:.08em; display:block; color:var(--muted); margin-bottom:2px; }
+  .dialog p.ai b { color:var(--green); }
+  .dialog .opt { display:flex; justify-content:space-between; gap:16px; padding:10px 0; border-top:1px solid var(--rule); font-size:15.5px; }
+  .dialog .opt:last-of-type { border-bottom:1px solid var(--rule); }
+  .dialog .opt em { font-style:normal; font-family:var(--mono); font-size:14px; color:var(--muted); white-space:nowrap; }
+  .dialog .opt.rec b { color:var(--green); }
+
+  /* --- hakamlar uchun --- */
+  .jury-sec { background:var(--ink); color:var(--paper); padding:clamp(48px, 7vw, 90px) 0; }
+  .jury-sec .eyebrow { color:#9fb3ab; }
+  .jury-sec h2 { font:400 clamp(32px, 4.4vw, 58px)/1.02 var(--serif); letter-spacing:-.01em; margin:14px 0 10px; font-variation-settings:"opsz" 60; }
+  .jury-sec .sub { color:#c9d3cf; margin:0 0 34px; font-size:18px; }
+  .jury-list a { display:grid; grid-template-columns:56px minmax(0, 1fr) minmax(0, 1.4fr) 40px; gap:18px; align-items:baseline;
+                 padding:22px 0; border-top:1px solid #3a4843; text-decoration:none; }
+  .jury-list a:last-child { border-bottom:1px solid #3a4843; }
+  .jury-list a:hover { background:#1d2a25; }
+  .jury-list .k { font:400 13px var(--mono); color:#9fb3ab; }
+  .jury-list b { font:500 clamp(22px, 2.4vw, 30px)/1.1 var(--serif); }
+  .jury-list span { color:#c9d3cf; font-size:15.5px; }
+  .jury-list .go { font-family:var(--mono); font-size:22px; text-align:right; }
+  .jury-sec .bot { margin-top:26px; color:#c9d3cf; font-size:15px; }
+  .jury-sec .bot a { color:#fff; }
+  @media (max-width:760px) { .jury-list a { grid-template-columns:40px 1fr 24px; } .jury-list span { grid-column:2; } .jury-list .go { grid-row:1; grid-column:3; } }
+
+  /* --- pastki qator --- */
+  .foot { border-top:1px solid var(--ink); }
+  .foot .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:center; padding-top:22px; padding-bottom:30px; font-size:14px; color:var(--muted); }
+  .foot .sos { color:var(--signal); font-weight:600; }
+  .foot a { color:var(--ink-2); }
+  .foot .right { margin-left:auto; }
 </style>{% endblock %}
 
-{% block header %}{% endblock %}
+{% block header %}
+<header class="top"><div class="wrap">
+  <a class="mark" href="{% url 'public:home' %}">Qabul AI <sup>UZ</sup></a>
+  <nav>
+    <a href="#kotib">AI-kotib</a>
+    <a href="#bemor">Bemorlar uchun</a>
+    <a href="#klinika">Klinikalar uchun</a>
+    {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz, shu yerga bosing</a>{% endif %}
+  </nav>
+  <a class="enter" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
+</div></header>
+{% endblock %}
 
 {% block content %}
-<section class="hero" aria-label="Qabul AI">
-  <nav class="nav">
-    <a class="logo" href="{% url 'public:home' %}"><i>+</i>Qabul AI</a>
-    <div class="nav-links">
-      <a href="#imkoniyatlar">Imkoniyatlar</a>
-      <a href="{% url 'public:ai' %}">AI yordamchi</a>
-      <a href="#imkoniyatlar">AI-kotib</a>{% if demo_open %}
-      <a href="#demo"><b>👨‍⚖️ Hakam bo'lsangiz, shu yerga bosing</b></a>{% endif %}
-    </div>
-    <a class="login" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
-  </nav>
-
-  <div class="glow a"></div><div class="glow b"></div>
-  <div class="deco chat" aria-hidden="true">
-    <p class="me">Tishim og'riyapti, Chilonzorda turaman</p>
-    <p>Eng yaqin hamkor klinika — 1,2 km. Ertaga 10:00 bo'sh, yozib qo'yaymi?</p>
-  </div>
-  <div class="deco note" aria-hidden="true">
-    <b>Ko'rsatkichlar</b>
-    <div class="row"><span>Qon bosimi</span><span>165/100</span></div>
-    <div class="row"><span>Puls</span><span>92</span></div>
-    <b>Tashxis</b>
-    <div class="row"><span>Arterial gipertenziya</span><span>I10</span></div>
-  </div>
-  <div class="deco wave" aria-hidden="true"><span class="play">▶</span>
-    <div class="bars">{% for i in "123456789012" %}<span style="animation-delay:-{{ forloop.counter }}00ms"></span>{% endfor %}</div></div>
-  <div class="deco pin" aria-hidden="true"><i>📍</i>Eng yaqin klinika topildi</div>
-
-  <div class="slides" id="slides">
-    <div class="slide on" data-i="0">
-      <span class="kicker">Bemorlar uchun · 24/7</span>
-      <h1>Qabul AI</h1>
-      <p>Shikoyatingizni o'z so'zingiz bilan yozing — AI eng yaqin klinikani topadi va shifokor qabuliga yozib qo'yadi.</p>
-      <a class="cta" href="{% url 'public:ai' %}">Sinab ko'rish</a>
-    </div>
-    <div class="slide" data-i="1">
-      <span class="kicker">Shifokorlar uchun</span>
-      <h1>AI-kotib</h1>
-      <p>Qabul suhbatini yozib oling yoki botga audio yuboring — tayyor tibbiy yozuv, Excel va JSON bir daqiqada.</p>
-      <a class="cta" href="#kotib">Batafsil</a>
-    </div>
-    <div class="ctrl">
-      <button class="arrow" type="button" id="prev" aria-label="Oldingi">‹</button>
-      <div class="dots" id="dots"><button type="button" aria-label="1-slayd"></button><button type="button" aria-label="2-slayd"></button></div>
-      <button class="arrow" type="button" id="next" aria-label="Keyingi">›</button>
+<section class="hero"><div class="wrap">
+  <div class="hero-main">
+    <span class="eyebrow">Xususiy klinikalar uchun · o'zbek tilida</span>
+    <h1>Bemor yozadi.<br>AI qabulga qo'yadi.<br><em>Shifokor davolaydi.</em></h1>
+    <p class="lede">Ikki vosita bitta platformada: bemorni eng yaqin klinikaga yozadigan AI registrator va qabul suhbatidan tayyor tibbiy yozuv tuzadigan AI-kotib.</p>
+    <div class="actions">
+      <a class="btn primary" href="{% url 'public:ai' %}">Qabulga yozilish <span class="arr">→</span></a>
+      <a class="btn" href="#kotib">AI-kotibni ko'rish</a>
     </div>
   </div>
-</section>
+  <aside class="facts" aria-label="Sinov natijalari">
+    <div class="fact"><b>20/20</b><span>o'zbekcha sinov dialoglarida bemor to'g'ri shifokorga yozildi</span></div>
+    <div class="fact"><b>6,7 s</b><span>qabul audiosidan tayyor tibbiy yozuvgacha (sinov audiosi)</span></div>
+    <div class="fact"><b>14</b><span>hudud: hamkor klinikalar va 140 ta boshqa shifoxona xaritada</span></div>
+    <div class="fact"><b class="sig">103</b><span>xavfli belgilarda AI tashxis qo'ymaydi — tez yordamga yo'naltiradi</span></div>
+  </aside>
+</div></section>
 
-<section class="cards" id="imkoniyatlar">
-  <h2>Ikki vosita — <span>bitta platforma</span></h2>
-  <div class="grid">
-    <article class="card qabul">
-      <div class="chips"><span>Bemorlar uchun</span><span>Veb · Telegram</span></div>
-      <div class="mock" aria-hidden="true">
-        <div class="m-msg me">Boshim og'riyapti, Buyuk Ipak Yo'li metrosi yonida turaman</div>
-        <div class="m-msg">Yaqin atrofdagi shifoxonalar:</div>
-        <div class="m-opt"><div><b>1. Ulug'bek Med</b><small>Terapevt, Kardiolog · juda yaqin</small></div><span class="st">★ Tavsiya</span></div>
-        <div class="m-opt"><div><b>2. Oilaviy poliklinika</b><small>Terapevt · 1,4 km</small></div></div>
-      </div>
-      <h3>Qabul AI</h3>
-      <p class="d">Bemor yozadi yoki joylashuvini yuboradi — AI eng yaqin hamkor klinikani topadi, bo'sh vaqtni ko'rsatadi va qabulga yozadi. Qabul klinika panelida darhol paydo bo'ladi.</p>
-      <a class="cta" href="{% url 'public:ai' %}">Sinab ko'rish</a>
-    </article>
-
-    <article class="card kotib" id="kotib">
-      <div class="chips"><span>Shifokorlar uchun</span><span>Panel · Telegram bot</span></div>
-      <div class="mock" aria-hidden="true">
-        <div class="m-audio"><span class="play">❚❚</span>
-          <div style="flex:1"><div style="font-size:15px">Qabul audiosi · 4:12</div>
-            <div class="bars">{% for i in "12345678901234567890" %}<span style="animation-delay:-{{ forloop.counter }}50ms"></span>{% endfor %}</div></div></div>
-        <div class="m-note">
-          <div><small>Shikoyat</small>Bosh og'rig'i, 1 hafta</div>
-          <div><small>Ko'rsatkichlar</small>165/100 · puls 92</div>
-          <div><small>Tashxis · MKB-10</small>Gipertenziya · I10</div>
-          <div><small>Dorilar</small>Lizinopril 10 mg</div>
-        </div>
-        <div class="m-files"><span>📊 Excel</span><span>📄 JSON</span><span>🖨 Chop etish</span></div>
-      </div>
-      <h3>AI-kotib</h3>
-      <p class="d">Shifokor qabulni yozib oladi yoki klinika botiga audio yuboradi — AI shikoyat, ko'rsatkichlar, tashxis va dorilarni ajratib, tayyor yozuv beradi. Shifokor tekshirib tasdiqlaydi.</p>
-      <a class="cta" href="{% url 'panel:login' %}">Shifokor sifatida kirish</a>
-    </article>
+<section class="sec" id="kotib"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">01 · Shifokorlar uchun</span>
+    <div>
+      <h2>Bir qabul — bitta tayyor yozuv</h2>
+      <p>Shifokor qabulni telefonda yozib oladi yoki klinika Telegram botiga ovozli xabar yuboradi. AI-kotib suhbatdan kerakli maydonlarni ajratadi, shifokor tekshirib tasdiqlaydi.</p>
+    </div>
   </div>
-</section>
+
+  <div class="specimen">
+    <div class="transcript">
+      <span class="eyebrow">Qabul suhbati · audio</span>
+      <div class="line dr"><i>Shifokor</i><span>Nimadan shikoyat qilyapsiz?</span></div>
+      <div class="line"><i>Bemor</i><span>Bir haftadan beri boshim og'riyapti, ayniqsa ensam. Ko'nglim aynaydi.</span></div>
+      <div class="line dr"><i>Shifokor</i><span>Bosimingiz 165 ga 100, puls 92. Lizinoprilni kuniga bir mahal, ertalab ichasiz.</span></div>
+      <div class="line"><i>Bemor</i><span>Penitsillinga allergiyam bor.</span></div>
+      <div class="wave" aria-hidden="true">{% for h in "4836597248369574826395748" %}<span style="height:{{ h }}0%"></span>{% endfor %}</div>
+      <div class="wave-cap">qabul.mp3 · o'zbekcha · ikki ovoz</div>
+    </div>
+    <div class="record">
+      <span class="eyebrow">AI-kotib natijasi · qoralama</span>
+      <div class="rec-title"><h3>Tibbiy yozuv</h3><small>№ 0006</small></div>
+      <div class="field"><span>Bemor</span><span>Yusufova D. K. · ayol</span></div>
+      <div class="field"><span>Shikoyat</span><span>1 haftadan beri bosh og'rig'i (ensa sohasida), ko'ngil aynishi</span></div>
+      <div class="field"><span>Ko'rsatkichlar</span><span class="num">Bosim 165/100 · Puls 92</span></div>
+      <div class="field"><span>Tashxis</span><span>Arterial gipertenziya (taxmin)<span class="icd">I10</span></span></div>
+      <div class="field"><span>Dorilar</span>
+        <table class="meds"><thead><tr><th>Nomi</th><th>Doza</th><th>Qanday</th></tr></thead>
+          <tbody><tr><td>Lizinopril</td><td class="num">10 mg</td><td>kuniga 1 mahal, ertalab</td></tr></tbody></table></div>
+      <div class="field"><span>Allergiya</span><span>Penitsillin</span></div>
+      <div class="exports"><span>Excel</span><span>JSON</span><span>Chop etish</span><b class="ok">Shifokor tasdiqlaydi</b></div>
+      <p class="note-line">Namuna sinov audiosidan. MKB-10 kodi — AI taklifi; yakuniy tashxisni shifokor qo'yadi.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="bemor"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">02 · Bemorlar uchun</span>
+    <div>
+      <h2>O'z so'zingiz bilan yozing</h2>
+      <p>Shikoyat va manzilni aytasiz — AI eng yaqin hamkor klinikani va mos shifokorni topadi, bo'sh vaqtni ko'rsatadi va siz tasdiqlagach yozib qo'yadi. Ro'yxatdan o'tish shart emas.</p>
+    </div>
+  </div>
+  <div class="dialog">
+    <p><b>Bemor</b>Tishim og'riyapti, Chilonzor metrosi yonida turaman.</p>
+    <p class="ai"><b>Qabul AI</b>Yaqin atrofdagi shifoxonalar:</p>
+    <div class="opt rec"><span><b>Demo klinika</b> — tish shifokori, hamkor</span><em>juda yaqin · tavsiya</em></div>
+    <div class="opt"><span>Yunusobod Shifo — terapevt, tish shifokori</span><em>9,8 km</em></div>
+    <div class="opt"><span>Shahar shifoxonasi — hamkor emas, faqat telefon</span><em>2,8 km</em></div>
+    <p class="ai" style="margin-top:16px"><b>Qabul AI</b>Hamkor klinikamizga onlayn yozib qo'yishim yoki bo'sh vaqtlarini tekshirib berishim mumkin.</p>
+  </div>
+  <div class="actions" style="margin-top:30px"><a class="btn primary" href="{% url 'public:ai' %}">AI yordamchini ochish <span class="arr">→</span></a></div>
+</div></section>
+
+<section class="sec" id="klinika"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">03 · Klinikalar uchun</span>
+    <div>
+      <h2>Bitta obuna — butun registratura</h2>
+      <p>Klinika o'z subdomeni, Telegram boti va panelini oladi. Bot va saytdan kelgan qabullar bitta jadvalga tushadi — ikki bemor bir vaqtga yozila olmaydi.</p>
+    </div>
+  </div>
+  <div class="three">
+    <div class="col"><div class="n">01</div><h3>Klinika admini</h3>
+      <ul><li>Shifokorlar, mutaxassisliklar, ish jadvali</li><li>Bugungi va kelgusi qabullar, bekor qilish</li><li>Har shifokorga alohida kirish</li></ul></div>
+    <div class="col"><div class="n">02</div><h3>Shifokor</h3>
+      <ul><li>Faqat o'z qabullari va jadvali</li><li>AI-kotib: audio yoki matn → yozuv</li><li>Botga ulanish kaliti, Excel va JSON</li></ul></div>
+    <div class="col"><div class="n">03</div><h3>Bemor</h3>
+      <ul><li>Sayt va klinika boti, 24/7</li><li>Eng yaqin klinika va bo'sh vaqt</li><li>Qabulni o'zi bekor qila oladi</li></ul></div>
+  </div>
+</div></section>
+
 {% if demo_open %}
-<section class="demo" id="demo">
-  <div class="box">
-    <h2>👨‍⚖️ Hakam bo'lsangiz — shu yerdan kiring (parolsiz)</h2>
-    <p class="lead">Bir bosishda kiring. Hamma ma'lumot sinov uchun (demo klinikalar, demo shifokorlar).</p>
-    <div class="demo-grid">
-      <a href="{% url 'public:ai' %}"><b>👤 Bemor</b><small>AI yordamchi: shikoyat va manzil — eng yaqin klinika va qabulga yozish</small><span class="go">Ochish →</span></a>
-      <a href="{% url 'demo_enter' 'klinika' %}"><b>🏥 Klinika admini</b><small>Qabullar, shifokorlar, jadval, xodimlarga panel berish</small><span class="go">Kirish →</span></a>
-      <a href="{% url 'demo_enter' 'shifokor' %}"><b>🩺 Shifokor</b><small>AI-kotib: audio yoki matn → tibbiy yozuv, Excel, JSON, bot kaliti</small><span class="go">Kirish →</span></a>
-      <a href="{% url 'demo_enter' 'platforma' %}"><b>⚙️ Platforma egasi</b><small>Klinikalar, obuna, botlar, boshqa shifoxonalar (faqat ko'rish)</small><span class="go">Kirish →</span></a>
-    </div>
-    <p class="lead" style="margin:18px 0 0">Telegram: <a href="https://t.me/hospital_doctorBot" target="_blank" rel="noopener">@hospital_doctorBot</a> — bemor sifatida /start; shifokor sifatida — shifokor panelidagi kalitni botga yuboring va ovozli xabar yuboring.</p>
+<section class="jury-sec" id="demo"><div class="wrap">
+  <span class="eyebrow">Zakovat xakatoni · hakamlar uchun</span>
+  <h2>Hakam bo'lsangiz, shu yerga bosing</h2>
+  <p class="sub">Parol kerak emas — bir bosishda kirasiz. Hamma ma'lumot sinov uchun va har kecha asl holiga qaytadi.</p>
+  <div class="jury-list">
+    <a href="{% url 'public:ai' %}"><span class="k">01</span><b>Bemor</b><span>AI yordamchi: shikoyat va manzil — eng yaqin klinika va qabulga yozish</span><span class="go">→</span></a>
+    <a href="{% url 'demo_enter' 'klinika' %}"><span class="k">02</span><b>Klinika admini</b><span>Qabullar, shifokorlar, jadval, xodimlarga kirish berish</span><span class="go">→</span></a>
+    <a href="{% url 'demo_enter' 'shifokor' %}"><span class="k">03</span><b>Shifokor</b><span>AI-kotib: audio yoki matn → tibbiy yozuv, Excel, JSON, bot kaliti</span><span class="go">→</span></a>
+    <a href="{% url 'demo_enter' 'platforma' %}"><span class="k">04</span><b>Platforma egasi</b><span>Klinikalar, obuna, botlar, boshqa shifoxonalar</span><span class="go">→</span></a>
   </div>
-</section>
+  <p class="bot">Telegram: <a href="https://t.me/hospital_doctorBot" target="_blank" rel="noopener">@hospital_doctorBot</a> — bemor sifatida /start; shifokor sifatida — shifokor panelidagi kalitni botga yuborib, ovozli xabar yuboring.</p>
+</div></section>
 {% endif %}
-<p class="foot">AI tashxis qo'ymaydi. Shoshilinch holatda — <b>103</b>. · <a href="{% url 'panel:login' %}">Klinika va shifokorlar uchun kirish</a></p>
+
+<footer class="foot"><div class="wrap">
+  <span class="mark" style="font-size:18px">Qabul AI</span>
+  <span>AI tashxis qo'ymaydi. <span class="sos">Shoshilinch holatda — 103.</span></span>
+  <span class="right">Xarita ma'lumotlari: © OpenStreetMap hissadorlari · <a href="{% url 'panel:login' %}">Klinika va shifokorlar uchun kirish</a></span>
+</div></footer>
 {% endblock %}
 
 {% block footer %}{% endblock %}
-
-{% block scripts %}<script>
-(function () {
-  var slides = [].slice.call(document.querySelectorAll(".slide")), dots = [].slice.call(document.querySelectorAll("#dots button"));
-  var i = 0, timer = null;
-  function show(n) {
-    i = (n + slides.length) % slides.length;
-    slides.forEach(function (s, k) { s.classList.toggle("on", k === i); });
-    dots.forEach(function (d, k) { d.classList.toggle("on", k === i); d.setAttribute("aria-current", k === i ? "true" : "false"); });
-  }
-  function auto() { clearInterval(timer); timer = setInterval(function () { show(i + 1); }, 6000); }
-  document.getElementById("prev").addEventListener("click", function () { show(i - 1); auto(); });
-  document.getElementById("next").addEventListener("click", function () { show(i + 1); auto(); });
-  dots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); auto(); }); });
-  var hero = document.getElementById("slides");
-  hero.addEventListener("mouseenter", function () { clearInterval(timer); });
-  hero.addEventListener("mouseleave", auto);
-  show(0);
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) auto();
-})();
-</script>{% endblock %}

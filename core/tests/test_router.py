@@ -204,10 +204,10 @@ def test_api_router_mode(client, net, monkeypatch):
     assert tg.status_code == 404
 
 
-def test_landing_has_two_product_cards(client, db):
+def test_landing_has_both_products(client, db):
     page = client.get("/").content.decode()
-    assert page.count('class="card ') == 2 and "Qabul AI" in page and "AI-kotib" in page
-    assert 'href="/ai/"' in page and 'id="slides"' in page
+    assert 'id="kotib"' in page and 'id="bemor"' in page and 'id="klinika"' in page
+    assert "Qabul AI" in page and "AI-kotib" in page and 'href="/ai/"' in page and "103" in page
 
 
 def test_home_is_chat_only(client, net):
