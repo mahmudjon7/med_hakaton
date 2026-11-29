@@ -166,6 +166,7 @@
   .brand > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .brand { min-width:0; }
   @media (max-width:420px) { body.picked .brand > span:last-child { display:none; } .clinic-chip { max-width:58vw; } }
+  .jury-top { text-decoration:none; background:#0b5e53 !important; color:#fff !important; border-color:#0b5e53 !important; font-weight:700; }
 </style>{% endblock %}
 
 {% block header %}<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -188,6 +189,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 9h4M12 7v4M9 21v-5h6v5"/></svg>
       <span id="clinicName"></span>
     </span>
+    {% if demo_open %}<a class="ghost jury-top" href="{{ jury_home }}" title="Hakamlar uchun — parolsiz demo">👨‍⚖️<span class="t">Hakam bo'lsangiz, shu yerga bosing</span></a>{% endif %}
     <button class="ghost" type="button" id="newChat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Yangi suhbat</span>
     </button>

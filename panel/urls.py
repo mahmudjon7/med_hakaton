@@ -1,13 +1,14 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
+from core.demo import DemoLoginView
+
 from . import views
 
 app_name = "panel"
 
 urlpatterns = [
-    path("login/", auth_views.LoginView.as_view(template_name="panel/login.html",
-                                                redirect_authenticated_user=True), name="login"),
+    path("login/", DemoLoginView.as_view(), name="login"),  # demo rejimda "Hakam bo'lsangiz" tugmasi
     path("logout/", auth_views.LogoutView.as_view(next_page="panel:login"), name="logout"),
     path("", views.dashboard, name="dashboard"),
     path("export.csv", views.export_csv, name="export_csv"),

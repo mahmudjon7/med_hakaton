@@ -8,13 +8,17 @@
 Faqat shu demo akkauntlarga ta'sir qiladi; haqiqiy klinikalar parol bilan kiradi.
 """
 import io
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
+from django.contrib.auth.views import LoginView
 from django.core.management import call_command
 from django.http import Http404
 from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET
 
 DEMO_USERS = {"klinika": "hakam", "shifokor": "hakam_shifokor", "platforma": "hakam_platforma"}
@@ -33,6 +37,9 @@ def demo_enter(request, role):
     if user is None:
         raise Http404("Demo akkaunt tayyorlanmagan (prepare_demo --owner)")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    nxt = request.GET.get("next", "")
+    if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
+        return redirect(nxt)  # eski havola (masalan /super/ yoki /panel/notes/) — o'sha sahifaning o'zi ochiladi
     if role == "platforma":
         messages.info(request, "Demo rejim: klinika qo'shish va o'zgartirishni sinashingiz mumkin. Bot tokenlari "
                                "yashirin; ma'lumotlar har kecha asl holiga qaytadi.")
@@ -44,7 +51,12 @@ def demo_enter(request, role):
 
 def context(request):
     """Shablonlar uchun: demo rejim yoqiqmi (kirish sahifasida parolsiz tugmalar)."""
-    return {"demo_open": settings.DEMO_OPEN}
+    if not settings.DEMO_OPEN:
+        return {"demo_open": False}
+    base = settings.BASE_DOMAIN
+    # "Hakam bo'lsangiz" tugmasi har sahifadan asosiy saytning demo bo'limiga olib boradi (subdomendan ham)
+    home = f"{'https' if request.is_secure() else 'http'}://{base}/#demo" if base else "/#demo"
+    return {"demo_open": True, "jury_home": home}
 
 
 def demo_healthy(role):
@@ -95,3 +107,31 @@ class DemoReadOnlyMiddleware:
             messages.error(request, "Demo rejimda texnik admin yopiq.")
             return redirect("super:clinics")
         return self.get_response(request)
+
+
+def role_for_path(path):
+    if path.startswith("/super/"):
+        return "platforma"
+    if path.startswith(("/panel/notes", "/panel/bookings/")):
+        return "shifokor"
+    return "klinika"
+
+
+class DemoLoginView(LoginView):
+    """Kirish sahifasi. Demo rejimda: "Hakam bo'lsangiz, shu yerga bosing" tugmasi — bosilsa mos demo akkaunt
+    bilan so'ralgan sahifa (next) parolsiz ochiladi. Login va parol bilan kirish avvalgidek qoladi."""
+
+    template_name = "panel/login.html"
+    redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        request = self.request
+        host_clinic = getattr(request, "host_clinic", None)
+        if settings.DEMO_OPEN and (host_clinic is None or host_clinic.slug == MAIN_DEMO_SLUG):
+            nxt = request.GET.get("next", "")
+            url = reverse("demo_enter", args=[role_for_path(nxt)])
+            if nxt and url_has_allowed_host_and_scheme(nxt, {request.get_host()}, request.is_secure()):
+                url += "?" + urlencode({"next": nxt})
+            ctx["jury_url"] = url
+        return ctx

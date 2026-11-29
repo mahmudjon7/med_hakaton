@@ -137,7 +137,7 @@
       <a href="#imkoniyatlar">Imkoniyatlar</a>
       <a href="{% url 'public:ai' %}">AI yordamchi</a>
       <a href="#imkoniyatlar">AI-kotib</a>{% if demo_open %}
-      <a href="#demo">Demo (parolsiz)</a>{% endif %}
+      <a href="#demo"><b>👨‍⚖️ Hakam bo'lsangiz, shu yerga bosing</b></a>{% endif %}
     </div>
     <a class="login" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
   </nav>
@@ -218,7 +218,7 @@
 {% if demo_open %}
 <section class="demo" id="demo">
   <div class="box">
-    <h2>Hakamlar uchun demo — parolsiz</h2>
+    <h2>👨‍⚖️ Hakam bo'lsangiz — shu yerdan kiring (parolsiz)</h2>
     <p class="lead">Bir bosishda kiring. Hamma ma'lumot sinov uchun (demo klinikalar, demo shifokorlar).</p>
     <div class="demo-grid">
       <a href="{% url 'public:ai' %}"><b>👤 Bemor</b><small>AI yordamchi: shikoyat va manzil — eng yaqin klinika va qabulga yozish</small><span class="go">Ochish →</span></a>

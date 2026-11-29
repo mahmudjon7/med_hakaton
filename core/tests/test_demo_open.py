@@ -91,8 +91,25 @@ def test_real_owner_not_restricted(client, env):
     assert not ca.active
 
 
+def test_jury_button_opens_requested_page(client, env, settings):
+    for path, user in [("/super/", "hakam_platforma"), ("/panel/notes/", "hakam_shifokor"), ("/panel/", "hakam")]:
+        client.logout()
+        login = client.get(path, follow=True)
+        assert login.context["jury_url"]                                # kirish sahifasida tugma bor
+        r = client.get(login.context["jury_url"], follow=True)
+        assert r.status_code == 200 and r.context["user"].username == user, path
+        assert r.request["PATH_INFO"] == path
+    # boshqa klinika subdomenida tugma yo'q
+    settings.BASE_DOMAIN = "byteforce-team.uz"
+    settings.ALLOWED_HOSTS = ["*"]
+    Clinic.objects.create(name="Boshqa", slug="boshqa")
+    client.logout()
+    r = client.get("/panel/login/", HTTP_HOST="boshqa.byteforce-team.uz")
+    assert "jury_url" not in r.context or not r.context["jury_url"]
+
+
 def test_login_page_offers_passwordless_demo(client, env, settings):
     page = client.get("/panel/login/?next=/super/").content.decode()
-    assert "/demo/klinika/" in page and "/demo/shifokor/" in page and "/demo/platforma/" in page
+    assert "Hakam bo" in page and "/demo/platforma/" in page
     settings.DEMO_OPEN = False
-    assert "/demo/klinika/" not in client.get("/panel/login/").content.decode()
+    assert "Hakam bo" not in client.get("/panel/login/").content.decode()
