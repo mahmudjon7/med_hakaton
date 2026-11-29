@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/bot/scribe", bot_api.bot_scribe, name="bot_scribe"),
     path("api/bot/notes/<int:pk>.xlsx", bot_api.bot_note_xlsx, name="bot_note_xlsx"),
     path("api/bot/notes/<int:pk>.json", bot_api.bot_note_json, name="bot_note_json"),
+    path("api/bot/notes/<int:pk>/save", bot_api.bot_note_save, name="bot_note_save"),
     path("chat/", views.chat_page, name="chat_page"),
     path("c/<slug:slug>/chat/", views.clinic_chat_page, name="clinic_chat_page"),
 ]

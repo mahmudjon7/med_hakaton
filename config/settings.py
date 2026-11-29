@@ -123,5 +123,7 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"core": {"handlers": ["console"], "level": "INFO"}},
+    "loggers": {"core": {"handlers": ["console"], "level": "INFO"},
+                # serverda 500 xatolar logda ko'rinsin (docker compose logs web)
+                "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
 }

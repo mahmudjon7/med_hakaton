@@ -142,3 +142,35 @@ def test_other_doctor_cannot_open_bot_note(client, env):
     ClinicStaff.objects.create(user=u, clinic=env["ca"], role=ClinicStaff.DOCTOR, doctor=other)
     client.force_login(u)
     assert client.get(f"/panel/notes/{note.pk}/").status_code == 404
+
+
+def test_bot_save_button_and_notes_page_key(client, env):
+    """Botdagi «✅ Bazaga saqlash» faqat o'z yozuvini tasdiqlaydi; shifokorning «Yozuvlar» sahifasida kalit va bot havolasi."""
+    key = DoctorBotKey.issue(env["doc"])
+    assert link(client, env["ca"], "777", key.code)["ok"]
+    r = send_audio(client, env["ca"], "777")
+    note_id = r.json()["note_id"]
+    assert "Bazaga saqlash" in r.json()["summary"]
+    save = lambda uid, nid=note_id, **h: client.post(f"/api/bot/notes/{nid}/save",
+                                                     json.dumps({"clinic": env["ca"].slug, "user_id": uid}),
+                                                     content_type="application/json", **h)
+    assert save("777").status_code == 403                                # maxfiy kalitsiz
+    assert save("999", **H).status_code == 404                           # boshqa odam
+    other = VisitNote.objects.create(doctor=env["other"], source="telegram", complaint="x")
+    assert save("777", nid=other.pk, **H).status_code == 404             # boshqa shifokorning yozuvi
+    r = save("777", **H)
+    assert r.status_code == 200 and r.json()["ok"]
+    note = VisitNote.objects.get(pk=note_id)
+    assert note.status == "final" and note.finalized_at is not None
+
+    # panel: shifokor «Yozuvlar» da kalit oladi, «Botni ochish va ulash» havolasi kalit bilan
+    env["cb"].telegram_bot_username = "klinika_b_bot"
+    env["cb"].save()
+    u = User.objects.create_user("dok_notes", password="x-test-pass-123")
+    ClinicStaff.objects.create(user=u, clinic=env["cb"], role=ClinicStaff.DOCTOR, doctor=env["other"])
+    client.force_login(u)
+    r = client.post(f"/panel/doctors/{env['other'].pk}/bot-key/")
+    assert r.status_code == 302 and r.url.endswith("/panel/notes/#bot")
+    page = client.get("/panel/notes/").content.decode()
+    code = DoctorBotKey.objects.filter(doctor=env["other"]).latest("id").code
+    assert f"https://t.me/klinika_b_bot?start={code}" in page and "Botni ochish va ulash" in page

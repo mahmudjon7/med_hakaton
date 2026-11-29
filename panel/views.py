@@ -558,7 +558,10 @@ def note_json(request, pk):
 def notes(request):
     items = (_notes(request)
              .select_related("doctor__specialty", "booking__slot").order_by("-updated_at")[:200])
-    return render(request, "panel/notes.html", {"notes": items, "today": timezone.localdate()})
+    ctx = {"notes": items, "today": timezone.localdate()}
+    if request.doctor is not None:  # shifokor: botga ulanish kaliti shu yerda — AI-kotibning asosiy yo'li
+        ctx.update(bot_key_context(request, request.doctor))
+    return render(request, "panel/notes.html", ctx)
 
 
 @clinic_required
@@ -654,7 +657,7 @@ def doctor_bot_unlink(request, pk):
 
 def _bot_back(request, doctor):
     if request.doctor is not None:
-        return reverse("panel:doctor_edit", args=[doctor.pk])
+        return reverse("panel:notes") + "#bot"
     return reverse("panel:doctor_access", args=[doctor.pk])
 
 

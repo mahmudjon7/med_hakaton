@@ -7,6 +7,7 @@
     <p class="sub">Qabul suhbatidan AI tuzgan va shifokor tekshirgan yozuvlar. Yangi yozuv: "Qabullar" ro'yxatida bemor qatoridagi "AI-kotib" tugmasi.</p>
   </div>
 </div>
+{% if bot_doctor %}<div id="bot">{% include "panel/_bot_key.html" %}</div><div style="height:14px"></div>{% endif %}
 <form class="card row" method="get" action="{% url 'panel:notes_export' %}" style="flex-wrap:wrap; gap:10px; align-items:flex-end">
   <label>Dan<br><input type="date" name="from" value="{{ today|date:'Y-m-01' }}"></label>
   <label>Gacha<br><input type="date" name="to" value="{{ today|date:'Y-m-d' }}"></label>

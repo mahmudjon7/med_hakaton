@@ -150,7 +150,8 @@ def summary_text(note):
         lines.append(f"\nAllergiya: {note.allergies}")
     if note.next_visit:
         lines.append(f"\nKeyingi qabul: {note.next_visit}")
-    lines.append("\nYozuv panelda saqlandi — tekshirib tasdiqlang. AI tashxis qo'ymaydi.")
+    lines.append("\n«✅ Bazaga saqlash» — yozuv tasdiqlanib bazaga yoziladi (panelda «Yozuvlar»da). "
+                 "AI tashxis qo'ymaydi — faqat shifokor aytganini yozadi.")
     text = "\n".join(lines)
     return text if len(text) <= 3900 else text[:3890] + "…"
 
@@ -185,3 +186,25 @@ def bot_note_json(request, pk):
     resp = HttpResponse(json.dumps(note.as_dict(), ensure_ascii=False, indent=2), content_type="application/json")
     resp["Content-Disposition"] = f'attachment; filename="yozuv_{note.pk}.json"'
     return resp
+
+
+@csrf_exempt
+@require_POST
+def bot_note_save(request, pk):
+    """Botdagi «✅ Bazaga saqlash»: shifokor o'z qoralamasini tasdiqlaydi (panelda «tasdiqlangan» bo'ladi)."""
+    if (denied := _guard(request)) is not None:
+        return denied
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return _error("JSON noto'g'ri", 400)
+    clinic, user_id = _clinic_and_user(data)
+    doctor = _doctor(clinic, user_id) if clinic else None
+    note = VisitNote.objects.filter(pk=pk, doctor=doctor).first() if doctor else None
+    if note is None:
+        return _error("Topilmadi", 404)
+    if note.status != VisitNote.FINAL:
+        note.status = VisitNote.FINAL
+        note.finalized_at = timezone.now()
+        note.save(update_fields=["status", "finalized_at", "updated_at"])
+    return JsonResponse({"ok": True, "note_id": note.pk})

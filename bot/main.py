@@ -17,8 +17,9 @@ import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import Command, CommandStart
-from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton,
+                           Message, ReplyKeyboardMarkup)
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -58,15 +59,29 @@ async def ask_backend(bot_id: int, user_id: int, text: str) -> str:
 
 
 @dp.message(CommandStart())
-async def on_start(message: Message):
+async def on_start(message: Message, command: CommandObject):
+    # Paneldagi «Botni ochish va ulash» tugmasi: t.me/<bot>?start=QA-XXXXXX -> shu zahoti shifokor sifatida ulanadi
+    if command.args and KEY_RE.match(command.args):
+        await _link(message, command.args)
+        return
     await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
     await message.answer(await ask_backend(message.bot.id, message.from_user.id, "Assalomu alaykum"))
 
 
-# --- Shifokor rejimi: paneldan olingan kalit -> ulanish; audio -> AI-kotib yozuvi + Excel/JSON ---
+# --- Shifokor rejimi: paneldan olingan kalit -> ulanish; audio -> AI-kotib yozuvi + bazaga saqlash, Excel/JSON ---
 
 KEY_RE = re.compile(r"^\s*(QA-[A-Z0-9]{6})\s*$", re.IGNORECASE)
 SCRIBE_TIMEOUT = 180  # backend AI-kotib uchun 120 s gacha kutadi
+AUDIO_BTN = "🎙 Audio yuborish"
+HELP_BTN = "❓ Qanday ishlaydi"
+DOCTOR_KB = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=AUDIO_BTN)], [KeyboardButton(text=HELP_BTN)]],
+                                resize_keyboard=True, is_persistent=True,
+                                input_field_placeholder="Ovozli xabar yoki audio fayl yuboring")
+AUDIO_HELP = ("🎙 Qabul suhbatini yuboring:\n"
+              "• Ovozli xabar — pastdagi mikrofon tugmasini bosib turing va gapiring;\n"
+              "• yoki telefoningizdagi audio faylni (mp3, m4a, ogg, wav) 📎 orqali yuboring.\n\n"
+              "AI-kotib shifokor gaplarini tahlil qilib tibbiy yozuv tuzadi. Keyin «✅ Bazaga saqlash», "
+              "«📊 Excel» yoki «📄 JSON» ni tanlaysiz.")
 
 
 def _ids(event):
@@ -90,25 +105,58 @@ async def on_unlink(message: Message):
     await message.answer("Shifokor rejimi o'chirildi." if data.get("ok") else "Siz shifokor sifatida ulanmagansiz.")
 
 
-@dp.message(F.text.regexp(KEY_RE))
-async def on_key(message: Message):
+async def _link(message: Message, raw_code: str):
     clinic, uid = _ids(message)
-    code = KEY_RE.match(message.text).group(1).upper()
+    code = KEY_RE.match(raw_code).group(1).upper()
     _, data = await _post_json("/api/bot/link", {"clinic": clinic, "user_id": uid, "code": code})
     if data.get("ok"):
         await message.answer(
-            f"✅ Siz {data['doctor']} ({data['specialty']}) sifatida ulandingiz.\n\n"
-            "Endi qabul suhbatini telefonda yozib, shu yerga audio yuboring (ovozli xabar yoki mp3/m4a/ogg fayl). "
-            "AI-kotib tibbiy yozuv tuzadi va Excel/JSON faylini beradi.\n\nShifokor rejimidan chiqish: /chiqish")
+            f"✅ Siz {data['doctor']} ({data['specialty']}) sifatida ulandingiz.\n\n" + AUDIO_HELP +
+            "\n\nShifokor rejimidan chiqish: /chiqish", reply_markup=DOCTOR_KB)
     else:
         await message.answer(data.get("error") or ERROR_TEXT)
 
 
-def _note_keyboard(note_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
+@dp.message(F.text.regexp(KEY_RE))
+async def on_key(message: Message):
+    await _link(message, message.text)
+
+
+@dp.message(F.text.in_({AUDIO_BTN, HELP_BTN}))
+async def on_audio_button(message: Message):
+    await message.answer(AUDIO_HELP, reply_markup=DOCTOR_KB)
+
+
+def _note_keyboard(note_id: int, saved: bool = False) -> InlineKeyboardMarkup:
+    first = (InlineKeyboardButton(text="✅ Bazaga saqlandi", callback_data=f"nd:{note_id}") if saved
+             else InlineKeyboardButton(text="✅ Bazaga saqlash", callback_data=f"ns:{note_id}"))
+    return InlineKeyboardMarkup(inline_keyboard=[[first], [
         InlineKeyboardButton(text="📊 Excel", callback_data=f"nx:{note_id}"),
         InlineKeyboardButton(text="📄 JSON", callback_data=f"nj:{note_id}"),
     ]])
+
+
+@dp.callback_query(F.data.regexp(r"^ns:\d+$"))
+async def on_note_save(cb: CallbackQuery):
+    clinic, uid = _ids(cb)
+    note_id = int(cb.data.split(":")[1])
+    status, data = await _post_json(f"/api/bot/notes/{note_id}/save", {"clinic": clinic, "user_id": uid})
+    if status != 200 or not data.get("ok"):
+        await cb.answer("Saqlab bo'lmadi — yozuv topilmadi yoki ruxsat yo'q", show_alert=True)
+        return
+    await cb.answer("Bazaga saqlandi ✅")
+    try:
+        await cb.message.edit_reply_markup(reply_markup=_note_keyboard(note_id, saved=True))
+    except TelegramAPIError:
+        pass
+    await cb.message.answer(f"✅ Tibbiy yozuv № {note_id} bazaga saqlandi (tasdiqlangan). "
+                            "Panelda «Yozuvlar» bo'limida ko'rinadi. Excel yoki JSON kerak bo'lsa — yuqoridagi tugmalar.",
+                            reply_markup=DOCTOR_KB)
+
+
+@dp.callback_query(F.data.regexp(r"^nd:\d+$"))
+async def on_note_done(cb: CallbackQuery):
+    await cb.answer("Bu yozuv allaqachon bazaga saqlangan.")
 
 
 async def _scribe(message: Message, file_id: str, mime: str, filename: str):
@@ -121,6 +169,7 @@ async def _scribe(message: Message, file_id: str, mime: str, filename: str):
         await message.answer("Faylni yuklab bo'lmadi (bot uchun 20 MB gacha). Qisqaroq audio yuboring.")
         return
     await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    wait = await message.answer("⏳ AI-kotib shifokor gaplarini tahlil qilmoqda… (10–30 soniya)")
     try:
         r = await http.post(f"{BACKEND_URL}/api/bot/scribe", headers={"X-Bot-Secret": SECRET},
                             data={"clinic": clinic, "user_id": uid, "mime": mime},
@@ -129,6 +178,11 @@ async def _scribe(message: Message, file_id: str, mime: str, filename: str):
         log.warning("AI-kotib so'rovi: %s", type(e).__name__)
         await message.answer(ERROR_TEXT)
         return
+    finally:
+        try:
+            await wait.delete()
+        except TelegramAPIError:
+            pass
     if r.status_code == 403:
         await message.answer(VOICE_TEXT)
         return

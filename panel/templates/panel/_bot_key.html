@@ -1,30 +1,34 @@
-{# Shifokorni klinika botiga ulash: kalit olish, holat, uzish. Kerak: bot_doctor, bot_key, bot_username #}
-<div class="card botkey" style="margin-top:18px; max-width:640px">
-  <h2 style="font-size:17px; margin:0 0 6px">AI-kotib Telegram botda</h2>
+{# Shifokorni klinika botiga ulash: kalit olish -> botni ochish -> audio yuborish. Kerak: bot_doctor, bot_key, bot_username #}
+<div class="card botkey" style="max-width:720px; border-color:#9fd3c7">
+  <h2 style="font-size:18px; margin:0 0 6px">🎙 AI-kotib Telegram botda</h2>
   <p class="muted" style="margin:0 0 12px; font-size:14px">
-    Shifokor qabul suhbatini telefonda yozib, klinika botiga <b>audio</b> yuboradi — bot tayyor tibbiy yozuvni,
-    <b>Excel</b> va <b>JSON</b> faylini qaytaradi. Yozuv panelda ham qoralama sifatida saqlanadi.
+    Qabul suhbatini telefonda yozib klinika botiga yuborasiz — bot shifokor gaplaridan tibbiy yozuv tuzadi,
+    keyin <b>«Bazaga saqlash»</b>, <b>Excel</b> yoki <b>JSON</b> ni tanlaysiz.
   </p>
   {% if not bot_username %}
     <p class="muted" style="margin:0">Klinika botiga hali Telegram token ulanmagan (platforma egasi Super panelda kiritadi).</p>
   {% else %}
-    {% if bot_doctor.telegram_user_id %}
-      <p style="margin:0 0 10px"><span class="pill free">ulangan</span> {{ bot_doctor.full_name }} @{{ bot_username }} botiga ulangan.</p>
+    {% if bot_doctor.telegram_user_id and not bot_key %}
+      <p style="margin:0 0 12px"><span class="pill free">ulangan</span> {{ bot_doctor.full_name }} — @{{ bot_username }} botiga ulangan.
+        Botga audio yuboring.</p>
+      <div class="row" style="margin-bottom:12px"><a class="btn primary" href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">📲 Botni ochish</a></div>
     {% endif %}
     {% if bot_key %}
       <div style="background:var(--accent-soft); border:1px solid #b8ded6; border-radius:12px; padding:14px 16px; margin-bottom:12px">
-        <div style="font-size:13px; color:var(--muted)">Kalit (faqat hozir ko'rinadi, {{ bot_key.expires }} gacha amal qiladi):</div>
-        <div style="font-size:26px; font-weight:800; letter-spacing:.08em; margin:4px 0 8px; font-family:ui-monospace,monospace">{{ bot_key.code }}</div>
-        <ol style="margin:0; padding-left:20px; font-size:14px">
-          <li><a href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a> botini oching;</li>
-          <li>shu kalitni xabar qilib yuboring;</li>
-          <li>keyin qabul audiosini yuboring (ovozli xabar yoki mp3/m4a/ogg fayl).</li>
+        <div style="font-size:13px; color:var(--muted)">Kalitingiz ({{ bot_key.expires }} gacha amal qiladi, bir martalik):</div>
+        <div style="font-size:26px; font-weight:800; letter-spacing:.08em; margin:4px 0 12px; font-family:ui-monospace,monospace">{{ bot_key.code }}</div>
+        <a class="btn primary" style="font-size:16px; padding:10px 16px" href="https://t.me/{{ bot_username }}?start={{ bot_key.code }}" target="_blank" rel="noopener">📲 Botni ochish va ulash</a>
+        <ol style="margin:12px 0 0; padding-left:20px; font-size:14px">
+          <li>«Botni ochish va ulash» ni bosing — Telegram'da <b>Start</b> ni bosing, bot sizni avtomatik ulaydi
+            (yoki @{{ bot_username }} ga kalitni o'zingiz yuboring);</li>
+          <li>botdagi <b>«🎙 Audio yuborish»</b> tugmasi — ovozli xabar yoki audio fayl yuboring;</li>
+          <li>yozuv tayyor bo'lgach: <b>«✅ Bazaga saqlash»</b>, <b>«📊 Excel»</b> yoki <b>«📄 JSON»</b>.</li>
         </ol>
       </div>
     {% endif %}
     <div class="row">
       <form class="inline" method="post" action="{% url 'panel:doctor_bot_key' bot_doctor.pk %}">{% csrf_token %}
-        <button class="btn {% if not bot_doctor.telegram_user_id %}primary{% endif %}">{% if bot_doctor.telegram_user_id %}Yangi kalit (boshqa telefon){% else %}Botga ulanish kalitini olish{% endif %}</button></form>
+        <button class="btn {% if not bot_doctor.telegram_user_id and not bot_key %}primary{% endif %}">🔑 {% if bot_doctor.telegram_user_id %}Yangi kalit olish (boshqa telefon){% else %}Botga ulanish kalitini olish{% endif %}</button></form>
       {% if bot_doctor.telegram_user_id %}
       <form class="inline" method="post" action="{% url 'panel:doctor_bot_unlink' bot_doctor.pk %}">{% csrf_token %}
         <button class="btn danger">Botdan uzish</button></form>
