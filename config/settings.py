@@ -36,7 +36,11 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.ClinicSubdomainMiddleware",
 ]
+
+# Klinika subdomenlari: <slug>.BASE_DOMAIN (masalan klinika-1.byteforce-team.uz). Bo'sh — o'chiq (lokal).
+BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").strip().lower().strip(".")
 
 ROOT_URLCONF = "config.urls"
 

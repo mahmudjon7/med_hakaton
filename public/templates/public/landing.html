@@ -1,0 +1,227 @@
+{% extends "public/base.html" %}
+{% block title %}Qabul AI — klinikalar uchun sun'iy intellekt{% endblock %}
+{% block description %}Qabul AI: bemorni eng yaqin klinikaga yozadigan AI yordamchi va shifokor uchun ovozdan tibbiy yozuv tuzadigan AI-kotib.{% endblock %}
+{% block head %}<style>
+  :root { --night:#071512; --night-2:#0c211d; --mint:#5fe0c1; --teal:#14967f; --teal-d:#0b5e53; --sky:#7cb8ff; --paper:#f3f1ec; }
+  body { background:var(--night); color:#eef6f3; font:16px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { min-height:0; }
+  a { color:inherit; }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+  /* --- sarlavha --- */
+  .nav { position:absolute; inset:0 0 auto 0; z-index:10; display:flex; align-items:center; gap:18px; padding:18px clamp(16px, 4vw, 40px); }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; text-decoration:none; color:#fff; }
+  .logo i { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; font-style:normal;
+            background:linear-gradient(140deg, var(--mint), var(--teal-d)); box-shadow:0 6px 18px -6px rgba(95,224,193,.6); }
+  .nav-links { display:flex; gap:clamp(12px, 3vw, 34px); margin:0 auto; }
+  .nav-links a { color:rgba(238,246,243,.62); text-decoration:none; font-size:15px; font-weight:500; }
+  .nav-links a:hover { color:#fff; }
+  .nav .login { color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 16px; border-radius:99px;
+                border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.06); }
+  .nav .login:hover { background:rgba(255,255,255,.14); }
+  @media (max-width:720px) { .nav-links { display:none; } .nav .login { margin-left:auto; } }
+
+  /* --- hero: to'q fon, aurora va karusel --- */
+  .hero { position:relative; min-height:min(100dvh, 920px); display:grid; place-items:center; overflow:hidden; isolation:isolate;
+          background:radial-gradient(900px 600px at 50% 40%, #12302a 0%, var(--night) 65%); }
+  .hero::before { content:""; position:absolute; inset:0; z-index:-1; opacity:.5;
+                  background-image:radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px); background-size:22px 22px;
+                  -webkit-mask-image:radial-gradient(ellipse at center, #000 20%, transparent 70%); mask-image:radial-gradient(ellipse at center, #000 20%, transparent 70%); }
+  .glow { position:absolute; border-radius:50%; filter:blur(90px); opacity:.45; z-index:-1; animation:float 18s ease-in-out infinite alternate; }
+  .glow.a { width:520px; height:520px; left:-120px; top:-80px; background:#1fa98b; }
+  .glow.b { width:460px; height:460px; right:-120px; bottom:-120px; background:#2b6fd6; animation-delay:-7s; }
+  @keyframes float { to { transform:translate3d(50px, 40px, 0) scale(1.1); } }
+
+  /* bezak kartalari (yon tomonlarda, qiyshaygan) */
+  .deco { position:absolute; z-index:-1; border-radius:22px; padding:16px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+          box-shadow:0 30px 80px -30px rgba(0,0,0,.7); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#dff3ee; font-size:13px; }
+  .deco.chat { left:clamp(-60px, 3vw, 60px); top:22%; width:280px; transform:rotate(-9deg); }
+  .deco.chat p { margin:0 0 8px; padding:9px 12px; border-radius:14px; background:rgba(255,255,255,.1); }
+  .deco.chat p.me { margin-left:40px; background:linear-gradient(140deg, var(--teal), var(--teal-d)); }
+  .deco.note { right:clamp(-60px, 3vw, 60px); top:18%; width:270px; transform:rotate(8deg); }
+  .deco.note b { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--mint); margin:8px 0 2px; }
+  .deco.note .row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.08); }
+  .deco.wave { left:12%; bottom:8%; width:250px; transform:rotate(6deg); display:flex; align-items:center; gap:12px; }
+  .deco.wave .play { width:40px; height:40px; border-radius:50%; background:var(--mint); color:var(--night); display:grid; place-items:center; flex:none; }
+  .bars { display:flex; align-items:center; gap:3px; height:34px; }
+  .bars span { width:4px; border-radius:3px; background:var(--mint); animation:eq 1.2s ease-in-out infinite; }
+  @keyframes eq { 0%, 100% { height:20%; } 50% { height:100%; } }
+  .deco.pin { right:14%; bottom:10%; transform:rotate(-7deg); display:flex; gap:10px; align-items:center; }
+  .deco.pin i { width:34px; height:34px; border-radius:50%; background:rgba(124,184,255,.25); display:grid; place-items:center; font-style:normal; }
+  @media (max-width:1100px) { .deco.chat, .deco.note { display:none; } }
+  @media (max-width:720px) { .hero .deco { display:none !important; } }
+
+  /* karusel */
+  .slides { position:relative; width:min(860px, 92vw); text-align:center; padding:110px 0 40px; }
+  .slide { display:none; animation:fadeUp .6s ease both; }
+  .slide.on { display:block; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+  .kicker { display:inline-flex; gap:8px; align-items:center; padding:6px 14px; border-radius:99px; font-size:13px; font-weight:600;
+            color:var(--mint); background:rgba(95,224,193,.1); border:1px solid rgba(95,224,193,.25); }
+  .slide h1 { font-size:clamp(46px, 10vw, 120px); line-height:.98; letter-spacing:-.045em; margin:22px 0 18px; font-weight:800; color:#fff; }
+  .slide p { font-size:clamp(17px, 2.4vw, 23px); color:rgba(238,246,243,.8); max-width:640px; margin:0 auto 34px; }
+  .cta { display:inline-flex; align-items:center; gap:10px; padding:16px 34px; border-radius:99px; font-weight:700; font-size:18px; text-decoration:none;
+         background:var(--paper); color:#0d1a17; box-shadow:0 18px 40px -16px rgba(95,224,193,.55); transition:transform .15s; }
+  .cta:hover { transform:translateY(-2px); }
+  .cta.ghost { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.35); box-shadow:none; }
+  .ctrl { display:flex; align-items:center; justify-content:center; gap:22px; margin-top:44px; }
+  .arrow { width:56px; height:56px; border-radius:50%; border:1.5px solid rgba(255,255,255,.4); background:transparent; color:#fff; cursor:pointer;
+           display:grid; place-items:center; font-size:22px; }
+  .arrow:hover { background:rgba(255,255,255,.1); }
+  .dots { display:flex; gap:8px; align-items:center; }
+  .dots button { width:10px; height:10px; border-radius:99px; border:0; background:rgba(255,255,255,.45); cursor:pointer; padding:0; transition:width .3s; }
+  .dots button.on { width:90px; background:#fff; }
+
+  /* --- kartalar bo'limi (och fon) --- */
+  .cards { background:var(--paper); color:#0f1d24; padding:clamp(48px, 8vw, 90px) clamp(14px, 3vw, 28px); }
+  .cards h2 { max-width:1180px; margin:0 auto 26px; font-size:clamp(28px, 4vw, 44px); letter-spacing:-.03em; }
+  .cards h2 span { color:#5c6b67; font-weight:500; }
+  .grid { max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(2, 1fr); gap:clamp(16px, 2.4vw, 28px); }
+  .card { position:relative; overflow:hidden; border-radius:42px; min-height:620px; padding:30px; display:flex; flex-direction:column; color:#fff; isolation:isolate; }
+  .card.qabul { background:radial-gradient(500px 380px at 80% 10%, #1d8f78 0%, transparent 60%), linear-gradient(160deg, #0e3a33, #06120f 70%); }
+  .card.kotib { background:radial-gradient(520px 420px at 15% 15%, #2a5fbf 0%, transparent 60%), linear-gradient(160deg, #142447, #070b16 70%); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chips span { padding:8px 16px; border-radius:99px; font-size:14px; font-weight:600; background:rgba(255,255,255,.14); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  .mock { margin:26px 0 auto; border-radius:26px; padding:20px; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.1); }
+  .card h3 { font-size:clamp(36px, 4.6vw, 54px); letter-spacing:-.035em; line-height:1.02; margin:26px 0 12px; }
+  .card p.d { color:rgba(255,255,255,.82); font-size:17px; margin:0 0 24px; max-width:460px; }
+  .card .cta { align-self:flex-start; padding:14px 30px; font-size:17px; background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.45); box-shadow:none; }
+  .card .cta:hover { background:rgba(255,255,255,.12); }
+  /* qabul mock: chat */
+  .m-msg { padding:10px 14px; border-radius:16px; margin:0 0 10px; font-size:15px; max-width:85%; background:rgba(255,255,255,.12); }
+  .m-msg.me { margin-left:auto; background:linear-gradient(140deg, var(--teal), var(--teal-d)); }
+  .m-opt { display:flex; gap:12px; align-items:center; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.95); color:#0f1d24; margin-top:6px; }
+  .m-opt b { display:block; font-size:15px; } .m-opt small { color:#5c6b67; }
+  .m-opt .st { margin-left:auto; font-size:12px; font-weight:700; color:#fff; background:var(--teal); padding:4px 10px; border-radius:99px; white-space:nowrap; }
+  /* kotib mock: audio + yozuv */
+  .m-audio { display:flex; align-items:center; gap:14px; padding:12px; border-radius:18px; background:rgba(255,255,255,.08); }
+  .m-audio .play { width:48px; height:48px; border-radius:50%; background:#5b6cf0; display:grid; place-items:center; flex:none; font-size:18px; }
+  .m-audio .bars span { background:#9fb2ff; }
+  .m-note { margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:14px; }
+  .m-note div { padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.08); }
+  .m-note small { display:block; color:#9fb2ff; font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+  .m-files { display:flex; gap:8px; margin-top:12px; }
+  .m-files span { padding:8px 14px; border-radius:12px; font-size:14px; font-weight:600; background:rgba(255,255,255,.92); color:#142447; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } .card { min-height:0; border-radius:32px; } }
+  @media (max-width:520px) {
+    .card { padding:20px; border-radius:28px; } .mock { padding:14px; border-radius:20px; }
+    .m-note { grid-template-columns:1fr; } .m-files { flex-wrap:wrap; } .m-files span { padding:7px 11px; font-size:13px; white-space:nowrap; }
+    .m-opt { flex-wrap:wrap; } .m-opt .st { margin-left:0; }
+  }
+
+  .foot { background:var(--paper); color:#5c6b67; text-align:center; font-size:14px; padding:0 16px 40px; }
+  .foot a { color:#0b5e53; font-weight:600; }
+</style>{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block content %}
+<section class="hero" aria-label="Qabul AI">
+  <nav class="nav">
+    <a class="logo" href="{% url 'public:home' %}"><i>+</i>Qabul AI</a>
+    <div class="nav-links">
+      <a href="#imkoniyatlar">Imkoniyatlar</a>
+      <a href="{% url 'public:ai' %}">AI yordamchi</a>
+      <a href="#imkoniyatlar">AI-kotib</a>
+    </div>
+    <a class="login" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
+  </nav>
+
+  <div class="glow a"></div><div class="glow b"></div>
+  <div class="deco chat" aria-hidden="true">
+    <p class="me">Tishim og'riyapti, Chilonzorda turaman</p>
+    <p>Eng yaqin hamkor klinika — 1,2 km. Ertaga 10:00 bo'sh, yozib qo'yaymi?</p>
+  </div>
+  <div class="deco note" aria-hidden="true">
+    <b>Ko'rsatkichlar</b>
+    <div class="row"><span>Qon bosimi</span><span>165/100</span></div>
+    <div class="row"><span>Puls</span><span>92</span></div>
+    <b>Tashxis</b>
+    <div class="row"><span>Arterial gipertenziya</span><span>I10</span></div>
+  </div>
+  <div class="deco wave" aria-hidden="true"><span class="play">▶</span>
+    <div class="bars">{% for i in "123456789012" %}<span style="animation-delay:-{{ forloop.counter }}00ms"></span>{% endfor %}</div></div>
+  <div class="deco pin" aria-hidden="true"><i>📍</i>Eng yaqin klinika topildi</div>
+
+  <div class="slides" id="slides">
+    <div class="slide on" data-i="0">
+      <span class="kicker">Bemorlar uchun · 24/7</span>
+      <h1>Qabul AI</h1>
+      <p>Shikoyatingizni o'z so'zingiz bilan yozing — AI eng yaqin klinikani topadi va shifokor qabuliga yozib qo'yadi.</p>
+      <a class="cta" href="{% url 'public:ai' %}">Sinab ko'rish</a>
+    </div>
+    <div class="slide" data-i="1">
+      <span class="kicker">Shifokorlar uchun</span>
+      <h1>AI-kotib</h1>
+      <p>Qabul suhbatini yozib oling yoki botga audio yuboring — tayyor tibbiy yozuv, Excel va JSON bir daqiqada.</p>
+      <a class="cta" href="#kotib">Batafsil</a>
+    </div>
+    <div class="ctrl">
+      <button class="arrow" type="button" id="prev" aria-label="Oldingi">‹</button>
+      <div class="dots" id="dots"><button type="button" aria-label="1-slayd"></button><button type="button" aria-label="2-slayd"></button></div>
+      <button class="arrow" type="button" id="next" aria-label="Keyingi">›</button>
+    </div>
+  </div>
+</section>
+
+<section class="cards" id="imkoniyatlar">
+  <h2>Ikki vosita — <span>bitta platforma</span></h2>
+  <div class="grid">
+    <article class="card qabul">
+      <div class="chips"><span>Bemorlar uchun</span><span>Veb · Telegram</span></div>
+      <div class="mock" aria-hidden="true">
+        <div class="m-msg me">Boshim og'riyapti, Buyuk Ipak Yo'li metrosi yonida turaman</div>
+        <div class="m-msg">Yaqin atrofdagi shifoxonalar:</div>
+        <div class="m-opt"><div><b>1. Ulug'bek Med</b><small>Terapevt, Kardiolog · juda yaqin</small></div><span class="st">★ Tavsiya</span></div>
+        <div class="m-opt"><div><b>2. Oilaviy poliklinika</b><small>Terapevt · 1,4 km</small></div></div>
+      </div>
+      <h3>Qabul AI</h3>
+      <p class="d">Bemor yozadi yoki joylashuvini yuboradi — AI eng yaqin hamkor klinikani topadi, bo'sh vaqtni ko'rsatadi va qabulga yozadi. Qabul klinika panelida darhol paydo bo'ladi.</p>
+      <a class="cta" href="{% url 'public:ai' %}">Sinab ko'rish</a>
+    </article>
+
+    <article class="card kotib" id="kotib">
+      <div class="chips"><span>Shifokorlar uchun</span><span>Panel · Telegram bot</span></div>
+      <div class="mock" aria-hidden="true">
+        <div class="m-audio"><span class="play">❚❚</span>
+          <div style="flex:1"><div style="font-size:15px">Qabul audiosi · 4:12</div>
+            <div class="bars">{% for i in "12345678901234567890" %}<span style="animation-delay:-{{ forloop.counter }}50ms"></span>{% endfor %}</div></div></div>
+        <div class="m-note">
+          <div><small>Shikoyat</small>Bosh og'rig'i, 1 hafta</div>
+          <div><small>Ko'rsatkichlar</small>165/100 · puls 92</div>
+          <div><small>Tashxis · MKB-10</small>Gipertenziya · I10</div>
+          <div><small>Dorilar</small>Lizinopril 10 mg</div>
+        </div>
+        <div class="m-files"><span>📊 Excel</span><span>📄 JSON</span><span>🖨 Chop etish</span></div>
+      </div>
+      <h3>AI-kotib</h3>
+      <p class="d">Shifokor qabulni yozib oladi yoki klinika botiga audio yuboradi — AI shikoyat, ko'rsatkichlar, tashxis va dorilarni ajratib, tayyor yozuv beradi. Shifokor tekshirib tasdiqlaydi.</p>
+      <a class="cta" href="{% url 'panel:login' %}">Shifokor sifatida kirish</a>
+    </article>
+  </div>
+</section>
+<p class="foot">AI tashxis qo'ymaydi. Shoshilinch holatda — <b>103</b>. · <a href="{% url 'panel:login' %}">Klinika va shifokorlar uchun kirish</a></p>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block scripts %}<script>
+(function () {
+  var slides = [].slice.call(document.querySelectorAll(".slide")), dots = [].slice.call(document.querySelectorAll("#dots button"));
+  var i = 0, timer = null;
+  function show(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (s, k) { s.classList.toggle("on", k === i); });
+    dots.forEach(function (d, k) { d.classList.toggle("on", k === i); d.setAttribute("aria-current", k === i ? "true" : "false"); });
+  }
+  function auto() { clearInterval(timer); timer = setInterval(function () { show(i + 1); }, 6000); }
+  document.getElementById("prev").addEventListener("click", function () { show(i - 1); auto(); });
+  document.getElementById("next").addEventListener("click", function () { show(i + 1); auto(); });
+  dots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); auto(); }); });
+  var hero = document.getElementById("slides");
+  hero.addEventListener("mouseenter", function () { clearInterval(timer); });
+  hero.addEventListener("mouseleave", auto);
+  show(0);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) auto();
+})();
+</script>{% endblock %}

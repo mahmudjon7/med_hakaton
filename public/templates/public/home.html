@@ -1,87 +1,397 @@
 {% extends "public/base.html" %}
+{% block title %}{% if clinic %}{{ clinic.name }} — AI yordamchi qabulga yozadi{% else %}Qabul AI — yaqin klinikani toping va qabulga yoziling{% endif %}{% endblock %}
+{% block description %}{% if clinic %}{{ clinic.name }}: shikoyatingizni yozing — AI yordamchi mos shifokorni topib, bo'sh vaqtga yozib qo'yadi.{% else %}Shikoyatingiz va manzilingizni yozing — AI yaqin klinikani topib, shifokor qabuliga yozib qo'yadi.{% endif %}{% endblock %}
 {% block head %}<style>
-  .hero { background:linear-gradient(180deg, var(--accent-soft), var(--bg)); padding:56px 0 40px; }
-  .hero h1 { font-size:clamp(28px, 4.5vw, 44px); letter-spacing:-.02em; max-width:720px; }
-  .hero p { font-size:18px; color:var(--muted); max-width:620px; margin:14px 0 24px; }
-  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:28px; max-width:760px; }
-  .step { display:flex; gap:10px; align-items:flex-start; font-size:15px; }
-  .step b { flex:none; width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-size:14px; }
-  .sec { padding:36px 0 8px; }
-  .sec-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
-  .search { flex:1; max-width:340px; font:inherit; padding:11px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px; }
-  .clinic { padding:20px; display:flex; flex-direction:column; gap:10px; }
-  .clinic h3 { font-size:19px; }
-  .clinic .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .clinic .acts { display:flex; gap:8px; margin-top:auto; padding-top:6px; }
-  .clinic .acts .btn { flex:1; }
-  .empty { padding:40px; text-align:center; }
-  .b2b { padding:26px; display:grid; grid-template-columns:1.3fr 1fr; gap:22px; align-items:center; background:var(--warm); border-color:#f0e1c4; }
-  .b2b ul { margin:10px 0 0; padding-left:18px; color:var(--ink); }
-  .b2b li { margin:4px 0; }
-  @media (max-width:720px) { .steps { grid-template-columns:1fr; } .b2b { grid-template-columns:1fr; } }
+  :root {
+    --teal-900:#063b35; --teal-700:#0b5e53; --teal-600:#0f7b6c; --teal-500:#14967f; --teal-100:#d9f2ec; --teal-50:#eef9f6;
+    --ink:#0f1d24; --ink-2:#3c4c55; --muted:#6b7b84;
+    --glass:rgba(255,255,255,.66); --glass-strong:rgba(255,255,255,.84); --glass-line:rgba(255,255,255,.75);
+    --shadow-lg:0 24px 60px -18px rgba(6,59,53,.28), 0 2px 6px rgba(6,59,53,.06);
+    --shadow-md:0 10px 30px -12px rgba(6,59,53,.22);
+    --r-xl:28px; --r-lg:20px;
+  }
+  html, body { height:100%; }
+  body { margin:0; color:var(--ink); background:#f4f8f7; display:flex; flex-direction:column; min-height:100dvh; overflow-x:hidden;
+         font:16px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { flex:1; display:flex; flex-direction:column; min-height:0; position:relative; z-index:1; }
+
+  /* --- fon: yumshoq rangli dog'lar (aurora) + nozik to'r --- */
+  .bg { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;
+        background:radial-gradient(1200px 700px at 50% -10%, #ffffff 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, #f2faf7 0%, #eaf3f1 100%); }
+  .bg i { position:absolute; border-radius:50%; filter:blur(70px); opacity:.55; animation:drift 22s ease-in-out infinite alternate; }
+  .bg i:nth-child(1) { width:520px; height:520px; left:-140px; top:-120px; background:#8fe0cc; }
+  .bg i:nth-child(2) { width:460px; height:460px; right:-120px; top:60px; background:#b9d8ff; animation-delay:-6s; }
+  .bg i:nth-child(3) { width:520px; height:520px; left:30%; bottom:-260px; background:#c8f1e2; animation-delay:-12s; }
+  .bg::after { content:""; position:absolute; inset:0; opacity:.35;
+               background-image:linear-gradient(rgba(15,123,108,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(15,123,108,.06) 1px, transparent 1px);
+               background-size:44px 44px; -webkit-mask-image:radial-gradient(ellipse at 50% 30%, #000 0%, transparent 70%); mask-image:radial-gradient(ellipse at 50% 30%, #000 0%, transparent 70%); }
+  @keyframes drift { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(40px,30px,0) scale(1.08); } }
+  @media (prefers-reduced-motion:reduce) { .bg i, .check path { animation:none !important; } }
+
+  /* --- sarlavha (glass, yopishqoq) --- */
+  .top { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; padding:10px clamp(12px, 3vw, 24px); min-height:60px;
+         background:rgba(244,248,247,.55); -webkit-backdrop-filter:saturate(160%) blur(16px); backdrop-filter:saturate(160%) blur(16px);
+         border-bottom:1px solid rgba(255,255,255,.6); }
+  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); font-weight:800; font-size:17px; letter-spacing:-.01em; }
+  .brand-mark { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; flex:none;
+                background:linear-gradient(140deg, var(--teal-500), var(--teal-700)); box-shadow:0 6px 16px -6px rgba(15,123,108,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+  .brand-mark svg { width:18px; height:18px; }
+  .status { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--teal-700); background:rgba(255,255,255,.7);
+            border:1px solid var(--glass-line); padding:4px 10px; border-radius:99px; }
+  .status i { width:7px; height:7px; border-radius:50%; background:#22b07d; box-shadow:0 0 0 3px rgba(34,176,125,.18); }
+  .top-right { margin-left:auto; display:flex; align-items:center; gap:8px; min-width:0; }
+  .clinic-chip { display:none; align-items:center; gap:7px; max-width:46vw; padding:6px 12px; border-radius:99px; font-size:13.5px; font-weight:650;
+                 color:var(--teal-900); background:var(--glass-strong); border:1px solid var(--glass-line); box-shadow:var(--shadow-md); }
+  .clinic-chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .clinic-chip svg { width:16px; height:16px; flex:none; color:var(--teal-600); }
+  .clinic-chip.on { display:inline-flex; }
+  .ghost { display:none; align-items:center; gap:6px; height:38px; white-space:nowrap; flex:none; padding:0 14px; border-radius:12px; border:1px solid var(--glass-line); cursor:pointer;
+           background:var(--glass-strong); color:var(--ink-2); font:inherit; font-size:14px; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .ghost:hover { color:var(--teal-700); border-color:#bfe3da; }
+  .ghost svg { width:16px; height:16px; }
+  body.chatting .ghost { display:inline-flex; }
+  body.chatting .status { display:none; }
+
+  /* --- sahna --- */
+  .stage { flex:1; display:flex; flex-direction:column; width:100%; max-width:820px; margin:0 auto; padding:0 clamp(12px, 3vw, 20px); min-height:0; }
+  .hello { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:28px 4px 26px; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 8px; border-radius:99px; font-size:13px; font-weight:650; color:var(--teal-700);
+          background:var(--glass-strong); border:1px solid var(--glass-line); box-shadow:var(--shadow-md); }
+  .pill b { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--teal-600); color:#fff; font-size:11px; }
+  .hello h1 { margin:20px 0 14px; font-size:clamp(32px, 6.2vw, 58px); line-height:1.04; letter-spacing:-.035em; font-weight:800;
+              background:linear-gradient(180deg, #0f1d24 30%, #2f5a55 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hello h1 em { font-style:normal; background:linear-gradient(120deg, var(--teal-500), #2b8fd6); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hello p { margin:0 auto; max-width:560px; color:var(--ink-2); font-size:clamp(15.5px, 2.1vw, 18px); }
+  .steps { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 18px; margin-top:22px; color:var(--muted); font-size:13.5px; }
+  .steps span { display:inline-flex; align-items:center; gap:7px; }
+  .steps svg { width:16px; height:16px; color:var(--teal-600); }
+  body.chatting .hello { display:none; }
+
+  /* --- suhbat --- */
+  .log { display:none; flex:1; overflow-y:auto; padding:22px 2px 12px; flex-direction:column; gap:16px; scroll-behavior:smooth; }
+  body.chatting .log { display:flex; }
+  .ai-row { display:flex; gap:10px; align-items:flex-end; animation:rise .28s ease-out both; }
+  .ai-row.me { justify-content:flex-end; }
+  @keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .ai-ava { width:32px; height:32px; border-radius:11px; flex:none; display:grid; place-items:center; color:#fff;
+            background:linear-gradient(140deg, var(--teal-500), var(--teal-700)); box-shadow:0 6px 14px -6px rgba(15,123,108,.6); }
+  .ai-ava svg { width:17px; height:17px; }
+  .ai-msg { max-width:min(80%, 600px); padding:12px 16px; border-radius:20px; white-space:pre-wrap; word-wrap:break-word; font-size:15.5px; line-height:1.55; }
+  .ai-row.bot .ai-msg { background:var(--glass-strong); border:1px solid var(--glass-line); color:var(--ink); border-bottom-left-radius:7px;
+                        box-shadow:0 8px 24px -14px rgba(6,59,53,.35); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .ai-row.me .ai-msg { color:#fff; border-bottom-right-radius:7px; background:linear-gradient(140deg, var(--teal-500), var(--teal-700));
+                       box-shadow:0 10px 24px -12px rgba(15,123,108,.7); }
+  .ai-typing { display:inline-flex; gap:5px; padding:16px 18px !important; }
+  .ai-typing span { width:7px; height:7px; border-radius:50%; background:#8fb3ab; animation:dot 1.2s infinite; }
+  .ai-typing span:nth-child(2) { animation-delay:.15s; } .ai-typing span:nth-child(3) { animation-delay:.3s; }
+  @keyframes dot { 0%, 60%, 100% { opacity:.35; transform:translateY(0); } 30% { opacity:1; transform:translateY(-3px); } }
+
+  .card { align-self:stretch; margin-left:42px; display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border-radius:var(--r-lg);
+          background:var(--glass-strong); border:1px solid var(--glass-line); box-shadow:var(--shadow-md); animation:rise .3s ease-out both; }
+  .card .ic { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; flex:none; background:var(--teal-50); color:var(--teal-600); }
+  .card .ic svg { width:20px; height:20px; }
+  .card small { display:block; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--teal-600); }
+  .card strong { display:block; font-size:16px; margin:1px 0 2px; }
+  .card span { display:block; color:var(--muted); font-size:14px; }
+  .card.booked { background:linear-gradient(140deg, rgba(217,242,236,.95), rgba(255,255,255,.9)); border-color:#bfe3da; }
+  .card.booked .ic { background:var(--teal-600); color:#fff; }
+  .check path { stroke-dasharray:24; stroke-dashoffset:24; animation:draw .5s .15s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+
+  /* --- shifoxonalar ro'yxati: bir xil kartalar, tavsiya etilgani ajratilgan --- */
+  .opts { margin-left:42px; display:grid; gap:10px; animation:rise .3s ease-out both; }
+  .opt { position:relative; padding:14px 16px; border-radius:var(--r-lg); background:var(--glass-strong); border:1px solid var(--glass-line);
+         box-shadow:0 8px 24px -16px rgba(6,59,53,.35); }
+  .opt.rec { border:1.5px solid #7fd0bf; background:linear-gradient(150deg, rgba(225,246,240,.97), rgba(255,255,255,.92));
+             box-shadow:0 16px 36px -18px rgba(15,123,108,.55); }
+  .opt strong { display:block; font-size:16px; margin:6px 0 2px; color:var(--ink); }
+  .opt-where, .opt-serv { display:block; font-size:14px; color:var(--muted); }
+  .opt-serv { font-size:13px; margin-top:2px; }
+  .opt-tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .tag { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:650; padding:3px 9px; border-radius:99px;
+         background:#eef2f1; color:var(--ink-2); }
+  .tag.ok { background:var(--teal-100); color:var(--teal-700); }
+  .tag.star { background:var(--teal-600); color:#fff; }
+  .tag.star::before { content:"★"; font-size:11px; }
+  .tag.dist { background:#fff; border:1px solid var(--line, #e1e7e5); }
+  .opt-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .opt-btn { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:0 14px; border-radius:12px; cursor:pointer;
+             font:inherit; font-size:14px; font-weight:650; text-decoration:none; color:var(--teal-700); background:#fff; border:1px solid #cfe6df; }
+  .opt-btn:hover { border-color:var(--teal-500); }
+  .opt-btn.primary { color:#fff; border:0; background:linear-gradient(140deg, var(--teal-500), var(--teal-700)); box-shadow:0 8px 18px -10px rgba(15,123,108,.8); }
+  .opt.info .opt-btn.primary { background:#fff; color:var(--teal-700); border:1px solid #cfe6df; box-shadow:none; }
+  body.picked .opt-acts button { display:none; }  /* klinika tanlangach eski ro'yxatdagi tugmalar kerak emas */
+
+  /* --- yozuv maydoni (glass) --- */
+  .composer { position:relative; padding:6px 0 calc(12px + env(safe-area-inset-bottom)); }
+  body:not(.chatting) .composer { padding-bottom:clamp(36px, 14vh, 150px); }
+  body.chatting .composer { position:sticky; bottom:0; }
+  body.chatting .composer::before { content:""; position:absolute; left:-20px; right:-20px; top:-26px; bottom:0; z-index:-1;
+                                     background:linear-gradient(180deg, rgba(240,247,245,0), rgba(240,247,245,.92) 40%); }
+  .box { display:flex; align-items:flex-end; gap:8px; padding:8px; border-radius:var(--r-xl); background:var(--glass-strong);
+         border:1px solid var(--glass-line); box-shadow:var(--shadow-lg); -webkit-backdrop-filter:saturate(160%) blur(18px); backdrop-filter:saturate(160%) blur(18px);
+         transition:box-shadow .2s, border-color .2s; }
+  .box:focus-within { border-color:#9fd8ca; box-shadow:var(--shadow-lg), 0 0 0 4px rgba(20,150,127,.14); }
+  .box textarea { flex:1; min-width:0; resize:none; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; font-size:17px; line-height:1.45;
+                  padding:12px 8px; min-height:50px; max-height:160px; overflow-y:hidden; }
+  .box textarea::placeholder { color:#8a9aa2; }
+  .icon-btn { width:46px; height:46px; border-radius:16px; display:grid; place-items:center; flex:none; cursor:pointer; border:0; transition:transform .12s, background .2s, opacity .2s; }
+  .icon-btn svg { width:21px; height:21px; }
+  .icon-btn:active { transform:scale(.94); }
+  .loc { background:var(--teal-50); color:var(--teal-600); }
+  .loc:hover { background:var(--teal-100); }
+  .loc:disabled { opacity:.5; cursor:default; }
+  .loc[hidden] { display:none; }
+  .send { color:#fff; background:linear-gradient(140deg, var(--teal-500), var(--teal-700)); box-shadow:0 8px 18px -8px rgba(15,123,108,.8); }
+  .send:disabled { background:#c9d6d2; box-shadow:none; cursor:default; }
+  .chips { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:16px 0 0; }
+  .chips button { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 15px; border-radius:99px; cursor:pointer; font:inherit; font-size:14.5px; font-weight:550;
+                  color:var(--ink-2); background:var(--glass); border:1px solid var(--glass-line); box-shadow:0 1px 2px rgba(0,0,0,.04);
+                  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); transition:.15s; }
+  .chips button:hover { color:var(--teal-700); background:#fff; border-color:#bfe3da; transform:translateY(-1px); }
+  body.started .chips { display:none; }
+  .ghost.tel { display:inline-flex; text-decoration:none; }
+  .foot { text-align:center; color:var(--muted); font-size:12.5px; padding-top:10px; }
+  .foot b { color:#c2362c; }
+  :focus-visible { outline:3px solid #7cc4b8; outline-offset:2px; }
+
+  @media (max-width:600px) {
+    .card, .opts { margin-left:0; } .ai-msg { max-width:88%; }
+    .top .status { display:none; }
+    .ghost { width:40px; padding:0; justify-content:center; } .ghost .t { display:none; }
+    .clinic-chip { min-width:0; }
+    .steps { display:none; }
+    .box textarea { font-size:16px; }
+  }
+  .brand > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .brand { min-width:0; }
+  @media (max-width:420px) { body.picked .brand > span:last-child { display:none; } .clinic-chip { max-width:58vw; } }
 </style>{% endblock %}
-{% block content %}
-<section class="hero"><div class="wrap">
-  <h1>Shifokor qabuliga navbatsiz, bir daqiqada yoziling</h1>
-  <p>Klinikani va shifokorni tanlang, bo'sh vaqtni o'zingiz ko'ring. Qo'ng'iroq qilish, kutish shart emas — kechasi ham, dam olish kuni ham.</p>
-  <a class="btn primary" href="#klinikalar">Klinikani tanlash</a>
-  <div class="steps">
-    <div class="step"><b>1</b><span>Klinika va shifokorni tanlang</span></div>
-    <div class="step"><b>2</b><span>Qulay kun va vaqtni belgilang</span></div>
-    <div class="step"><b>3</b><span>Ism va telefonni yozing — tayyor</span></div>
-  </div>
-</div></section>
 
-<section class="sec" id="klinikalar"><div class="wrap">
-  <div class="sec-head">
-    <div><h2>Klinikalar</h2><p class="muted" style="margin:4px 0 0">Onlayn yozilish ochiq bo'lgan klinikalar</p></div>
-    {% if clinics|length > 3 %}<input class="search" id="q" type="search" placeholder="Klinika yoki mutaxassislik…" aria-label="Qidirish">{% endif %}
-  </div>
-  {% if clinics %}
-  <div class="grid" id="list">
-    {% for c in clinics %}
-    <article class="card clinic" data-q="{{ c.name|lower }} {{ c.address|lower }} {% for s in c.specialties.all %}{{ s.name|lower }} {% endfor %}">
-      <h3>{{ c.name }}</h3>
-      {% if c.address %}<div class="muted">{{ c.address }}</div>{% endif %}
-      <div class="chips">{% for s in c.specialties.all %}{% if s.doctors.exists %}<span class="chip">{{ s.name }}</span>{% endif %}{% endfor %}</div>
-      <div class="note">{{ c.doctors_n }} ta shifokor</div>
-      <div class="acts">
-        <a class="btn primary" href="{% url 'public:clinic' c.slug %}">Qabulga yozilish</a>
-        {% if c.telegram_bot_username %}<a class="btn" href="https://t.me/{{ c.telegram_bot_username }}" target="_blank" rel="noopener" title="Telegram bot orqali">Telegram</a>{% endif %}
-      </div>
-    </article>
-    {% endfor %}
-  </div>
-  <p class="empty muted" id="nores" hidden>Hech narsa topilmadi.</p>
+{% block header %}<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="top">
+  {% if clinic %}
+  <a class="brand" href="{% url 'public:clinic' clinic.slug %}">
+    <span class="brand-mark">{{ clinic.name|slice:":1"|upper }}</span>
+    <span>{{ clinic.name }}</span>
+  </a>
   {% else %}
-  <div class="card empty muted">Hozircha onlayn yozilish ochiq bo'lgan klinika yo'q.</div>
+  <a class="brand" href="{% url 'public:home' %}">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+    <span>Qabul AI</span>
+  </a>
   {% endif %}
-</div></section>
-
-<section class="sec" id="klinikalar-uchun"><div class="wrap">
-  <div class="card b2b">
-    <div>
-      <h2>Klinikangizni ulang</h2>
-      <p class="muted" style="margin:8px 0 0">Bemorlar sizga Telegram bot, veb-sayt va AI yordamchi orqali yoziladi. Registraturaga takroriy qo'ng'iroqlar kamayadi, kechasi kelgan bemor yo'qolmaydi.</p>
-      <ul>
-        <li>Har shifokorga o'z ish vaqti va qabul davomiyligi</li>
-        <li>Yangi qabullar panelda darhol ko'rinadi</li>
-        <li>O'zbek tilida AI resepshn — tashxis qo'ymaydi, faqat yozadi</li>
-      </ul>
-    </div>
-    <div><a class="btn primary" href="{% url 'panel:login' %}">Klinika xodimi sifatida kirish</a></div>
+  <span class="status"><i></i>24/7 onlayn</span>
+  <div class="top-right">
+    {% if clinic and clinic.phone %}<a class="ghost tel" href="tel:{{ clinic.phone }}" title="Registraturaga qo'ng'iroq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="t">{{ clinic.phone }}</span></a>{% endif %}
+    <span class="clinic-chip" id="clinicChip" title="Tanlangan klinika">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 9h4M12 7v4M9 21v-5h6v5"/></svg>
+      <span id="clinicName"></span>
+    </span>
+    <button class="ghost" type="button" id="newChat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Yangi suhbat</span>
+    </button>
   </div>
-</div></section>
+</header>{% endblock %}
+
+{% block content %}
+<div class="stage">
+  <div class="log" id="aiLog" aria-live="polite"></div>
+
+  <div class="composer">
+    <form class="box" id="aiForm">
+      <button class="icon-btn loc" id="aiLoc" type="button"{% if clinic %} hidden{% endif %} title="Joylashuvimni yuborish" aria-label="Joylashuvimni yuborish">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      </button>
+      <textarea id="aiText" rows="1" maxlength="1000" placeholder="Masalan: tishim og'riyapti, Chilonzorda turaman" aria-label="Xabar"></textarea>
+      <button class="icon-btn send" id="aiSend" type="submit" aria-label="Yuborish" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+    </form>
+    <div class="chips" id="aiSugg">
+      {% if clinic %}
+      <button type="button">Qabulga yozilmoqchiman</button>
+      <button type="button">Qanday shifokorlar bor?</button>
+      <button type="button">Ertaga bo'sh vaqt bormi?</button>
+      {% else %}
+      <button type="button">🦷 Tishim og'riyapti</button>
+      <button type="button">🤕 Boshim og'riyapti</button>
+      <button type="button">❤️ Yuragim tez-tez uradi</button>
+      <button type="button">🩺 Umumiy ko'rikdan o'tmoqchiman</button>
+      {% endif %}
+    </div>
+    <div class="foot">AI tashxis qo'ymaydi. Shoshilinch holatda darhol <b>103</b> ga qo'ng'iroq qiling.{% if not clinic %}
+      <br><span style="font-size:11px">Hamkor bo'lmagan shifoxonalar ma'lumoti: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> hissadorlari</span>{% endif %}</div>
+  </div>
+</div>
 {% endblock %}
+
+{% block footer %}{% endblock %}
+
 {% block scripts %}<script>
 (function () {
-  var q = document.getElementById("q"); if (!q) return;
-  var cards = document.querySelectorAll("#list [data-q]"), none = document.getElementById("nores");
-  q.addEventListener("input", function () {
-    var v = q.value.trim().toLowerCase(), shown = 0;
-    cards.forEach(function (c) { var ok = !v || c.dataset.q.indexOf(v) >= 0; c.hidden = !ok; if (ok) shown++; });
-    none.hidden = shown > 0;
+  // Klinika sahifasi: AI faqat shu klinikaga yozadi (tarix kalitlari eski klinika chati bilan bir xil — suhbat saqlanadi)
+  var FIXED = {% if clinic %}{ slug: "{{ clinic.slug|escapejs }}", name: "{{ clinic.name|escapejs }}", address: "{{ clinic.address|escapejs }}", phone: "{{ clinic.phone|escapejs }}" }{% else %}null{% endif %};
+  var KEY = FIXED ? "qabul_ai_session_" + FIXED.slug : "qabul_ai_home_session";
+  var HIST = FIXED ? "qabul_ai_history_" + FIXED.slug : "qabul_ai_home_history";
+  var CL = FIXED ? "qabul_ai_fixed_clinic_" + FIXED.slug : "qabul_ai_home_clinic";
+  var GREETING = FIXED
+    ? "Assalomu alaykum! Men «" + FIXED.name + "» AI yordamchisiman.\n\nShikoyatingizni yoki qaysi shifokor kerakligini yozing — mos mutaxassis va bo'sh vaqtni topib, qabulga yozib qo'yaman."
+    : "Assalomu alaykum! Men Qabul AI yordamchisiman.\n\nNima bezovta qilayotganini va qayerda yashashingizni yozing — sizga eng yaqin klinikani topib, shifokor qabuliga yozib qo'yaman. Pastdagi 📍 tugma bilan joylashuvingizni ham yuborishingiz mumkin.";
+  var PH_START = FIXED ? "Shikoyatingizni yozing…" : (innerWidth < 480 ? "Shikoyat va manzilingiz…" : "Masalan: tishim og'riyapti, Chilonzorda turaman"), PH_CHAT = "Xabar yozing…";
+  var ICON = {
+    ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    clinic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 9h4M12 7v4M9 21v-5h6v5"/></svg>',
+    check: '<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+  var memory = {};
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { memory[k] = v; } }
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+    var s = ""; for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s;
+  }
+  var userId = load(KEY);
+  if (!userId || !/^[A-Za-z0-9_-]{16,64}$/.test(userId)) { userId = newId(); save(KEY, userId); }
+  var clinic = null; try { clinic = JSON.parse(load(CL) || "null"); } catch (e) { clinic = null; }
+  if (FIXED) clinic = FIXED;
+  var history = []; try { history = JSON.parse(load(HIST) || "[]"); } catch (e) { history = []; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var log = $("aiLog"), form = $("aiForm"), input = $("aiText"), send = $("aiSend"), loc = $("aiLoc");
+  var busy = false;
+
+  function scroll() { log.scrollTop = log.scrollHeight; }
+  function row(role) {
+    var r = document.createElement("div"); r.className = "ai-row " + role;
+    if (role === "bot") { var a = document.createElement("div"); a.className = "ai-ava"; a.innerHTML = ICON.ai; a.setAttribute("aria-hidden", "true"); r.appendChild(a); }
+    log.appendChild(r); return r;
+  }
+  function bubble(role, text) { var r = row(role), m = document.createElement("div"); m.className = "ai-msg"; m.textContent = text; r.appendChild(m); scroll(); return m; }
+  // Karta: matnlar faqat textContent orqali (XSS yo'q), ikonka — o'zimizning statik SVG
+  function card(cls, icon, label, title, line) {
+    var c = document.createElement("div"); c.className = "card " + cls;
+    var ic = document.createElement("div"); ic.className = "ic"; ic.innerHTML = icon; c.appendChild(ic);
+    var body = document.createElement("div");
+    [["small", label], ["strong", title], ["span", line]].forEach(function (p) {
+      if (!p[1]) return; var el = document.createElement(p[0]); el.textContent = p[1]; body.appendChild(el);
+    });
+    c.appendChild(body); log.appendChild(c); scroll();
+  }
+  function clinicCard(c) { card("", ICON.clinic, "Klinika tanlandi", c.name, [c.address, c.phone].filter(Boolean).join(" · ")); }
+  // Shifoxonalar ro'yxati: hammasi bir xil karta, faqat 1-o'rindagi tavsiya ajratilgan.
+  // Barcha matnlar textContent orqali (XSS yo'q).
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function optionsList(items) {
+    var wrap = el("div", "opts");
+    items.forEach(function (o) {
+      var c = el("div", "opt" + (o.recommended ? " rec" : "") + (o.partner ? "" : " info"));
+      var tags = el("div", "opt-tags");
+      if (o.recommended) tags.appendChild(el("span", "tag star", "Tavsiya etamiz"));
+      tags.appendChild(o.partner ? el("span", "tag ok", "Hamkor · onlayn yozilish") : el("span", "tag", "Faqat ma'lumot"));
+      if (o.distance_text) tags.appendChild(el("span", "tag dist", o.distance_text));
+      c.appendChild(tags);
+      c.appendChild(el("strong", "", o.n + ". " + o.name));
+      var where = [o.address, o.landmark].filter(Boolean).join(" · ");
+      if (where) c.appendChild(el("span", "opt-where", where));
+      if (o.services && o.services.length) c.appendChild(el("span", "opt-serv", o.services.join(", ")));
+      var acts = el("div", "opt-acts");
+      if (o.partner) {
+        var b1 = el("button", "opt-btn primary", "Yozilish"); b1.type = "button";
+        b1.addEventListener("click", function () { ask(o.n + ". " + o.name + " — shu klinikaga yozib qo'ying"); });
+        var b2 = el("button", "opt-btn", "Bo'sh vaqtlar"); b2.type = "button";
+        b2.addEventListener("click", function () { ask(o.n + ". " + o.name + " — bo'sh vaqtlarini tekshirib bering"); });
+        acts.appendChild(b1); acts.appendChild(b2);
+      }
+      if (o.phone) {
+        var tel = el("a", "opt-btn" + (o.partner ? "" : " primary"), o.partner ? o.phone : "Qo'ng'iroq: " + o.phone);
+        tel.href = "tel:" + o.phone.replace(/[^\d+]/g, ""); acts.appendChild(tel);
+      }
+      c.appendChild(acts); wrap.appendChild(c);
+    });
+    log.appendChild(wrap); scroll();
+  }
+  function bookedCard(b) { card("booked", ICON.check, "Qabul band qilindi · #" + b.booking_id, b.doctor + " · " + b.specialty, b.date + ", soat " + b.time); }
+  function remember(e) { history.push(e); history = history.slice(-80); save(HIST, JSON.stringify(history)); }
+  function showClinic() {
+    $("clinicName").textContent = clinic ? clinic.name : "";
+    $("clinicChip").classList.toggle("on", !!clinic && !FIXED);  // klinika sahifasida nomi sarlavhada bor
+    loc.hidden = !!clinic;  // klinika tanlangach joylashuv kerak emas
+    document.body.classList.toggle("picked", !!clinic && !FIXED);
+  }
+  // Sahifa doim chat ko'rinishida (ChatGPT kabi): AI salomlashuvi bilan ochiladi
+  function setStarted(on) { document.body.classList.add("chatting"); document.body.classList.toggle("started", on); input.placeholder = on ? PH_CHAT : PH_START; }
+  function render() {
+    log.innerHTML = "";
+    setStarted(history.length > 0); showClinic();
+    bubble("bot", GREETING);  // salomlashuv brauzerda — AI chaqirilmaydi  // avval chat ko'rinsin, keyin pastga aylantiramiz
+    history.forEach(function (h) {
+      if (h.booking) bookedCard(h.booking); else if (h.clinic) clinicCard(h.clinic);
+      else if (h.options) optionsList(h.options); else bubble(h.role, h.text);
+    });
+    log.scrollTo({ top: log.scrollHeight, behavior: "instant" });
+  }
+  function typeOut(el, text, done) {
+    var i = 0, step = Math.max(2, Math.round(text.length / 90));
+    (function tick() { i = Math.min(text.length, i + step); el.textContent = text.slice(0, i); scroll();
+      if (i < text.length) setTimeout(tick, 16); else if (done) done(); })();
+  }
+
+  async function ask(text, location) {
+    if (busy || !text.trim()) return;
+    busy = true; setStarted(true); send.disabled = true; loc.disabled = true;
+    bubble("me", text); remember({ role: "me", text: text });
+    var r = row("bot"), t = document.createElement("div"); t.className = "ai-msg ai-typing";
+    t.innerHTML = "<span></span><span></span><span></span>"; t.setAttribute("aria-label", "Yozmoqda"); r.appendChild(t); scroll();
+    var body = { clinic: clinic ? clinic.slug : "", channel: "web", user_id: userId, text: text };
+    if (location) body.location = location;
+    var data = {};
+    try {
+      var resp = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      data = await resp.json().catch(function () { return {}; });
+    } catch (e) { data = { reply: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." }; }
+    if (data.clinic) {  // AI klinikani tanladi: suhbat shu klinika registratori bilan davom etadi
+      clinic = data.clinic; save(CL, JSON.stringify(clinic)); showClinic();
+      r.remove(); clinicCard(clinic); remember({ clinic: clinic });
+      r = row("bot"); t = document.createElement("div"); r.appendChild(t);
+    }
+    var reply = data.reply || data.error || "Kechirasiz, texnik nosozlik. Birozdan keyin urinib ko'ring.";
+    t.className = "ai-msg"; t.removeAttribute("aria-label");
+    typeOut(t, reply, function () {
+      remember({ role: "bot", text: reply });
+      if (data.options && data.options.length) {  // yagona ro'yxat: bir xil kartalar, eng mosi birinchi
+        optionsList(data.options); remember({ options: data.options });
+      }
+      if (data.closing) { bubble("bot", data.closing); remember({ role: "bot", text: data.closing }); }
+      if (data.booking) { bookedCard(data.booking); remember({ booking: data.booking }); }
+      busy = false; loc.disabled = false; send.disabled = !input.value.trim(); input.focus();
+    });
+  }
+
+  loc.addEventListener("click", function () {
+    if (busy) return;
+    if (!navigator.geolocation) { setStarted(true); bubble("bot", "Bu brauzer joylashuvni yubora olmaydi. Manzilingizni yozing: tuman, ko'cha yoki mo'ljal."); return; }
+    loc.disabled = true;
+    navigator.geolocation.getCurrentPosition(function (p) {
+      loc.disabled = false;
+      ask("📍 Joylashuvimni yubordim", { lat: p.coords.latitude, lng: p.coords.longitude });
+    }, function () {
+      loc.disabled = false; setStarted(true);
+      bubble("bot", "Joylashuvni olib bo'lmadi (ruxsat berilmadi). Manzilingizni yozing: tuman, ko'cha yoki yaqin mo'ljal.");
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   });
+
+  function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; input.style.overflowY = input.scrollHeight > 160 ? "auto" : "hidden"; }
+  input.addEventListener("input", function () { autosize(); send.disabled = busy || !input.value.trim(); });
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener("submit", function (e) { e.preventDefault(); var v = input.value.trim(); if (!v) return; input.value = ""; autosize(); ask(v); });
+  $("aiSugg").querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () { ask(b.textContent.replace(/^[^\wА-яЁёЎўҚқҒғҲҳ]+/u, "").trim()); });
+  });
+  $("newChat").addEventListener("click", function () {
+    if (history.length && !confirm("Suhbatni yangidan boshlaysizmi? Yozilgan qabullaringiz bekor bo'lmaydi.")) return;
+    userId = newId(); save(KEY, userId); history = []; save(HIST, "[]"); clinic = FIXED; save(CL, "null"); render(); input.focus();
+  });
+  render();
 })();
 </script>{% endblock %}

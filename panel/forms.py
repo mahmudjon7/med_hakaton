@@ -29,9 +29,12 @@ class DoctorForm(forms.ModelForm):
 
     class Meta:
         model = Doctor
-        fields = ["full_name", "slot_minutes", "work_start", "work_end",
+        fields = ["full_name", "experience_years", "about", "slot_minutes", "work_start", "work_end",
                   "lunch_start", "lunch_end", "work_days", "active"]
         widgets = {
+            "about": forms.Textarea(attrs={"rows": 3, "maxlength": 600,
+                                           "placeholder": "Masalan: kattalar va bolalar tish davolash, implant. O'zbek va rus tilida."}),
+            "experience_years": forms.NumberInput(attrs={"min": 0, "max": 70}),
             "work_start": TimeInput(), "work_end": TimeInput(),
             "lunch_start": TimeInput(), "lunch_end": TimeInput(),
             "slot_minutes": forms.NumberInput(attrs={"min": 5, "max": 240, "step": 5}),
@@ -92,6 +95,40 @@ class DoctorForm(forms.ModelForm):
         if ws and we and m and (we.hour * 60 + we.minute) - (ws.hour * 60 + ws.minute) < m:
             self.add_error("slot_minutes", "Ish vaqti bitta qabulga ham yetmaydi.")
         return c
+
+
+class DoctorSelfForm(DoctorForm):
+    """Shifokor o'z ma'lumotini o'zi to'ldiradi. Mutaxassislik va faollikni faqat klinika admini o'zgartiradi."""
+
+    specialty_name = None  # meros formadan olib tashlanadi
+
+    class Meta(DoctorForm.Meta):
+        fields = ["full_name", "experience_years", "about", "slot_minutes", "work_start", "work_end",
+                  "lunch_start", "lunch_end", "work_days"]
+
+    def __init__(self, *args, **kwargs):
+        forms.ModelForm.__init__(self, *args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.initial["work_days"] = [str(d) for d in sorted(self.instance.workdays)]
+
+    def save(self, commit=True):
+        return forms.ModelForm.save(self, commit)
+
+
+class DoctorAccessForm(forms.Form):
+    username = forms.CharField(
+        label="Shifokor logini", max_length=150, min_length=3,
+        help_text="Lotin harf va raqam. Parol avtomatik yaratiladi va bir marta ko'rsatiladi.")
+
+    def clean_username(self):
+        from django.contrib.auth import get_user_model
+        import re
+        u = self.cleaned_data["username"].strip().lower()
+        if not re.fullmatch(r"[a-z0-9_.-]{3,150}", u):
+            raise forms.ValidationError("Faqat lotin harf, raqam, '.', '_' va '-'.")
+        if get_user_model().objects.filter(username__iexact=u).exists():
+            raise forms.ValidationError("Bu login band. Boshqasini yozing.")
+        return u
 
 
 class SpecialtyForm(forms.ModelForm):

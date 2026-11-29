@@ -1,0 +1,12 @@
+# Lokal sinov uchun qo'shimcha (HTTPS siz, http://localhost:8080):
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+# Caddy ishga tushmaydi; cookie'lar http da ishlashi uchun "secure" o'chiriladi.
+services:
+  web:
+    ports:
+      - "8080:8000"
+    environment:
+      DJANGO_SECURE_COOKIES: "0"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+  caddy:
+    profiles: ["https"]   # lokal sinovda o'chiq

@@ -15,13 +15,23 @@
   a { color:var(--accent); text-decoration:none; }
   a:hover { text-decoration:underline; }
   .top { background:var(--card); border-bottom:1px solid var(--line); }
-  .top-in { max-width:1100px; margin:0 auto; padding:0 20px; display:flex; align-items:center; gap:24px; min-height:56px; flex-wrap:wrap; }
-  .brand { font-weight:700; color:var(--ink); }
+  .top { position:sticky; top:0; z-index:5; }
+  .top-in { max-width:1100px; margin:0 auto; padding:0 20px; display:flex; align-items:center; gap:0 24px; min-height:56px; flex-wrap:wrap; }
+  .brand { font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   .brand small { color:var(--muted); font-weight:500; margin-left:6px; }
-  nav { display:flex; gap:4px; flex:1; flex-wrap:wrap; }
-  nav a { padding:6px 12px; border-radius:8px; color:var(--muted); font-weight:500; }
+  /* Menyu doim BITTA qator: sig'masa yonga suriladi (ikki qatorga bo'linmaydi) */
+  nav { display:flex; gap:4px; flex:1; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; min-width:0; }
+  nav::-webkit-scrollbar { display:none; }
+  nav a { padding:6px 12px; border-radius:8px; color:var(--muted); font-weight:500; white-space:nowrap; }
   nav a.on, nav a:hover { background:var(--accent-soft); color:var(--accent); text-decoration:none; }
-  .user { color:var(--muted); font-size:13px; display:flex; gap:10px; align-items:center; }
+  .user { color:var(--muted); font-size:13px; display:flex; gap:10px; align-items:center; white-space:nowrap; }
+  @media (max-width:900px) {
+    .top-in { padding:0 14px; }
+    .brand { flex:1; padding:12px 0 6px; }
+    .user { padding:12px 0 6px; }
+    nav { order:3; flex-basis:100%; padding:0 0 8px; margin:0 -4px; }
+  }
+  @media (max-width:480px) { .brand small, .user .uname { display:none; } }
   main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
   h1 { font-size:22px; margin:0 0 4px; }
   .sub { color:var(--muted); margin:0 0 20px; }
@@ -72,6 +82,9 @@
   @media (max-width:700px) {
     .hide-sm { display:none; }
     th, td { padding:8px 6px; }
+    .stats { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; gap:8px; }
+    .stat { padding:12px; } .stat .n { font-size:22px; }
+    main { padding:16px 14px 48px; }
   }
 </style>
 {% block extra_head %}{% endblock %}
@@ -79,19 +92,24 @@
 <body>
 {% if user.is_authenticated %}
 <div class="top"><div class="top-in">
-  {% block brand %}<a class="brand" href="{% url 'panel:dashboard' %}">{% if request.clinic %}{{ request.clinic.name }}{% else %}Qabul AI{% endif %}<small>klinika paneli</small></a>{% endblock %}
+  {% block brand %}<a class="brand" href="{% url 'panel:dashboard' %}">{% if request.clinic %}{{ request.clinic.name }}{% else %}Qabul AI{% endif %}<small>{% if request.doctor %}shifokor paneli{% else %}klinika paneli{% endif %}</small></a>{% endblock %}
   <nav>
     {% block nav %}
     {% with u=request.resolver_match.url_name %}
     <a href="{% url 'panel:dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Qabullar</a>
+    {% if request.doctor %}
+    <a href="{% url 'panel:doctor_schedule' request.doctor.pk %}" class="{% if u == 'doctor_schedule' %}on{% endif %}">Jadvalim</a>
+    <a href="{% url 'panel:doctor_edit' request.doctor.pk %}" class="{% if u == 'doctor_edit' %}on{% endif %}">Mening ma'lumotlarim</a>
+    {% else %}
     <a href="{% url 'panel:doctors' %}" class="{% if 'doctor' in u %}on{% endif %}">Shifokorlar</a>
     <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
+    {% endif %}
     <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">Yozuvlar</a>
     {% endwith %}
     {% endblock %}
   </nav>
   <div class="user">
-    {{ user.get_username }}
+    <span class="uname">{{ user.get_username }}</span>
     {% if user.is_superuser %}<a href="{% url 'super:clinics' %}"><strong>Super panel</strong></a>{% endif %}
     <form class="inline" method="post" action="{% url 'panel:logout' %}">{% csrf_token %}<button class="btn sm">Chiqish</button></form>
   </div>
@@ -103,7 +121,7 @@
     {% if not request.clinic.active %}Klinika o'chirilgan.{% else %}Obuna muddati {{ request.clinic.paid_until|date:"d.m.Y" }} da tugagan.{% endif %}
     Bot hozir bemorlarni yozmayapti. Davom ettirish uchun platforma bilan bog'laning.
   </li></div>
-  {% elif request.clinic.days_left is not None and request.clinic.days_left <= 5 %}
+  {% elif not request.doctor and request.clinic.days_left is not None and request.clinic.days_left <= 5 %}{# obuna — admin ishi, shifokorga ko'rsatilmaydi #}
   <div class="msgs"><li class="warning" style="list-style:none">Obuna {{ request.clinic.paid_until|date:"d.m.Y" }} gacha — {{ request.clinic.days_left }} kun qoldi.</li></div>
   {% endif %}
   {% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

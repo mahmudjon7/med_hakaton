@@ -40,37 +40,64 @@ def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar"):
 
     from core.models import VisitNote
 
+    def style(ws, widths):
+        for cell in ws[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="2563EB")
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+        for i, w in enumerate(widths, start=1):
+            ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = w
+        for row in ws.iter_rows(min_row=2):
+            for cell in row:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+            row[2].number_format = "DD.MM.YYYY"
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+
+    def med_line(m):
+        return " — ".join(x for x in [m.get("name"), m.get("dose"), m.get("how"), m.get("duration")] if x)
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Yozuvlar"
+    # 2-varaq: har dori alohida qator (qaysi dori qancha tayinlanganini filtrlash/hisoblash uchun)
+    wm = wb.create_sheet("Dorilar")
     head = (["Yozuv ID", "Qabul ID", "Sana", "Soat", "Shifokor", "Mutaxassislik", "Bemor", "Telefon"]
-            + [label for _, label in VisitNote.FIELDS]
+            + [label for _, label in VisitNote.PATIENT_FIELDS[1:]]
+            + [label for _, label in VisitNote.FIELDS[:3]]          # shikoyat, anamnez, ko'rik
+            + [label for _, label in VisitNote.VITALS]              # har ko'rsatkich — alohida ustun
+            + [VisitNote.FIELDS[3][1], "MKB-10"]                    # tashxis + kod
+            + [VisitNote.FIELDS[4][1], "Dorilar", "Tahlil va tekshiruvlar", "Allergiya", VisitNote.FIELDS[5][1]]
             + ["Holat", "Tasdiqlangan", "O'zgartirilgan"])
     ws.append(head)
-    for cell in ws[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="2563EB")
-        cell.alignment = Alignment(vertical="center", wrap_text=True)
-    rows = queryset.select_related("booking__slot__doctor__specialty").order_by(
-        "booking__slot__date", "booking__slot__start_time")
+    wm.append(["Yozuv ID", "Qabul ID", "Sana", "Shifokor", "Bemor"] + [label for _, label in VisitNote.MED_KEYS]
+              + ["Tashxis", "MKB-10", "Holat"])
+    rows = sorted(queryset.select_related("doctor__specialty", "booking__slot"),
+                  key=lambda n: (n.visit_date, n.visit_time))
     for n in rows:
-        b = n.booking
+        d = n.the_doctor
+        vit, meds = n.vitals or {}, n.medications or []
+        status = "tasdiqlangan" if n.status == "final" else "qoralama"
+        patient = n.patient_label
         ws.append([
-            n.id, b.id, b.slot.date, b.slot.start_time.strftime("%H:%M"),
-            b.slot.doctor.full_name, b.slot.doctor.specialty.name, b.patient_name, b.phone,
-            *[getattr(n, key) or "" for key, _ in VisitNote.FIELDS],
-            "tasdiqlangan" if n.status == "final" else "qoralama",
+            n.id, n.booking_id or "bot", n.visit_date, n.visit_time,
+            d.full_name if d else "", d.specialty.name if d else "", patient, n.phone,
+            *[getattr(n, key) or "" for key, _ in VisitNote.PATIENT_FIELDS[1:]],
+            *[getattr(n, key) or "" for key, _ in VisitNote.FIELDS[:3]],
+            *[vit.get(key, "") for key, _ in VisitNote.VITALS],
+            n.diagnosis, n.icd10,
+            n.plan, "\n".join(f"{i}) {med_line(m)}" for i, m in enumerate(meds, 1)),
+            n.tests_ordered, n.allergies, n.next_visit,
+            status,
             timezone.localtime(n.finalized_at).strftime("%Y-%m-%d %H:%M") if n.finalized_at else "",
             timezone.localtime(n.updated_at).strftime("%Y-%m-%d %H:%M"),
         ])
-    widths = [9, 9, 12, 7, 24, 18, 22, 15] + [40] * len(VisitNote.FIELDS) + [13, 17, 17]
-    for i, w in enumerate(widths, start=1):
-        ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = w
-    for row in ws.iter_rows(min_row=2):
-        for cell in row:
-            cell.alignment = Alignment(vertical="top", wrap_text=True)
-        row[2].number_format = "DD.MM.YYYY"
-    ws.freeze_panes = "A2"
+        for m in meds:
+            wm.append([n.id, n.booking_id or "bot", n.visit_date, d.full_name if d else "", patient,
+                       *[m.get(k, "") for k, _ in VisitNote.MED_KEYS], n.diagnosis, n.icd10, status])
+    style(ws, [9, 9, 12, 7, 24, 18, 26, 15, 14, 9, 30] + [36, 36, 36] + [12] * len(VisitNote.VITALS)
+          + [30, 10, 36, 40, 28, 18, 26] + [13, 17, 17])
+    style(wm, [9, 9, 12, 24, 26, 26, 14, 30, 14, 30, 10, 13])
 
     stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

@@ -19,6 +19,7 @@
   <div>
     <h1>{{ clinic.name }} {% with c=clinic %}{% include "superpanel/_status.html" %}{% endwith %}</h1>
     <p class="sub">Qo'shilgan: {{ clinic.created_at|date:"d.m.Y" }}{% if clinic.paid_until %} · to'langan: {{ clinic.paid_until|date:"d.m.Y" }} gacha{% endif %}</p>
+    {% if subdomain_url %}<p class="sub">Klinika sayti: <a href="{{ subdomain_url }}" target="_blank" rel="noopener">{{ subdomain_url }}</a> · admin panel: <a href="{{ subdomain_url }}admin" target="_blank" rel="noopener">{{ subdomain_url }}admin</a></p>{% endif %}
   </div>
   <div class="row">
     <form class="inline" method="post" action="{% url 'super:clinic_enter' clinic.id %}">{% csrf_token %}<button class="btn">Panelga kirish</button></form>

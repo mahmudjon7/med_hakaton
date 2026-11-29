@@ -3,6 +3,7 @@ import calendar
 import secrets
 from functools import wraps
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.views import redirect_to_login
@@ -13,10 +14,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.models import Booking, Clinic, ClinicStaff, Doctor
+from core.models import Booking, Clinic, ClinicStaff, Doctor, OtherHospital
 from panel.views import SESSION_CLINIC
 
-from .forms import ClinicAdminForm, ClinicForm
+from .forms import ClinicAdminForm, ClinicForm, OtherHospitalForm
 
 
 def superuser_required(view):
@@ -25,7 +26,10 @@ def superuser_required(view):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path(), reverse("panel:login"))
         if not request.user.is_superuser:
-            messages.error(request, "Bu sahifa faqat platforma egasi uchun.")
+            messages.error(request, (
+                f"Super panel (klinika qo'shish, obuna, boshqa shifoxonalar) faqat platforma egasi uchun. "
+                f"Siz «{request.user.get_username()}» — klinika xodimi sifatida kirgansiz. "
+                "Super panelga o'tish uchun «Chiqish»ni bosib, platforma egasi akkaunti bilan kiring."))
             return redirect("panel:dashboard")
         return view(request, *args, **kwargs)
     return wrapper
@@ -112,6 +116,7 @@ def clinic_detail(request, pk):
         "admins": clinic.staff.select_related("user"), "admin_form": ClinicAdminForm(prefix="admin"),
         "chat_url": request.build_absolute_uri(reverse("clinic_chat_page", args=[clinic.slug])),
         "site_url": request.build_absolute_uri(reverse("public:clinic", args=[clinic.slug])),
+        "subdomain_url": f"https://{clinic.slug}.{settings.BASE_DOMAIN}/" if settings.BASE_DOMAIN else "",
     })
 
 
@@ -181,3 +186,32 @@ def admin_remove(request, pk, staff_id):
     staff.user.delete()
     messages.success(request, f"{username} o'chirildi — endi panelga kira olmaydi.")
     return redirect("super:clinic_detail", pk=pk)
+
+
+# --- Biz bilan ishlamaydigan shifoxonalar (saytdagi AI "bunday shifoxonalar ham bor" deb aytadi) ---
+
+@superuser_required
+def others(request):
+    items = OtherHospital.objects.order_by("-active", "name")
+    return render(request, "superpanel/others.html", {"items": items})
+
+
+@superuser_required
+def other_edit(request, pk=None):
+    obj = get_object_or_404(OtherHospital, pk=pk) if pk else None
+    form = OtherHospitalForm(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        messages.success(request, f"«{saved.name}» saqlandi.")
+        return redirect("super:others")
+    return render(request, "superpanel/other_form.html", {"form": form, "obj": obj})
+
+
+@superuser_required
+@require_POST
+def other_delete(request, pk):
+    obj = get_object_or_404(OtherHospital, pk=pk)
+    name = obj.name
+    obj.delete()
+    messages.success(request, f"«{name}» ro'yxatdan o'chirildi.")
+    return redirect("super:others")

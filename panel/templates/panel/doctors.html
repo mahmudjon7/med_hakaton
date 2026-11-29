@@ -5,7 +5,7 @@
 <div class="head">
   <div>
     <h1>Shifokorlar</h1>
-    <p class="sub">Har shifokorning o'z ish vaqti va bir bemorga ketadigan vaqti. Bot bo'sh vaqtni shunga qarab taklif qiladi.</p>
+    <p class="sub">Har shifokorning o'z ish vaqti va bir bemorga ketadigan vaqti. Bot bo'sh vaqtni shunga qarab taklif qiladi. Shifokorga «Panelga kirish berish» orqali login bersangiz, u o'z ma'lumotlari, jadvali va qabullarini o'zi yuritadi.</p>
   </div>
   <a class="btn primary" href="{% url 'panel:doctor_new' %}">+ Shifokor qo'shish</a>
 </div>
@@ -27,6 +27,7 @@
         <td><div class="acts">
           <a class="btn sm" href="{% url 'panel:doctor_schedule' d.id %}">Jadval</a>
           <a class="btn sm" href="{% url 'panel:doctor_edit' d.id %}">Tahrirlash</a>
+          <a class="btn sm" href="{% url 'panel:doctor_access' d.id %}" title="Shifokor o'z paneliga kirishi uchun login va parol">{% if d.account %}Kirish: {{ d.account.user.username }}{% else %}Panelga kirish berish{% endif %}</a>
           {% if d.active %}
           <form class="inline" method="post" action="{% url 'panel:doctor_delete' d.id %}"
                 onsubmit="return confirm('{{ d.full_name|escapejs }} ni olib tashlaysizmi?{% if d.upcoming %} Unga {{ d.upcoming }} ta bemor yozilgan — ular o\'chirilmaydi, lekin yangi yozuv qabul qilinmaydi.{% endif %}')">

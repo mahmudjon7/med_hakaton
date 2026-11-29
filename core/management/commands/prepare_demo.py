@@ -47,8 +47,22 @@ class Command(BaseCommand):
         user.is_active = True
         user.set_password(password)
         user.save()
-        ClinicStaff.objects.update_or_create(user=user, defaults={"clinic": clinic})
+        ClinicStaff.objects.update_or_create(user=user, defaults={"clinic": clinic, "role": ClinicStaff.ADMIN,
+                                                                 "doctor": None})
         lines = [f"Klinika paneli: login={username} parol={password}  (klinika: {clinic.name})"]
+
+        # Hakam shifokor sifatida ham sinasin: shifokor paneli, AI-kotib va botga ulanish kaliti
+        doctor = Doctor.objects.filter(specialty__clinic=clinic, active=True).order_by("id").first()
+        if doctor is not None:
+            d, _ = User.objects.get_or_create(username=f"{username}_shifokor")
+            d.is_staff = d.is_superuser = False
+            d.is_active = True
+            d.set_password(password)
+            d.save()
+            ClinicStaff.objects.filter(doctor=doctor).exclude(user=d).delete()  # bitta shifokorga bitta akkaunt
+            ClinicStaff.objects.update_or_create(user=d, defaults={"clinic": clinic, "role": ClinicStaff.DOCTOR,
+                                                                  "doctor": doctor})
+            lines.append(f"Shifokor:       login={d.username} parol={password}  ({doctor.full_name})")
 
         if owner:
             o, _ = User.objects.get_or_create(username=f"{username}_platforma")

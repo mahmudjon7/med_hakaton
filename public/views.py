@@ -1,4 +1,4 @@
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
@@ -8,7 +8,19 @@ from .api import clinic_catalog, public_clinics
 
 
 @require_GET
+@ensure_csrf_cookie
 def home(request):
+    """Landing: hero karusel + 2 ta karta (Qabul AI va AI-kotib). Klinika subdomenida — shu klinikaning sayti."""
+    if getattr(request, "host_clinic", None) is not None:
+        return clinic_page(request, request.host_clinic.slug)
+    return render(request, "public/landing.html")
+
+
+@require_GET
+def ai_chat(request):
+    if getattr(request, "host_clinic", None) is not None:
+        return redirect("/")  # klinika subdomenida AI chat — shu klinikaniki (bosh sahifada)
+    """AI yordamchi: manzil so'rab eng yaqin klinikaga yo'naltiradi va yozadi (ChatGPT kabi to'liq ekran)."""
     return render(request, "public/home.html", {"clinics": public_clinics()})
 
 
@@ -17,5 +29,10 @@ def home(request):
 def clinic_page(request, slug):
     clinic = get_object_or_404(Clinic, slug=slug)
     catalog = clinic_catalog(clinic) if clinic.service_ok else []
-    template = "public/clinic_form.html" if request.GET.get("usul") == "forma" else "public/clinic.html"
-    return render(request, template, {"clinic": clinic, "catalog": catalog})
+    if request.GET.get("usul") == "forma":
+        return render(request, "public/clinic_form.html", {"clinic": clinic, "catalog": catalog})
+    if not clinic.service_ok or not catalog:
+        # xizmat to'xtatilgan yoki shifokor yo'q — tushuntirish sahifasi (chat emas)
+        return render(request, "public/clinic.html", {"clinic": clinic, "catalog": catalog})
+    # Klinika sahifasi = faqat AI chat (bosh sahifa bilan bir xil dizayn), AI faqat shu klinikaga yozadi
+    return render(request, "public/home.html", {"clinic": clinic})

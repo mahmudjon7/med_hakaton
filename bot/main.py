@@ -7,16 +7,18 @@ Botda mantiq yo'q: har xabar klinika belgisi bilan /api/chat ga yuboriladi.
 Ishga tushirish: python -m bot.main
 """
 import asyncio
+import io
 import logging
 import os
+import re
 from pathlib import Path
 
 import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import CommandStart
-from aiogram.types import Message
+from aiogram.filters import Command, CommandStart
+from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -61,15 +63,122 @@ async def on_start(message: Message):
     await message.answer(await ask_backend(message.bot.id, message.from_user.id, "Assalomu alaykum"))
 
 
-@dp.message(F.text)
-async def on_text(message: Message):
+# --- Shifokor rejimi: paneldan olingan kalit -> ulanish; audio -> AI-kotib yozuvi + Excel/JSON ---
+
+KEY_RE = re.compile(r"^\s*(QA-[A-Z0-9]{6})\s*$", re.IGNORECASE)
+SCRIBE_TIMEOUT = 180  # backend AI-kotib uchun 120 s gacha kutadi
+
+
+def _ids(event):
+    return BOT_CLINIC.get(event.bot.id), str(event.from_user.id)
+
+
+async def _post_json(path, payload):
+    try:
+        r = await http.post(f"{BACKEND_URL}{path}", json=payload, headers={"X-Bot-Secret": SECRET})
+    except httpx.HTTPError as e:
+        log.warning("Backend bilan aloqa yo'q: %s", type(e).__name__)
+        return 0, {}
+    is_json = r.headers.get("content-type", "").startswith("application/json")
+    return r.status_code, (r.json() if is_json else {})
+
+
+@dp.message(Command("chiqish"))
+async def on_unlink(message: Message):
+    clinic, uid = _ids(message)
+    _, data = await _post_json("/api/bot/unlink", {"clinic": clinic, "user_id": uid})
+    await message.answer("Shifokor rejimi o'chirildi." if data.get("ok") else "Siz shifokor sifatida ulanmagansiz.")
+
+
+@dp.message(F.text.regexp(KEY_RE))
+async def on_key(message: Message):
+    clinic, uid = _ids(message)
+    code = KEY_RE.match(message.text).group(1).upper()
+    _, data = await _post_json("/api/bot/link", {"clinic": clinic, "user_id": uid, "code": code})
+    if data.get("ok"):
+        await message.answer(
+            f"✅ Siz {data['doctor']} ({data['specialty']}) sifatida ulandingiz.\n\n"
+            "Endi qabul suhbatini telefonda yozib, shu yerga audio yuboring (ovozli xabar yoki mp3/m4a/ogg fayl). "
+            "AI-kotib tibbiy yozuv tuzadi va Excel/JSON faylini beradi.\n\nShifokor rejimidan chiqish: /chiqish")
+    else:
+        await message.answer(data.get("error") or ERROR_TEXT)
+
+
+def _note_keyboard(note_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="📊 Excel", callback_data=f"nx:{note_id}"),
+        InlineKeyboardButton(text="📄 JSON", callback_data=f"nj:{note_id}"),
+    ]])
+
+
+async def _scribe(message: Message, file_id: str, mime: str, filename: str):
+    """Audio -> backend AI-kotib. Shifokor bo'lmasa (bemor) — odatiy "yozib yuboring" javobi."""
+    clinic, uid = _ids(message)
+    buf = io.BytesIO()
+    try:
+        await message.bot.download(file_id, destination=buf)
+    except TelegramAPIError:
+        await message.answer("Faylni yuklab bo'lmadi (bot uchun 20 MB gacha). Qisqaroq audio yuboring.")
+        return
     await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-    await message.answer(await ask_backend(message.bot.id, message.from_user.id, message.text))
+    try:
+        r = await http.post(f"{BACKEND_URL}/api/bot/scribe", headers={"X-Bot-Secret": SECRET},
+                            data={"clinic": clinic, "user_id": uid, "mime": mime},
+                            files={"audio": (filename, buf.getvalue(), mime)}, timeout=SCRIBE_TIMEOUT)
+    except httpx.HTTPError as e:
+        log.warning("AI-kotib so'rovi: %s", type(e).__name__)
+        await message.answer(ERROR_TEXT)
+        return
+    if r.status_code == 403:
+        await message.answer(VOICE_TEXT)
+        return
+    data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if r.status_code != 200 or not data.get("ok"):
+        await message.answer(data.get("error") or ERROR_TEXT)
+        return
+    await message.answer(data["summary"], reply_markup=_note_keyboard(data["note_id"]))
 
 
 @dp.message(F.voice)
 async def on_voice(message: Message):
-    await message.answer(VOICE_TEXT)
+    await _scribe(message, message.voice.file_id, message.voice.mime_type or "audio/ogg", "voice.ogg")
+
+
+@dp.message(F.audio)
+async def on_audio(message: Message):
+    a = message.audio
+    await _scribe(message, a.file_id, a.mime_type or "audio/mpeg", a.file_name or "audio.mp3")
+
+
+@dp.message(F.document.mime_type.startswith("audio/"))
+async def on_audio_document(message: Message):
+    d = message.document
+    await _scribe(message, d.file_id, d.mime_type, d.file_name or "audio")
+
+
+@dp.callback_query(F.data.regexp(r"^n[xj]:\d+$"))
+async def on_note_file(cb: CallbackQuery):
+    clinic, uid = _ids(cb)
+    kind, note_id = cb.data.split(":")
+    ext = "xlsx" if kind == "nx" else "json"
+    try:
+        r = await http.get(f"{BACKEND_URL}/api/bot/notes/{note_id}.{ext}", headers={"X-Bot-Secret": SECRET},
+                           params={"clinic": clinic, "user_id": uid})
+    except httpx.HTTPError:
+        await cb.answer("Texnik nosozlik, qayta urinib ko'ring", show_alert=True)
+        return
+    if r.status_code != 200:
+        await cb.answer("Fayl topilmadi yoki ruxsat yo'q", show_alert=True)
+        return
+    await cb.answer()
+    await cb.message.answer_document(BufferedInputFile(r.content, filename=f"yozuv_{note_id}.{ext}"),
+                                     caption=f"Tibbiy yozuv № {note_id} — {'Excel' if ext == 'xlsx' else 'JSON'}")
+
+
+@dp.message(F.text)
+async def on_text(message: Message):
+    await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    await message.answer(await ask_backend(message.bot.id, message.from_user.id, message.text))
 
 
 @dp.message()

@@ -1,0 +1,39 @@
+# DOMAIN — .env dan (masalan byteforce-team.uz yoki 1.2.3.4.sslip.io). Caddy HTTPS sertifikatni o'zi oladi.
+#
+# Klinika subdomenlari (<slug>.DOMAIN) — sertifikat birinchi kirishda olinadi ("on demand"), lekin faqat
+# Django tasdiqlagan nomlar uchun (/api/tls-check: asosiy domen, www va mavjud klinika sluglari).
+# DNS: "*" A yozuvi -> server IP (sslip.io da kerak emas — u har qanday subdomenni IP ga yo'naltiradi).
+{
+	on_demand_tls {
+		ask http://web:8000/api/tls-check
+	}
+}
+
+(app) {
+	encode gzip
+	# AI-kotib audio fayllari (15 MB gacha) uchun zaxira bilan
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy web:8000 {
+		transport http {
+			read_timeout 160s
+		}
+	}
+}
+
+{$DOMAIN}, www.{$DOMAIN} {
+	import app
+}
+
+# Klinika subdomenlari
+https:// {
+	tls {
+		on_demand
+	}
+	import app
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}

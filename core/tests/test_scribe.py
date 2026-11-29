@@ -168,3 +168,124 @@ def test_gemini_scribe_parses_json_and_keeps_text():
         bad.scribe(transcript="x")
     with pytest.raises(LLMError):
         bad.scribe()
+
+
+def test_uploaded_audio_file_formats(client, env):
+    """Tayyor fayl yuklash: Telegram ovozi (.oga, octet-stream), mp3, m4a — MIME Gemini turiga keltiriladi."""
+    ba, fake = env["ba"], env["fake"]
+    url = f"/panel/bookings/{ba.id}/note/process/"
+    cases = [("voice.oga", "application/octet-stream", "audio/ogg"),
+             ("qabul.mp3", "audio/mpeg", "audio/mp3"),
+             ("rec.m4a", "audio/x-m4a", "audio/mp4"),
+             ("a.opus", "audio/opus", "audio/ogg")]
+    for name, ctype, expected in cases:
+        f = SimpleUploadedFile(name, b"\x00" * 3000, content_type=ctype)
+        r = client.post(url, {"audio": f})
+        assert r.status_code == 200, name
+        assert fake.calls[-1] == ("audio", expected), name
+    bad = SimpleUploadedFile("hujjat.pdf", b"%PDF" * 100, content_type="application/octet-stream")
+    assert client.post(url, {"audio": bad}).status_code == 400
+    big = SimpleUploadedFile("katta.mp3", b"\x00" * (15 * 1024 * 1024 + 1), content_type="audio/mpeg")
+    assert client.post(url, {"audio": big}).status_code == 400
+
+
+def test_patient_info_saved_and_exported(client, env):
+    import io
+    from openpyxl import load_workbook
+
+    ba = env["ba"]
+    page = client.get(f"/panel/bookings/{ba.id}/note/").content.decode()
+    assert "Audio faylni yuklash" in page and "Bemor F.I.Sh." in page
+    save(client, ba, "final", patient_full_name="Karimov Alisher Bahodirovich", patient_birth="12.03.1980",
+         patient_gender="erkak", patient_address="Toshkent, Chilonzor 5")
+    note = VisitNote.objects.get()
+    assert note.patient_full_name == "Karimov Alisher Bahodirovich" and note.patient_birth == "12.03.1980"
+    pr = client.get(f"/panel/notes/{note.id}/print/").content.decode()
+    assert "Karimov Alisher Bahodirovich" in pr and "Chilonzor 5" in pr and "12.03.1980" in pr
+    data = json.loads(client.get(f"/panel/notes/{note.id}.json").content)
+    assert data["patient"]["name"] == "Karimov Alisher Bahodirovich" and data["patient"]["booking_name"] == "Bemor a"
+    assert data["patient"]["gender"] == "erkak"
+    ws = load_workbook(io.BytesIO(client.get("/panel/notes/export.xlsx").content)).active
+    rows = list(ws.iter_rows(values_only=True))
+    assert "Manzil" in rows[0] and "Karimov Alisher Bahodirovich" in rows[1] and "Toshkent, Chilonzor 5" in rows[1]
+
+
+def test_patient_name_falls_back_to_booking(client, env):
+    ba = env["ba"]
+    save(client, ba, "final")  # AI ism topmadi
+    note = VisitNote.objects.get()
+    assert note.patient_full_name == ""
+    assert json.loads(client.get(f"/panel/notes/{note.id}.json").content)["patient"]["name"] == "Bemor a"
+    assert "Bemor a" in client.get(f"/panel/notes/{note.id}/print/").content.decode()
+
+
+def test_gemini_scribe_returns_patient_fields():
+    resp = text(json.dumps({**NOTE, "patient_full_name": "Karimova Dilnoza", "patient_birth": "34 yosh",
+                            "patient_gender": "ayol", "patient_address": ""}))
+    llm = GeminiLLM(model="m", clients=[FakeClient([resp])], fallback_models=[])
+    out = llm.scribe(audio_bytes=b"x", mime_type="audio/ogg")
+    assert out["patient_full_name"] == "Karimova Dilnoza" and out["patient_birth"] == "34 yosh"
+    assert out["patient_address"] == "" and out["diagnosis"] == "Arterial gipertenziya"
+
+
+# --- Tuzilgan qism: ko'rsatkichlar, dorilar, tahlillar, allergiya, MKB-10 ---
+
+STRUCT = {"vitals": {"bp": "160/100 mm sim.ust.", "pulse": "88 /daq", "temp": "", "spo2": "", "resp": "",
+                     "weight": "", "height": ""},
+          "medications": [{"name": "Lizinopril", "dose": "10 mg", "how": "kuniga 1 mahal, ertalab", "duration": "doimiy"},
+                          {"name": "Aspirin", "dose": "75 mg", "how": "kechqurun", "duration": "1 oy"}],
+          "tests_ordered": ["Umumiy qon tahlili", "EKG"], "allergies": "penitsillin", "icd10": "i10"}
+
+
+def test_clean_structured_validates():
+    from core.services.llm import clean_structured
+    out = clean_structured({**STRUCT, "medications": STRUCT["medications"] + [{"name": ""}, "noto'g'ri"],
+                            "vitals": {"bp": "120/80", "foo": "x"}})
+    assert out["icd10"] == "I10" and len(out["medications"]) == 2
+    assert out["vitals"]["bp"] == "120/80" and "foo" not in out["vitals"] and out["vitals"]["pulse"] == ""
+    assert out["tests_ordered"] == "- Umumiy qon tahlili\n- EKG"
+    assert clean_structured({"icd10": "gipertenziya"})["icd10"] == ""      # kod formati emas — tashlanadi
+    assert clean_structured({"icd10": "J20.9"})["icd10"] == "J20.9"
+
+
+def test_gemini_scribe_returns_structured():
+    resp = text(json.dumps({**NOTE, **STRUCT, "patient_full_name": "", "patient_birth": "", "patient_gender": "",
+                            "patient_address": ""}))
+    out = GeminiLLM(model="m", clients=[FakeClient([resp])], fallback_models=[]).scribe(transcript="x" * 30)
+    assert out["vitals"]["bp"] == "160/100 mm sim.ust." and out["medications"][1]["name"] == "Aspirin"
+    assert out["icd10"] == "I10" and out["allergies"] == "penitsillin"
+
+
+def save_structured(client, booking, action="final"):
+    data = {k: v for k, v in NOTE.items()}
+    data.update(action=action, source="audio", v_bp="160/100", v_pulse="88", v_temp="36.6",
+                med_name=["Lizinopril", "Aspirin", ""], med_dose=["10 mg", "75 mg", ""],
+                med_how=["ertalab", "kechqurun", ""], med_duration=["doimiy", "1 oy", ""],
+                tests_ordered="- UQT\n- EKG", allergies="penitsillin", icd10="i10")
+    return client.post(f"/panel/bookings/{booking.id}/note/save/", data)
+
+
+def test_structured_saved_printed_and_exported(client, env):
+    import io
+    from openpyxl import load_workbook
+
+    ba = env["ba"]
+    save_structured(client, ba)
+    n = VisitNote.objects.get()
+    assert n.vitals["bp"] == "160/100" and n.vitals["spo2"] == "" and n.icd10 == "I10"
+    assert [m["name"] for m in n.medications] == ["Lizinopril", "Aspirin"]   # bo'sh qator tashlandi
+    page = client.get(f"/panel/bookings/{ba.id}/note/").content.decode()
+    assert 'value="Lizinopril"' in page and 'value="160/100"' in page
+    pr = client.get(f"/panel/notes/{n.id}/print/").content.decode()
+    assert "MKB-10: I10" in pr and "Lizinopril" in pr and "160/100" in pr and "penitsillin" in pr
+    data = json.loads(client.get(f"/panel/notes/{n.id}.json").content)
+    assert data["vitals"]["bp"] == "160/100" and data["medications"][0] == {
+        "name": "Lizinopril", "dose": "10 mg", "how": "ertalab", "duration": "doimiy"}
+    assert data["tests_ordered"] == ["UQT", "EKG"] and data["icd10"] == "I10"
+    wb = load_workbook(io.BytesIO(client.get("/panel/notes/export.xlsx").content))
+    ws, wm = wb["Yozuvlar"], wb["Dorilar"]
+    head, row = [c.value for c in ws[1]], [c.value for c in ws[2]]
+    assert row[head.index("Qon bosimi")] == "160/100" and row[head.index("Puls")] == "88"
+    assert row[head.index("MKB-10")] == "I10" and "1) Lizinopril — 10 mg" in row[head.index("Dorilar")]
+    meds = list(wm.iter_rows(min_row=2, values_only=True))
+    assert len(meds) == 2 and meds[1][5] == "Aspirin" and meds[1][-2] == "I10"

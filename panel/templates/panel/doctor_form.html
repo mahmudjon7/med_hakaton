@@ -17,8 +17,10 @@
   @media (max-width:600px) { .grid { grid-template-columns:1fr; } }
 </style>{% endblock %}
 {% block content %}
-<p><a href="{% url 'panel:doctors' %}">← Shifokorlar</a></p>
-<h1>{% if doctor %}{{ doctor.full_name }}{% else %}Yangi shifokor{% endif %}</h1>
+{% if request.doctor %}<h1>Mening ma'lumotlarim</h1>
+<p class="sub">{{ doctor.specialty.name }} · Bu ma'lumotlarni bemorlarga bot va saytdagi AI aytadi. Mutaxassislikni klinika admini o'zgartiradi.</p>
+{% else %}<p><a href="{% url 'panel:doctors' %}">← Shifokorlar</a></p>
+<h1>{% if doctor %}{{ doctor.full_name }}{% else %}Yangi shifokor{% endif %}</h1>{% endif %}
 <p class="sub">Saqlaganda keyingi 14 kunlik jadval avtomatik tuziladi. Allaqachon yozilgan bemorlar o'zgarmaydi.</p>
 
 <form method="post" class="card form" id="docform" novalidate>
@@ -31,6 +33,16 @@
       {% for e in field.errors %}<p class="ferr">{{ e }}</p>{% endfor %}</div>
     {% endif %}{% endfor %}
     <datalist id="specialty-list">{% for n in f.specialty_names %}<option value="{{ n }}">{% endfor %}</datalist>
+  </div>
+
+  <div class="field{% if f.about.errors %} has-err{% endif %}">
+    <label for="{{ f.about.id_for_label }}">{{ f.about.label }}</label>{{ f.about }}
+    <p class="help">{{ f.about.help_text }}</p>
+    {% for e in f.about.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+  <div class="field{% if f.experience_years.errors %} has-err{% endif %}" style="max-width:200px">
+    <label for="{{ f.experience_years.id_for_label }}">{{ f.experience_years.label }}</label>{{ f.experience_years }}
+    {% for e in f.experience_years.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
   </div>
 
   <div class="field{% if f.slot_minutes.errors %} has-err{% endif %}">
@@ -55,11 +67,12 @@
 
   <div class="preview" id="preview" aria-live="polite"></div>
 
-  <div class="field"><label class="check">{{ f.active }} {{ f.active.label }} (bot bu shifokorga yozadi)</label></div>
+  {% if f.active %}<div class="field"><label class="check">{{ f.active }} {{ f.active.label }} (bot bu shifokorga yozadi)</label></div>{% endif %}
   {% for e in f.non_field_errors %}<p class="ferr">{{ e }}</p>{% endfor %}
   {% endwith %}
-  <div class="row"><button class="btn primary">Saqlash</button><a class="btn" href="{% url 'panel:doctors' %}">Bekor qilish</a></div>
+  <div class="row"><button class="btn primary">Saqlash</button><a class="btn" href="{% if request.doctor %}{% url 'panel:dashboard' %}{% else %}{% url 'panel:doctors' %}{% endif %}">Bekor qilish</a></div>
 </form>
+{% if bot_doctor %}{% include "panel/_bot_key.html" %}{% endif %}
 
 <script>
 (function () {

@@ -45,10 +45,9 @@ def test_home_lists_only_open_clinics(client, site):
     make_clinic("toxtagan", doctor="Dr. X", active=False)
     make_clinic("qarzdor", doctor="Dr. Y", paid_until=timezone.localdate() - dt.timedelta(days=1))
     Clinic.objects.create(name="Shifokorsiz", slug="bosh")
-    page = client.get("/").content.decode()
-    assert "Klinika sayt" in page
-    for hidden in ("Klinika toxtagan", "Klinika qarzdor", "Shifokorsiz"):
-        assert hidden not in page
+    # Bosh sahifa endi faqat AI chat; yo'naltiruvchi AI ham faqat ochiq klinikalarni ko'radi
+    from core.services.router import public_clinics
+    assert [c.slug for c in public_clinics()] == ["sayt"]
     assert [c["slug"] for c in client.get("/api/public/clinics").json()["clinics"]] == ["sayt"]
 
 
@@ -141,13 +140,15 @@ def test_clinic_page_renders(client, site):
     assert client.get("/k/yoq/").status_code == 404
 
 
-def test_clinic_site_landing_is_ai_first(client, site):
+def test_clinic_site_is_only_ai_chat(client, site):
+    """Klinika sahifasi = faqat AI chat: qo'shimcha bloklar yo'q, AI faqat shu klinikaga yozadi."""
     page = client.get("/k/sayt/").content.decode()
-    assert "Qayeringiz bezovta qilyapti?" in page
-    assert 'data-mode="landing"' in page and 'data-clinic="sayt"' in page and "/api/chat" in page
-    assert "Dr. Sayt" in page and "data-ask=" in page          # shifokor kartasi AI suhbatni boshlaydi
-    assert "?usul=forma" in page and "var SLUG" not in page   # forma alohida sahifada
+    assert 'id="aiLog"' in page and "/api/chat" in page and 'slug: "sayt"' in page
+    assert "AI yordamchisiman" in page                       # salomlashuv darhol chiqadi
+    for gone in ("Qanday ishlaydi", "Shifokorlarimiz", "data-ask=", "Qayeringiz"):
+        assert gone not in page, gone
     assert "Klinika sayt" in page.split("</header>")[0]       # sarlavha klinika nomi bilan
+    assert 'id="aiLoc" type="button" hidden' in page          # joylashuv tugmasi kerak emas
 
 
 def test_full_screen_chat_uses_same_component(client, site):

@@ -1,0 +1,4 @@
+# Konteyner ichida ishlaydigan skriptlar Linux qator oxiri bilan qolsin (Windows'da CRLF bo'lsa ishga tushmaydi)
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf

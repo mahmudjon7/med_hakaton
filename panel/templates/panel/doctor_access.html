@@ -1,0 +1,58 @@
+{% extends "panel/base.html" %}
+{% block title %}Panelga kirish — {{ doctor.full_name }}{% endblock %}
+{% block extra_head %}<style>
+  .box { max-width:620px; }
+  .creds { background:var(--accent-soft); border:1px solid #b8ded6; border-radius:12px; padding:14px 16px; margin-bottom:16px; }
+  .creds dl { display:grid; grid-template-columns:90px 1fr; gap:6px 12px; margin:10px 0 0; }
+  .creds dt { color:var(--muted); } .creds dd { margin:0; font-weight:600; word-break:break-all; }
+  .creds code { font-size:15px; background:#fff; padding:2px 8px; border-radius:6px; }
+  .field { margin-bottom:14px; } .field label { display:block; font-weight:500; margin-bottom:4px; }
+  .field input { width:100%; font:inherit; padding:8px 11px; border:1px solid var(--line); border-radius:8px; }
+  .help { color:var(--muted); font-size:13px; margin:4px 0 0; } .ferr { color:var(--danger); font-size:13px; margin:4px 0 0; }
+  ul.can { margin:8px 0 0; padding-left:20px; color:var(--muted); font-size:14px; }
+</style>{% endblock %}
+{% block content %}
+<p><a href="{% url 'panel:doctors' %}">← Shifokorlar</a></p>
+<h1>Panelga kirish: {{ doctor.full_name }}</h1>
+<p class="sub">{{ doctor.specialty.name }}</p>
+
+{% if creds %}
+<div class="creds box" role="alert">
+  <strong>Kirish ma'lumoti — faqat hozir ko'rinadi. Nusxalab shifokorga bering:</strong>
+  <dl>
+    <dt>Panel</dt><dd>{{ request.scheme }}://{{ request.get_host }}{% url 'panel:login' %}</dd>
+    <dt>Login</dt><dd><code>{{ creds.username }}</code></dd>
+    <dt>Parol</dt><dd><code>{{ creds.password }}</code></dd>
+  </dl>
+</div>
+{% endif %}
+
+<div class="card box">
+  {% if account %}
+    <p>Shifokor panelga <strong>{{ account.user.username }}</strong> logini bilan kiradi.</p>
+    <div class="row">
+      <form class="inline" method="post" onsubmit="return confirm('Yangi parol yaratilsinmi? Eski parol ishlamay qoladi.')">{% csrf_token %}
+        <button class="btn" name="action" value="reset">Yangi parol berish</button></form>
+      <form class="inline" method="post" onsubmit="return confirm('{{ doctor.full_name|escapejs }} panelga kira olmasinmi? Shifokor va uning qabullari o\'chmaydi.')">{% csrf_token %}
+        <button class="btn danger" name="action" value="remove">Kirishni olib qo'yish</button></form>
+    </div>
+  {% else %}
+    <form method="post" novalidate>{% csrf_token %}
+      <div class="field{% if form.username.errors %} has-err{% endif %}">
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>{{ form.username }}
+        <p class="help">{{ form.username.help_text }}</p>
+        {% for e in form.username.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+      </div>
+      <button class="btn primary" name="action" value="create">Login va parol yaratish</button>
+    </form>
+  {% endif %}
+  <p style="margin:16px 0 0"><strong>Shifokor o'z panelida:</strong></p>
+  <ul class="can">
+    <li>o'z ma'lumotlarini to'ldiradi: tajriba, o'zi haqida, ish vaqti, bir bemorga ketadigan vaqt — bot va sayt shunga qarab yozadi;</li>
+    <li>faqat o'z jadvali va qabullarini ko'radi, vaqtni yopadi/ochadi;</li>
+    <li>AI-kotib bilan tibbiy yozuv tuzadi.</li>
+  </ul>
+  <p class="help">Boshqa shifokorlar, mutaxassisliklar va klinika sozlamalari unga ko'rinmaydi.</p>
+</div>
+{% include "panel/_bot_key.html" %}
+{% endblock %}

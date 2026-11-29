@@ -4,7 +4,7 @@ import httpx
 from django import forms
 from django.contrib.auth import get_user_model
 
-from core.models import Clinic
+from core.models import Clinic, OtherHospital
 
 TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{30,}$")
 
@@ -21,10 +21,39 @@ def telegram_get_me(token):
     return None
 
 
+COORDS_RE = re.compile(r"(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})")
+GMAPS_AT_RE = re.compile(r"@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)")
+GMAPS_D_RE = re.compile(r"!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)")
+YANDEX_LL_RE = re.compile(r"[?&](?:ll|pt)=(-?\d{1,3}\.\d+)(?:%2C|,)(-?\d{1,2}\.\d+)")
+
+
+def parse_location(text):
+    """'41.2995, 69.2401', Google Maps yoki Yandex xarita havolasidan (lat, lng). Topilmasa None."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    for rx in (GMAPS_D_RE, GMAPS_AT_RE):
+        m = rx.search(text)
+        if m:
+            return float(m.group(1)), float(m.group(2))
+    m = YANDEX_LL_RE.search(text)
+    if m:  # Yandex: ll=uzunlik,kenglik
+        return float(m.group(2)), float(m.group(1))
+    m = COORDS_RE.search(text)
+    if m:
+        return float(m.group(1)), float(m.group(2))
+    return None
+
+
 class ClinicForm(forms.ModelForm):
+    location = forms.CharField(
+        label="Xaritadagi joyi", required=False, max_length=600,
+        help_text="Google Maps / Yandex havolasi yoki koordinata (41.2995, 69.2401). Bosh sahifadagi AI bemorni "
+                  "eng yaqin klinikaga shu bo'yicha yo'naltiradi.")
+
     class Meta:
         model = Clinic
-        fields = ["name", "slug", "address", "phone", "monthly_price", "paid_until", "active",
+        fields = ["name", "slug", "address", "district", "landmark", "phone", "monthly_price", "paid_until", "active",
                   "telegram_bot_token", "notes"]
         widgets = {
             "paid_until": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -32,11 +61,43 @@ class ClinicForm(forms.ModelForm):
             "telegram_bot_token": forms.PasswordInput(render_value=True, attrs={"autocomplete": "off"}),
         }
         help_texts = {
-            "slug": "Lotin harf, raqam va '-'. Veb-chat havolasi: /c/<qisqa-nom>/chat/",
+            "slug": "Kichik lotin harf, raqam va '-'. Klinika subdomeni: <qisqa-nom>.sayt-domeni (sayt va /admin panel).",
             "paid_until": "Shu kungacha to'langan. Bo'sh qoldirilsa — cheklovsiz (sinov uchun).",
             "telegram_bot_token": "Klinika @BotFather dan oladi. Saqlashda Telegram orqali tekshiriladi.",
             "active": "O'chirilsa, bot bemorlarga \"xizmat vaqtincha to'xtatilgan\" deydi.",
+            "district": "Masalan: Toshkent sh., Chilonzor tumani",
+            "landmark": "Masalan: Chilonzor metrosi yonida, Oloy bozori ro'parasida",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.latitude is not None and not self.is_bound:
+            self.initial["location"] = f"{self.instance.latitude:.6f}, {self.instance.longitude:.6f}"
+
+    def clean_slug(self):
+        from core.middleware import RESERVED_SUBDOMAINS
+        slug = (self.cleaned_data.get("slug") or "").strip().lower()
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?", slug):
+            raise forms.ValidationError("Faqat kichik lotin harf, raqam va '-' (boshi va oxiri harf/raqam) — "
+                                        "bu klinika subdomeni bo'ladi.")
+        if slug in RESERVED_SUBDOMAINS:
+            raise forms.ValidationError("Bu nom band (tizim uchun). Boshqa nom tanlang.")
+        return slug
+
+    def clean_location(self):
+        raw = self.cleaned_data.get("location", "").strip()
+        if not raw:
+            self.coords = (None, None)
+            return ""
+        coords = parse_location(raw)
+        if coords is None:
+            raise forms.ValidationError("Joyni aniqlab bo'lmadi. Google Maps'da joyni bosib, koordinatani "
+                                        "(41.2995, 69.2401) nusxalang yoki to'liq havolani qo'ying.")
+        lat, lng = coords
+        if not (37.0 <= lat <= 45.7 and 55.9 <= lng <= 73.2):
+            raise forms.ValidationError("Koordinata O'zbekistondan tashqarida. Kenglik va uzunlik joyi almashmaganini tekshiring.")
+        self.coords = coords
+        return raw
 
     def clean_telegram_bot_token(self):
         token = self.cleaned_data["telegram_bot_token"].strip()
@@ -59,6 +120,8 @@ class ClinicForm(forms.ModelForm):
 
     def save(self, commit=True):
         self.instance.telegram_bot_username = getattr(self, "bot_username", "") or ""
+        if hasattr(self, "coords"):
+            self.instance.latitude, self.instance.longitude = self.coords
         return super().save(commit)
 
 
@@ -73,3 +136,28 @@ class ClinicAdminForm(forms.Form):
         if get_user_model().objects.filter(username__iexact=u).exists():
             raise forms.ValidationError("Bu login band.")
         return u
+
+
+class OtherHospitalForm(forms.ModelForm):
+    """Biz bilan ishlamaydigan shifoxona (faqat ma'lumot). Joy — xuddi klinikadagidek havola yoki koordinata."""
+
+    location = forms.CharField(
+        label="Xaritadagi joyi", required=False, max_length=600,
+        help_text="Google Maps / Yandex havolasi yoki koordinata (41.2995, 69.2401). Joysiz shifoxona AI'da faqat "
+                  "tuman nomi mos kelganda chiqadi.")
+
+    class Meta:
+        model = OtherHospital
+        fields = ["name", "kind", "services", "district", "address", "landmark", "phone", "active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.latitude is not None and not self.is_bound:
+            self.initial["location"] = f"{self.instance.latitude:.6f}, {self.instance.longitude:.6f}"
+
+    clean_location = ClinicForm.clean_location
+
+    def save(self, commit=True):
+        if hasattr(self, "coords"):
+            self.instance.latitude, self.instance.longitude = self.coords
+        return super().save(commit)

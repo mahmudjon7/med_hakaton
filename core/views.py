@@ -58,6 +58,8 @@ def api_chat(request):
     user_id = str(body.get("user_id") or "")
     text = body.get("text")
     slug = str(body.get("clinic") or "")
+    if not slug and channel == "web":
+        return _router_chat(request, body, user_id)  # bosh sahifa: klinika hali tanlanmagan
     clinic = Clinic.objects.filter(slug=slug).first() if SLUG_RE.match(slug) else None
     if clinic is None:
         return _error("Klinika topilmadi", 404)
@@ -85,6 +87,51 @@ def api_chat(request):
 
     result = get_service().handle(clinic, channel, user_id, text)
     return JsonResponse(result)
+
+
+@require_GET
+def tls_check(request):
+    """Caddy 'on_demand_tls' so'raydi: shu domenga HTTPS sertifikat olinsinmi? Faqat asosiy domen va mavjud
+    klinika subdomenlari — begona domenlar uchun sertifikat olinmaydi."""
+    from core.middleware import clinic_slug_from_host
+    domain = (request.GET.get("domain") or "").lower().strip(".")
+    base = settings.BASE_DOMAIN
+    if base and domain in (base, f"www.{base}"):
+        return JsonResponse({"ok": True})
+    slug = clinic_slug_from_host(domain)
+    if slug and Clinic.objects.filter(slug=slug).exists():
+        return JsonResponse({"ok": True})
+    return _error("Noma'lum domen", 404)
+
+
+_router = None
+
+
+def get_router():
+    global _router
+    if _router is None:
+        from core.services.router import RouterService
+        _router = RouterService(lambda: get_service().llm)
+    return _router
+
+
+def _router_chat(request, body, user_id):
+    """Bosh sahifadagi AI: manzil so'rab eng yaqin klinikaga yo'naltiradi, so'ng suhbat klinikaga o'tadi."""
+    if not WEB_USER_ID_RE.match(user_id):
+        return _error("user_id noto'g'ri", 400)
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return _error("Xabar bo'sh", 400)
+    text = text.strip()
+    if len(text) > settings.CHAT_MAX_TEXT:
+        return _error(f"Xabar juda uzun ({settings.CHAT_MAX_TEXT} belgidan oshmasin)", 400)
+    location = body.get("location")
+    if not isinstance(location, dict):
+        location = None
+    ip = request.META.get("REMOTE_ADDR", "?")
+    if _rate_limited(f"router:web:{user_id}") or _rate_limited(f"ip:{ip}"):
+        return _error("Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring", 429)
+    return JsonResponse(get_router().handle(get_service(), "web", user_id, text, location=location))
 
 
 def _bot_secret_ok(request):

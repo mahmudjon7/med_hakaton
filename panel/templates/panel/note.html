@@ -1,5 +1,5 @@
 {% extends "panel/base.html" %}
-{% block title %}AI-kotib — {{ booking.patient_name }}{% endblock %}
+{% block title %}AI-kotib — {{ hdr.name }}{% endblock %}
 {% block extra_head %}<style>
   .nk { display:grid; grid-template-columns:minmax(0, 360px) minmax(0, 1fr); gap:18px; align-items:start; }
   .nk .card { padding:20px; }
@@ -16,6 +16,29 @@
   @keyframes ring { 0% { box-shadow:0 0 0 0 rgba(217,48,37,.45); } 100% { box-shadow:0 0 0 18px rgba(217,48,37,0); } }
   .rec-time { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
   .rec-hint { color:var(--muted); font-size:14px; }
+  .upl { display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:4px; }
+  .upl input[type=file] { display:none; }
+  .upl .btn { width:100%; justify-content:center; cursor:pointer; }
+  .upl small { color:var(--muted); font-size:12.5px; text-align:center; }
+  .pt { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-bottom:16px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#fafcfb; }
+  .pt .f { margin:0; } .pt .wide { grid-column:1 / -1; }
+  .pt input { width:100%; font:inherit; font-size:14.5px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; }
+  .pt input:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+  .pt h3 { grid-column:1 / -1; margin:0; font-size:14.5px; }
+  .pt .ai { box-shadow:0 0 0 2px var(--accent-soft); }
+  .warn-name { grid-column:1 / -1; font-size:13px; color:var(--warn); background:var(--warn-soft); border-radius:8px; padding:6px 10px; }
+  .warn-name[hidden] { display:none; }
+  .pt.vit { grid-template-columns:repeat(4, 1fr); }
+  .nk input.plain { width:100%; font:inherit; font-size:14.5px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; }
+  .meds-wrap { overflow-x:auto; }
+  .meds { width:100%; border-collapse:collapse; min-width:520px; }
+  .meds th { text-align:left; font-size:12.5px; color:var(--muted); font-weight:600; padding:0 4px 4px; }
+  .meds td { padding:3px 4px; }
+  .meds input { width:100%; font:inherit; font-size:14px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .meds input.ai, .pt input.ai, .nk input.plain.ai { box-shadow:0 0 0 2px var(--accent-soft); }
+  .meds .x { border:0; background:none; font-size:20px; color:var(--muted); cursor:pointer; width:32px; height:32px; }
+  @media (max-width:860px) { .pt.vit { grid-template-columns:repeat(2, 1fr); } }
+  @media (max-width:520px) { .pt { grid-template-columns:1fr; } }
   .or { text-align:center; color:var(--muted); font-size:13px; margin:16px 0 10px; }
   .nk textarea { width:100%; font:inherit; font-size:14.5px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; resize:vertical; background:#fff; }
   .nk textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
@@ -34,15 +57,15 @@
   @media (max-width:860px) { .nk { grid-template-columns:1fr; } }
 </style>{% endblock %}
 {% block content %}
-<p><a href="{% url 'panel:dashboard' %}?date={{ booking.slot.date.isoformat }}">← Qabullar</a> · <a href="{% url 'panel:notes' %}">Barcha yozuvlar</a></p>
+<p><a href="{% url 'panel:dashboard' %}?date={{ hdr.date.isoformat }}">← Qabullar</a> · <a href="{% url 'panel:notes' %}">Barcha yozuvlar</a></p>
 <div class="head" style="margin-bottom:0">
   <div>
-    <h1>AI-kotib: {{ booking.patient_name }}
+    <h1>AI-kotib: {{ hdr.name }}
       {% if note %}<span class="pill {% if note.status == 'final' %}final-pill{% else %}draft-pill{% endif %}">{{ note.get_status_display }}</span>{% endif %}</h1>
     <div class="visit">
-      <span>Shifokor: <b>{{ booking.slot.doctor.full_name }}</b> ({{ booking.slot.doctor.specialty.name }})</span>
-      <span>Qabul: <b>{{ booking.slot.date|date:"d.m.Y" }} {{ booking.slot.start_time|time:"H:i" }}</b></span>
-      <span>Telefon: <b>{{ booking.phone }}</b></span>
+      <span>Shifokor: <b>{{ hdr.doctor }}</b> ({{ hdr.specialty }})</span>
+      <span>{% if hdr.bot %}Telegram bot orqali{% else %}Qabul{% endif %}: <b>{{ hdr.date|date:"d.m.Y" }} {{ hdr.time }}</b></span>
+      {% if hdr.phone %}<span>Telefon: <b>{{ hdr.phone }}</b></span>{% endif %}
     </div>
   </div>
   {% if note %}<div class="row">
@@ -63,6 +86,12 @@
       <div class="rec-time" id="recTime">0:00</div>
       <div class="rec-hint" id="recHint">Bosing va bemor bilan odatdagidek gaplashing. Tugagach yana bosing.</div>
     </div>
+    <p class="or">— yoki tayyor audio fayl —</p>
+    <div class="upl">
+      <label class="btn" for="file">Audio faylni yuklash</label>
+      <input type="file" id="file" accept="audio/*,.mp3,.ogg,.oga,.opus,.m4a,.wav,.aac,.flac">
+      <small>Diktofon yoki Telegram ovozli xabari: mp3, ogg, m4a, wav · 15 MB gacha</small>
+    </div>
     <p class="or">— yoki suhbat matnidan —</p>
     <textarea id="txt" rows="6" placeholder="Shifokor: Nima bezovta qilyapti?&#10;Bemor: Uch kundan beri boshim og'riyapti…"></textarea>
     <button class="btn" id="fromText" type="button" style="width:100%; justify-content:center; margin-top:8px">Matndan yozuv tuzish</button>
@@ -70,14 +99,55 @@
   </div>
   {% endif %}
 
-  <form method="post" action="{% url 'panel:note_save' booking.pk %}" class="card" id="noteForm">
+  <form method="post" action="{{ save_url }}" class="card" id="noteForm">
     {% csrf_token %}
     <h2>{% if note.status == 'final' %}Tibbiy yozuv (tasdiqlangan {{ note.finalized_at|date:"d.m.Y H:i" }}){% else %}2. Yozuvni tekshiring va saqlang{% endif %}</h2>
     <p class="status" id="status" hidden role="status"></p>
     <input type="hidden" name="source" id="source" value="{{ note.source|default:'text' }}">
+    <div class="pt">
+      <h3>Bemor ma'lumoti <span class="muted" style="font-weight:400; font-size:13px">— AI suhbatdan o'zi ajratadi</span></h3>
+      {% for key, label, value in patient %}
+      <div class="f{% if key == 'patient_full_name' or key == 'patient_address' %} wide{% endif %}"><label for="f_{{ key }}">{{ label }}</label>
+        <input id="f_{{ key }}" name="{{ key }}" value="{{ value }}" autocomplete="off"
+               {% if key == 'patient_full_name' %}placeholder="{{ hdr.name }}"{% elif key == 'patient_birth' %}placeholder="12.03.1980 yoki 45 yosh"{% elif key == 'patient_gender' %}placeholder="erkak / ayol"{% endif %}
+               {% if note.status == 'final' %}readonly{% endif %}></div>
+      {% endfor %}
+      <p class="warn-name" id="nameWarn" hidden></p>
+    </div>
     {% for key, label, value in fields %}
     <div class="f"><label for="f_{{ key }}">{{ label }}</label>
       <textarea id="f_{{ key }}" name="{{ key }}" rows="{% if key == 'plan' or key == 'history' %}4{% else %}2{% endif %}" {% if note.status == 'final' %}readonly{% endif %}>{{ value }}</textarea></div>
+      {% if key == 'examination' %}
+      <div class="pt vit">
+        <h3>Ko'rsatkichlar <span class="muted" style="font-weight:400; font-size:13px">— Excel'da alohida ustun</span></h3>
+        {% for vkey, vlabel, vval in vitals %}
+        <div class="f"><label for="v_{{ vkey }}">{{ vlabel }}</label>
+          <input id="v_{{ vkey }}" name="v_{{ vkey }}" value="{{ vval }}" autocomplete="off" {% if note.status == 'final' %}readonly{% endif %}></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if key == 'diagnosis' %}
+      <div class="f" style="max-width:260px"><label for="f_icd10">MKB-10 kodi <span class="muted" style="font-weight:400">(AI taklifi — tekshiring)</span></label>
+        <input id="f_icd10" name="icd10" value="{{ note.icd10 }}" placeholder="masalan I10" autocomplete="off" class="plain" {% if note.status == 'final' %}readonly{% endif %}></div>
+      {% endif %}
+      {% if key == 'plan' %}
+      <div class="f"><label>Tayinlangan dorilar</label>
+        <div class="meds-wrap"><table class="meds" id="meds">
+          <thead><tr>{% for mk, ml in med_keys %}<th>{{ ml }}</th>{% endfor %}{% if note.status != 'final' %}<th></th>{% endif %}</tr></thead>
+          <tbody>
+          {% for m in meds %}<tr>
+            {% for mk, ml in med_keys %}<td><input name="med_{{ mk }}" value="{% for k, v in m.items %}{% if k == mk %}{{ v }}{% endif %}{% endfor %}" aria-label="{{ ml }}" {% if note.status == 'final' %}readonly{% endif %}></td>{% endfor %}
+            {% if note.status != 'final' %}<td><button type="button" class="x" aria-label="Qatorni o'chirish">×</button></td>{% endif %}
+          </tr>{% endfor %}
+          </tbody>
+        </table></div>
+        {% if note.status != 'final' %}<button type="button" class="btn sm" id="addMed" style="margin-top:6px">+ Dori qo'shish</button>{% endif %}
+      </div>
+      <div class="f"><label for="f_tests_ordered">Tayinlangan tahlil va tekshiruvlar</label>
+        <textarea id="f_tests_ordered" name="tests_ordered" rows="2" placeholder="- Umumiy qon tahlili&#10;- EKG" {% if note.status == 'final' %}readonly{% endif %}>{{ note.tests_ordered }}</textarea></div>
+      <div class="f"><label for="f_allergies">Allergiya</label>
+        <input id="f_allergies" name="allergies" value="{{ note.allergies }}" class="plain" autocomplete="off" {% if note.status == 'final' %}readonly{% endif %}></div>
+      {% endif %}
     {% endfor %}
     <details {% if note.transcript %}{% else %}{% endif %}>
       <summary>Suhbat matni (transkripsiya)</summary>
@@ -96,17 +166,62 @@
 
 {% block live %}{% if not note or note.status != 'final' %}<script>
 (function () {
-  var PROCESS = "{% url 'panel:note_process' booking.pk %}";
+  var PROCESS = "{{ process_url }}";
   var $ = function (id) { return document.getElementById(id); };
+  var BOOKED_NAME = "{% if booking %}{{ booking.patient_name|escapejs }}{% endif %}";
+  var PATIENT = ["patient_full_name", "patient_birth", "patient_gender", "patient_address"];
   var KEYS = ["complaint", "history", "examination", "diagnosis", "plan", "next_visit", "transcript"];
   var MAX_SEC = 420, rec = null, busy = false;
   function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
   function status(text, kind) { var s = $("status"); s.textContent = text || ""; s.className = "status " + (kind || ""); s.hidden = !text; }
-  function setBusy(on) { busy = on; $("mic").disabled = on; $("fromText").disabled = on; }
+  function setBusy(on) { busy = on; $("mic").disabled = on; $("fromText").disabled = on; $("file").disabled = on; }
+  function norm(x) { return (x || "").toLowerCase().replace(/[^a-zа-яёўқғҳ]/g, ""); }
+
+  var MED_KEYS = [{% for mk, ml in med_keys %}"{{ mk }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
+  var MED_LABELS = [{% for mk, ml in med_keys %}"{{ ml|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
+  function addMedRow(m) {
+    var tr = document.createElement("tr");
+    MED_KEYS.forEach(function (k, i) {
+      var td = document.createElement("td"), inp = document.createElement("input");
+      inp.name = "med_" + k; inp.value = (m && m[k]) || ""; inp.setAttribute("aria-label", MED_LABELS[i]);
+      if (m && m[k]) inp.classList.add("ai");
+      td.appendChild(inp); tr.appendChild(td);
+    });
+    var td = document.createElement("td"), x = document.createElement("button");
+    x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Qatorni o'chirish");
+    td.appendChild(x); tr.appendChild(td);
+    document.querySelector("#meds tbody").appendChild(tr);
+    return tr;
+  }
+  $("addMed").addEventListener("click", function () { addMedRow({}).querySelector("input").focus(); });
+  document.querySelector("#meds").addEventListener("click", function (e) {
+    if (!e.target.classList.contains("x")) return;
+    var tb = document.querySelector("#meds tbody");
+    if (tb.rows.length > 1) e.target.closest("tr").remove();
+    else e.target.closest("tr").querySelectorAll("input").forEach(function (i) { i.value = ""; });
+  });
 
   function fill(data) {
-    var filled = KEYS.filter(function (k) { return data[k]; }).length;
+    var filled = KEYS.concat(PATIENT).filter(function (k) { return data[k] && k !== "transcript"; }).length;
     KEYS.forEach(function (k) { var el = $("f_" + k); if (el && data[k] !== undefined) el.value = data[k]; });
+    // Bemor ma'lumoti: AI topganini yozamiz, topmaganida shifokor kiritganini o'chirmaymiz
+    PATIENT.forEach(function (k) { var el = $("f_" + k); if (el && data[k]) { el.value = data[k]; el.classList.add("ai"); } });
+    // Tuzilgan qism: ko'rsatkichlar, dorilar jadvali, tahlillar, allergiya, MKB-10
+    var v = data.vitals || {};
+    Object.keys(v).forEach(function (k) { var el = $("v_" + k); if (el && v[k]) { el.value = v[k]; el.classList.add("ai"); filled++; } });
+    if (data.medications && data.medications.length) {
+      var tb = document.querySelector("#meds tbody"); tb.innerHTML = "";
+      data.medications.forEach(function (m) { addMedRow(m); }); filled++;
+    }
+    ["tests_ordered", "allergies", "icd10"].forEach(function (k) {
+      var el = $("f_" + k); if (el && data[k]) { el.value = data[k]; el.classList.add("ai"); filled++; }
+    });
+    var w = $("nameWarn"), n = data.patient_full_name || "";
+    var first = norm(BOOKED_NAME.split(/\s+/)[0]);
+    if (n && first && norm(n).indexOf(first) === -1) {
+      w.textContent = "Diqqat: suhbatdagi ism (" + n + ") qabuldagi ismdan (" + BOOKED_NAME + ") farq qiladi. Tekshiring.";
+      w.hidden = false;
+    } else { w.hidden = true; }
     $("source").value = data.source || "text";
     if (data.transcript) $("f_transcript").closest("details").open = false;
     status("AI yozuv qoralamasi tayyor (" + filled + " ta maydon). Tekshiring, kerak bo'lsa tuzating va saqlang.", "ok");
@@ -187,6 +302,13 @@
     var fd = new FormData(); fd.append("audio", encodeWav(downsample(st.chunks, rate, 16000), 16000), "qabul.wav");
     send(fd);
   }
+  $("file").addEventListener("change", function () {
+    var f = this.files && this.files[0]; this.value = "";
+    if (!f || busy) return;
+    if (f.size > 15 * 1024 * 1024) { status("Fayl juda katta (15 MB gacha).", "err"); return; }
+    if (f.size < 2000) { status("Fayl bo'sh yoki juda qisqa.", "err"); return; }
+    var fd = new FormData(); fd.append("audio", f, f.name); send(fd);
+  });
   $("mic").addEventListener("click", function () { if (busy) return; rec ? stop(true) : start(); });
   window.addEventListener("beforeunload", function (e) { if (rec) { e.preventDefault(); e.returnValue = ""; } });
 })();

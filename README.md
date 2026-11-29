@@ -1,83 +1,93 @@
-# Qabul AI — klinikalar uchun o'zbek tilidagi AI registrator
+# Qabul AI — xususiy klinikalar uchun o'zbek tilidagi AI platforma
 
-Bemor klinika saytida yoki Telegram botida o'z so'zi bilan yozadi ("ikki kundan beri boshim og'riyapti, ertaga kelsam bo'ladimi?") — AI klinikadagi mos mutaxassisni taklif qiladi, kerakli hujjatlarni aytadi, jadvaldan bo'sh vaqtni topadi va bemor tasdiqlagach qabulni band qiladi. Klinika panelida yangi qabul darhol ko'rinadi.
+**Bemor uchun:** shikoyatini o'z so'zi bilan yozadi («tishim og'riyapti, Chilonzorda turaman») yoki joylashuvini
+yuboradi — AI eng yaqin hamkor klinikani va mos shifokorni topadi, bo'sh vaqtni ko'rsatadi va qabulga yozadi.
 
-> Zakovat Hackaton, "Sog'liq" yo'nalishi. Hackathon MVP — **barcha ma'lumotlar soxta (demo)**.
+**Shifokor uchun (AI-kotib):** qabul suhbatini yozib oladi yoki klinika botiga audio yuboradi — AI shikoyat,
+ko'rsatkichlar, tashxis (MKB-10 taklifi) va dorilarni ajratib, tayyor tibbiy yozuv, **Excel** va **JSON** beradi.
+
+> Zakovat Hackaton, «Sog'liq» yo'nalishi. MVP — **barcha klinika va bemor ma'lumotlari soxta (demo)**.
 > AI tashxis qo'ymaydi va dori tavsiya qilmaydi; shoshilinch belgilarda 103 ga yo'naltiradi.
 
-## Nima bor
+## Imkoniyatlar
 
-| Qism | Manzil | Kim uchun |
+| Kim | Nima qiladi | Qayerda |
 |---|---|---|
-| Klinika sayti (AI landing + chat) | `/k/<slug>/` | Bemor |
-| "Vaqtni o'zim tanlayman" forma | `/k/<slug>/?usul=forma` | Bemor |
-| Telegram bot (bir jarayonda barcha klinikalar boti) | `bot/main.py` | Bemor |
-| Klinika paneli: qabullar (real-time), shifokorlar, jadval, mutaxassisliklar, CSV | `/panel/` (yoki `/admin`) | Klinika registratori |
-| **AI-kotib:** qabul suhbatini yozib olish (yoki matn) → tuzilgan tibbiy yozuv → shifokor tasdiqlaydi → chop etish / JSON | `/panel/bookings/<id>/note/`, `/panel/notes/` | Shifokor |
-| Super panel: klinikalar, obuna, Telegram tokenlari, adminlar | `/super/` | Platforma egasi |
-| Ochiq API (sayt/mobil ilova uchun) | `/api/public/...`, `/api/chat` | Frontend |
+| **Bemor** | Landing (Qabul AI va AI-kotib haqida) | `/` |
+| | AI yordamchi: manzil yoki 📍 joylashuv bo'yicha eng yaqin klinikalar (hamkorlar birinchi, yonida ochiq xaritadagi boshqa shifoxonalar), qabulga yozish | `/ai/` |
+| | Bitta klinika sayti — AI chat faqat shu klinikaga yozadi | `/k/<klinika>/` |
+| | Klinikaning Telegram boti (har klinikaning o'z boti) | `bot/main.py` |
+| **Shifokor** | O'z paneli: qabullari, jadvali, «Mening ma'lumotlarim» | `/panel/` |
+| | AI-kotib: mikrofon, audio fayl (mp3/ogg/m4a/wav) yoki matn → tuzilgan yozuv → tasdiqlash → chop etish, Excel, JSON | `/panel/notes/` |
+| | Botda: paneldan kalit oladi → botga yuboradi → audio yuboradi → yozuv, Excel va JSON botning o'zida | Telegram |
+| **Klinika admini** | Qabullar (jonli), shifokorlar, jadval, xodim turlari, shifokorlarga login berish | `/panel/` |
+| **Platforma egasi** | Klinikalar, obuna, Telegram tokenlari, joylashuv, hamkor bo'lmagan shifoxonalar | `/super/` |
 
-**Asosiy tamoyil — mantiq kodda, modelda emas.** Bo'sh vaqt qidirish, band qilish (atomik, ikki kishi bir vaqtga yozila olmaydi), sana, telefon tekshiruvi, tasdiq — Python kodida. Gemini faqat tilni tushunadi va tool chaqiradi; slot va mutaxassislikni o'ylab topa olmaydi.
+**Asosiy tamoyil — mantiq kodda, modelda emas.** Bo'sh vaqt, band qilish (atomik: ikki kishi bir vaqtga
+yozila olmaydi), sana, masofa, telefon tekshiruvi — Python kodida. Gemini faqat tilni tushunadi va tool chaqiradi.
 
-## Tez ishga tushirish (lokal, ~10 daqiqa)
+## Tez ishga tushirish (lokal)
 
 Kerak: Python 3.11+ (3.13 tavsiya), [Gemini API kaliti](https://aistudio.google.com/).
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+# Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env              # GEMINI_API_KEY, DJANGO_SECRET_KEY, BOT_SHARED_SECRET ni to'ldiring
+cp .env.example .env                       # DJANGO_SECRET_KEY, GEMINI_API_KEYS, BOT_SHARED_SECRET
 python manage.py migrate
-python manage.py prepare_demo --owner   # Demo klinika + test akkauntlari (parol chiqadi)
+python manage.py prepare_demo --owner      # demo klinika + 3 ta hakam akkaunti (parol chiqadi)
+python manage.py seed_regions_demo         # ixtiyoriy: har viloyatda demo hamkor klinika (3 shifokor)
 python manage.py runserver
 ```
 
-Oching:
-- `http://127.0.0.1:8000/k/demo/` — bemorlar sayti (AI bilan yozilish)
-- `http://127.0.0.1:8000/admin` — panel (`hakam` — klinika admini, `hakam_platforma` — Super panel)
+Telegram bot (ixtiyoriy): Super panel → klinika → bot tokeni, so'ng alohida terminalda `python -m bot.main`.
 
-Telegram bot (ixtiyoriy): Super panel → klinika → Telegram bot tokenini kiriting, so'ng alohida terminalda:
+**Akkauntlar** (`prepare_demo`, parol buyruq chiqishida yoki `JURY_PASSWORD` dan):
+
+| Login | Panel |
+|---|---|
+| `hakam` | Klinika admini |
+| `hakam_shifokor` | Shifokor: AI-kotib, bot kaliti |
+| `hakam_platforma` | Super panel |
+
+## Serverga joylash (Docker)
 
 ```bash
-python -m bot.main
+docker compose up -d --build     # web + bot + caddy (HTTPS avtomatik); .env da DOMAIN
 ```
 
-AI-kotibni ovoz bilan sinash ssenariysi: [docs/AI_KOTIB_SINOV.md](docs/AI_KOTIB_SINOV.md).
+Batafsil (server tayyorlash, bazani ko'chirish, zaxira, yangilash): [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
-## Testlar va baholash
+## Testlar
 
 ```bash
-pytest                       # 144 test: jadval, parallel band qilish, tool'lar, chat, panel, klinikalar izolyatsiyasi, sayt API
-python eval/run_eval.py      # 20 ta o'zbekcha dialog haqiqiy Gemini bilan -> docs/EVAL.md
+pytest                      # 236 test: jadval, parallel band qilish, AI tool'lari, yo'naltirish, rollar,
+                            # klinikalar izolyatsiyasi, bot API, barcha sahifalar har rol bilan
+python eval/run_eval.py     # 20 ta o'zbekcha dialog haqiqiy Gemini bilan -> docs/EVAL.md (natija: 20/20)
 ```
 
 ## Tuzilma
 
 ```
-config/        Django sozlamalari, URL
-core/          modellar (Clinic, Doctor, Slot, Booking, ...), admin, API
-  services/    scheduling.py (jadval), tools.py (AI tool'lar), chat.py (tool-loop), llm.py (Gemini)
-panel/         klinika paneli           superpanel/  platforma paneli
-public/        bemorlar sayti va ochiq API
-bot/           Telegram botlar          prompts/     system prompt (o'zbekcha)
-eval/          o'zbekcha dialoglar va baholash skripti
-deploy/        serverga joylash (systemd, nginx, DEPLOY.md)
-docs/          qarorlar (DECISIONS.md), eval natijasi, frontend topshirig'i, hakaton hujjatlari qoralamalari
+config/         Django sozlamalari va URL'lar
+core/           modellar, bot API, buyruqlar (prepare_demo, seed_regions_demo, import_osm_hospitals, backup_db)
+  services/     scheduling (jadval), tools + chat (klinika AI), router + places (eng yaqin klinika), llm (Gemini)
+panel/          klinika va shifokor paneli, AI-kotib
+superpanel/     platforma egasi paneli
+public/         landing, AI chat, klinika sahifasi, ochiq API
+bot/            Telegram botlar (bemor rejimi va shifokor AI-kotib rejimi)
+prompts/        AI ko'rsatmalari (o'zbekcha)
+eval/           o'zbekcha dialoglar va baholash skripti
+deploy/         Docker (Caddyfile, entrypoint) va qo'lda joylash fayllari
+docs/           DECISIONS.md (qarorlar jurnali), EVAL.md (sinov natijalari)
 ```
-
-## Hujjatlar
-
-- [deploy/DEPLOY.md](deploy/DEPLOY.md) — Ubuntu VPS'ga joylash (gunicorn, nginx, HTTPS, bot)
-- [docs/DECISIONS.md](docs/DECISIONS.md) — muhim qarorlar va topilgan xatolar jurnali
-- [docs/EVAL.md](docs/EVAL.md) — o'zbekcha dialoglar bo'yicha baholash natijasi
-- [docs/MVP_PASSPORT_NOTES.md](docs/MVP_PASSPORT_NOTES.md) — AI vositalari reyestri
-- [FRONTEND_README.md](FRONTEND_README.md) — frontend dasturchi uchun topshiriq va API
-- [docs/BRIEF.md](docs/BRIEF.md) — boshlang'ich topshiriq (brif)
 
 ## Xavfsizlik va maxfiylik
 
-- Kalitlar faqat `.env` da (repoda yo'q). Telegram tokenlari bazada (MVP; production uchun shifrlash kerak).
-- Bemordan faqat ism va telefon so'raladi; tibbiy tafsilot saqlanmaydi. Loglarda telefon maskalanadi.
-- Bepul Gemini tarifida yuborilgan matnlar Google tomonidan ishlatilishi mumkin — **haqiqiy bemor ma'lumoti faqat pullik tarifda**.
-- Har klinika faqat o'z ma'lumotini ko'radi (kodda va testlarda tekshirilgan).
+- Kalitlar faqat `.env` da (repoga tushmaydi). Bir nechta Gemini kaliti: biri ishlamasa keyingisi.
+- Har klinika faqat o'z ma'lumotini, har shifokor faqat o'zini ko'radi (kodda va testlarda tekshirilgan).
+- AI-kotib audio saqlamaydi — faqat matn va tuzilgan yozuv; yozuvni shifokor tasdiqlaydi.
+- Bepul Gemini tarifida yuborilgan matnlar Google tomonidan ishlatilishi mumkin — **haqiqiy bemor ma'lumoti
+  faqat pullik tarifda**. Telegram tokenlari bazada ochiq saqlanadi (MVP; production uchun shifrlash kerak).
+- Hamkor bo'lmagan shifoxonalar ma'lumoti: © OpenStreetMap hissadorlari (ODbL).

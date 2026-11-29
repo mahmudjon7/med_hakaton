@@ -64,3 +64,13 @@ class ConversationAdmin(admin.ModelAdmin):
     list_display = ("channel", "external_id", "created_at")
     list_filter = ("channel",)
     inlines = [MessageInline]
+
+
+from .models import OtherHospital  # noqa: E402
+
+
+@admin.register(OtherHospital)
+class OtherHospitalAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "district", "phone", "active")
+    list_filter = ("active",)
+    search_fields = ("name", "district", "address")

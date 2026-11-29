@@ -1,0 +1,27 @@
+{% extends "superpanel/base.html" %}
+{% block title %}{% if obj %}{{ obj.name }}{% else %}Yangi shifoxona{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{% url 'super:others' %}">← Boshqa shifoxonalar</a></p>
+<h1>{% if obj %}{{ obj.name }}{% else %}Yangi shifoxona{% endif %}</h1>
+<p class="sub">Biz bilan ishlamaydigan shifoxona: AI uni faqat ma'lumot sifatida aytadi (onlayn yozilish yo'q).</p>
+<form method="post" class="card" style="max-width:720px" novalidate>
+  {% csrf_token %}
+  <div class="grid2">
+    {% for field in form %}{% if field.name != "active" and field.name != "location" %}
+    <div class="field{% if field.errors %} has-err{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {% for e in field.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="field{% if form.location.errors %} has-err{% endif %}">
+    <label for="{{ form.location.id_for_label }}">{{ form.location.label }}</label>{{ form.location }}
+    <p class="help">{{ form.location.help_text }}</p>
+    {% for e in form.location.errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  </div>
+  <div class="field"><label class="check">{{ form.active }} {{ form.active.label }}</label></div>
+  {% for e in form.non_field_errors %}<p class="ferr">{{ e }}</p>{% endfor %}
+  <div class="row"><button class="btn primary">Saqlash</button><a class="btn" href="{% url 'super:others' %}">Bekor qilish</a></div>
+</form>
+{% endblock %}

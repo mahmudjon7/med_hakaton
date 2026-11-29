@@ -13,10 +13,12 @@
     <input type="date" name="date" value="{{ day.isoformat }}" onchange="this.form.submit()">
     <a class="btn sm" href="?date={{ next.isoformat }}{% if doctor_id %}&doctor={{ doctor_id }}{% endif %}" aria-label="Keyingi kun">→</a>
     {% if day != today %}<a class="btn sm" href="?">Bugun</a>{% endif %}
+    {% if not request.doctor %}{# shifokor faqat o'zini ko'radi — filtr kerak emas #}
     <select name="doctor" onchange="this.form.submit()" aria-label="Shifokor">
       <option value="">Barcha shifokorlar</option>
       {% for d in doctors %}<option value="{{ d.id }}" {% if doctor_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.full_name }}</option>{% endfor %}
     </select>
+    {% endif %}
   </form>
 </div>
 

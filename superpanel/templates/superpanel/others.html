@@ -1,0 +1,37 @@
+{% extends "superpanel/base.html" %}
+{% block title %}Boshqa shifoxonalar{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Boshqa shifoxonalar</h1>
+    <p class="sub">Biz bilan ishlamaydigan shifoxonalar. Saytdagi AI hamkor klinikalardan keyin "bundan tashqari yaqin atrofda bunday shifoxonalar ham bor" deb, manzil va telefoni bilan aytadi. Ularga onlayn yozilmaydi.</p>
+  </div>
+  <a class="btn primary" href="{% url 'super:other_new' %}">+ Shifoxona qo'shish</a>
+</div>
+
+<div class="card" style="padding:0; overflow-x:auto">
+  {% if items %}
+  <table>
+    <thead><tr><th>Nomi</th><th>Hudud / manzil</th><th class="hide-sm">Yo'nalishlari</th><th class="hide-sm">Telefon</th><th>Joyi</th><th>Saytda</th><th></th></tr></thead>
+    <tbody>
+    {% for h in items %}
+      <tr>
+        <td style="min-width:150px"><a href="{% url 'super:other_edit' h.id %}"><strong>{{ h.name }}</strong></a>{% if h.kind %}<br><span class="muted">{{ h.kind }}</span>{% endif %}</td>
+        <td>{{ h.district|default:"—" }}{% if h.address %}<br><span class="muted">{{ h.address }}</span>{% endif %}</td>
+        <td class="hide-sm">{{ h.services|default:"umumiy" }}</td>
+        <td class="hide-sm">{{ h.phone|default:"—" }}</td>
+        <td>{% if h.latitude is not None %}✓{% else %}<span class="muted" title="Joyi kiritilmagan: AI faqat tuman nomi mos kelganda aytadi">yo'q</span>{% endif %}</td>
+        <td>{% if h.active %}ha{% else %}<span class="muted">yashirin</span>{% endif %}</td>
+        <td><div class="acts">
+          <a class="btn sm" href="{% url 'super:other_edit' h.id %}">Tahrirlash</a>
+          <form class="inline" method="post" action="{% url 'super:other_delete' h.id %}" onsubmit="return confirm('«{{ h.name|escapejs }}» ro\'yxatdan o\'chirilsinmi?')">{% csrf_token %}
+            <button class="btn sm">O'chirish</button></form>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Hali qo'shilmagan. <a href="{% url 'super:other_new' %}">Birinchisini qo'shing.</a></div>{% endif %}
+</div>
+<p class="muted" style="font-size:13px; margin-top:10px">«OpenStreetMap» turidagi yozuvlar ochiq xaritadan olingan (© OpenStreetMap hissadorlari, ODbL). Telefon va manzilni tekshirib, kerak bo'lsa tuzating.</p>
+{% endblock %}

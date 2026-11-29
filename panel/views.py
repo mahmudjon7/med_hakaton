@@ -7,6 +7,7 @@ import datetime as dt
 from functools import wraps
 
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.db.models import Count, Max, Q
 from django.http import JsonResponse
@@ -16,11 +17,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.exports import bookings_csv_response, notes_xlsx_response
-from core.models import WEEKDAY_CHOICES, Booking, Clinic, Doctor, Slot, Specialty, VisitNote
+from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, Slot, Specialty, VisitNote
 from core.services.llm import LLMError
 from core.services import scheduling
 
-from .forms import DoctorForm, SpecialtyForm
+from .forms import DoctorAccessForm, DoctorForm, DoctorSelfForm, SpecialtyForm
 
 WEEKDAYS = dict(WEEKDAY_CHOICES)
 SESSION_CLINIC = "super_clinic_id"
@@ -31,10 +32,16 @@ def get_user_clinic(request):
     user = request.user
     if not user.is_authenticated or not user.is_active:
         return None
+    host_clinic = getattr(request, "host_clinic", None)  # klinika subdomeni (masalan klinika-1.byteforce-team.uz)
     staff = getattr(user, "clinic_staff", None)
     if staff is not None:
+        # Klinika subdomenida faqat shu klinikaning xodimi ishlaydi
+        if host_clinic is not None and staff.clinic_id != host_clinic.id:
+            return None
         return staff.clinic
     if user.is_superuser:
+        if host_clinic is not None:
+            return host_clinic
         cid = request.session.get(SESSION_CLINIC)
         return Clinic.objects.filter(id=cid).first() if cid else None
     return None
@@ -43,6 +50,8 @@ def get_user_clinic(request):
 def admin_entry(request, rest=""):
     """/admin — web admin panelga kirish: platforma egasi Super panelga, klinika xodimi klinika paneliga."""
     user = request.user
+    if getattr(request, "host_clinic", None) is not None:
+        return redirect("panel:dashboard")  # klinika subdomenida /admin — shu klinika paneli
     if user.is_authenticated and user.is_superuser and not hasattr(user, "clinic_staff"):
         return redirect("super:clinics")
     return redirect("panel:dashboard")  # kirmagan bo'lsa — panel login sahifasiga o'tadi
@@ -57,25 +66,64 @@ def clinic_required(view):
         if clinic is None:
             if request.user.is_superuser:
                 return redirect("super:clinics")
-            messages.error(request, "Sizning akkauntingiz hech qaysi klinikaga biriktirilmagan.")
+            host_clinic = getattr(request, "host_clinic", None)
+            staff = getattr(request.user, "clinic_staff", None)
+            if host_clinic is not None and staff is not None:
+                msg = (f"Bu «{host_clinic.name}» klinikasining paneli. "
+                       "O'z klinikangiz manzilidan kiring yoki shu klinika akkaunti bilan kiring.")
+            else:
+                msg = "Sizning akkauntingiz hech qaysi klinikaga biriktirilmagan."
+            # Sessiya yopiladi: aks holda login sahifasi kirgan foydalanuvchini qaytarib, cheksiz aylanish bo'ladi
+            logout(request)
+            messages.error(request, msg)
             return redirect("panel:login")
         request.clinic = clinic
+        # Shifokor roli: hamma querysetlar (_doctors/_bookings/_slots/_notes) faqat o'zi bilan cheklanadi
+        staff = getattr(request.user, "clinic_staff", None)
+        request.doctor = None
+        if staff is not None and staff.role == ClinicStaff.DOCTOR:
+            if staff.doctor is None or not staff.doctor.active:
+                logout(request)
+                messages.error(request, "Shifokor akkauntingiz faol emas. Klinika admini bilan bog'laning.")
+                return redirect("panel:login")
+            request.doctor = staff.doctor
         return view(request, *args, **kwargs)
     return wrapper
 
 
-# --- klinika bo'yicha filtrlangan querysetlar ---
+def admin_required(view):
+    """Faqat klinika admini (yoki platforma egasi): shifokor bu sahifaga kira olmaydi."""
+    @wraps(view)
+    @clinic_required
+    def wrapper(request, *args, **kwargs):
+        if request.doctor is not None:
+            messages.error(request, "Bu bo'lim faqat klinika admini uchun.")
+            return redirect("panel:dashboard")
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+# --- klinika (shifokor bo'lsa — faqat o'zi) bo'yicha filtrlangan querysetlar ---
 
 def _doctors(request):
-    return Doctor.objects.filter(specialty__clinic=request.clinic)
+    qs = Doctor.objects.filter(specialty__clinic=request.clinic)
+    return qs.filter(pk=request.doctor.pk) if getattr(request, "doctor", None) else qs
 
 
 def _bookings(request):
-    return Booking.objects.filter(slot__doctor__specialty__clinic=request.clinic)
+    qs = Booking.objects.filter(slot__doctor__specialty__clinic=request.clinic)
+    return qs.filter(slot__doctor=request.doctor) if getattr(request, "doctor", None) else qs
 
 
 def _slots(request):
-    return Slot.objects.filter(doctor__specialty__clinic=request.clinic)
+    qs = Slot.objects.filter(doctor__specialty__clinic=request.clinic)
+    return qs.filter(doctor=request.doctor) if getattr(request, "doctor", None) else qs
+
+
+def _notes(request):
+    # Yozuv shifokor orqali topiladi: qabulli (panel) va qabulsiz (Telegram botga yuborilgan audio) yozuvlar
+    qs = VisitNote.objects.filter(doctor__specialty__clinic=request.clinic)
+    return qs.filter(doctor=request.doctor) if getattr(request, "doctor", None) else qs
 
 
 def _specialties(request):
@@ -165,11 +213,11 @@ def export_csv(request):
 
 # --- shifokorlar ---
 
-@clinic_required
+@admin_required
 def doctors(request):
     today = timezone.localdate()
     items = (
-        _doctors(request).select_related("specialty")
+        _doctors(request).select_related("specialty", "account__user")
         .annotate(upcoming=Count("slots__bookings", filter=Q(
             slots__bookings__status=Booking.ACTIVE, slots__date__gte=today)))
         .order_by("-active", "specialty__name", "full_name")
@@ -179,8 +227,13 @@ def doctors(request):
 
 @clinic_required
 def doctor_form(request, pk=None):
+    if request.doctor is not None and pk is None:
+        return redirect("panel:doctor_edit", pk=request.doctor.pk)  # shifokor yangi shifokor qo'sha olmaydi
     doctor = get_object_or_404(_doctors(request), pk=pk) if pk else None
-    form = DoctorForm(request.POST or None, instance=doctor, clinic=request.clinic)
+    if request.doctor is not None:
+        form = DoctorSelfForm(request.POST or None, instance=doctor)
+    else:
+        form = DoctorForm(request.POST or None, instance=doctor, clinic=request.clinic)
     if request.method == "POST" and form.is_valid():
         doctor = form.save()
         r = scheduling.rebuild_schedule(doctor)
@@ -194,14 +247,17 @@ def doctor_form(request, pk=None):
             "Band qilingan qabullar o'zgarmadi."
         ))
         return redirect("panel:doctor_schedule", pk=doctor.pk)
-    return render(request, "panel/doctor_form.html", {"form": form, "doctor": doctor})
+    ctx = {"form": form, "doctor": doctor}
+    if doctor is not None and request.doctor is not None:  # shifokor o'z sahifasida botga ulanish kalitini oladi
+        ctx.update(bot_key_context(request, doctor))
+    return render(request, "panel/doctor_form.html", ctx)
 
 
-@clinic_required
+@admin_required
 @require_POST
 def doctor_delete(request, pk):
     doctor = get_object_or_404(_doctors(request), pk=pk)
-    if Booking.objects.filter(slot__doctor=doctor).exists():
+    if Booking.objects.filter(slot__doctor=doctor).exists() or VisitNote.objects.filter(doctor=doctor).exists():
         upcoming = Booking.objects.filter(
             slot__doctor=doctor, status=Booking.ACTIVE, slot__date__gte=timezone.localdate()).count()
         doctor.active = False
@@ -277,13 +333,13 @@ def doctor_regenerate(request, pk):
 
 # --- mutaxassisliklar ---
 
-@clinic_required
+@admin_required
 def specialties(request):
     items = _specialties(request).annotate(n=Count("doctors", filter=Q(doctors__active=True)))
     return render(request, "panel/specialties.html", {"specialties": items})
 
 
-@clinic_required
+@admin_required
 def specialty_form(request, pk=None):
     spec = get_object_or_404(_specialties(request), pk=pk) if pk else None
     form = SpecialtyForm(request.POST or None, instance=spec, clinic=request.clinic)
@@ -294,7 +350,7 @@ def specialty_form(request, pk=None):
     return render(request, "panel/specialty_form.html", {"form": form, "spec": spec})
 
 
-@clinic_required
+@admin_required
 @require_POST
 def specialty_delete(request, pk):
     spec = get_object_or_404(_specialties(request), pk=pk)
@@ -308,9 +364,29 @@ def specialty_delete(request, pk):
 
 # --- AI-kotib: qabul suhbatidan tibbiy yozuv ---
 
-NOTE_AUDIO_MAX_BYTES = 15 * 1024 * 1024          # ~7 daqiqa WAV (16 kHz mono)
-NOTE_AUDIO_TYPES = {"audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/mpeg", "audio/mp3",
-                    "audio/aac", "audio/mp4", "audio/x-m4a", "audio/flac"}
+NOTE_AUDIO_MAX_BYTES = 15 * 1024 * 1024          # ~7 daqiqa WAV yoki ~30+ daqiqa mp3/ogg (Gemini inline < 20 MB)
+# Brauzer/Telegram turlicha MIME beradi -> Gemini tushunadigan turga keltiramiz
+NOTE_AUDIO_TYPES = {
+    "audio/wav": "audio/wav", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav", "audio/vnd.wave": "audio/wav",
+    "audio/ogg": "audio/ogg", "audio/opus": "audio/ogg", "application/ogg": "audio/ogg",
+    "audio/mpeg": "audio/mp3", "audio/mp3": "audio/mp3",
+    "audio/aac": "audio/aac", "audio/x-aac": "audio/aac",
+    "audio/mp4": "audio/mp4", "audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4",
+    "audio/flac": "audio/flac", "audio/x-flac": "audio/flac",
+    "audio/aiff": "audio/aiff", "audio/x-aiff": "audio/aiff",
+}
+NOTE_AUDIO_EXT = {"wav": "audio/wav", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
+                  "mp3": "audio/mp3", "aac": "audio/aac", "m4a": "audio/mp4", "flac": "audio/flac",
+                  "aif": "audio/aiff", "aiff": "audio/aiff"}
+
+
+def _audio_mime(upload):
+    """Fayl turi: avval MIME, bo'lmasa (masalan application/octet-stream) — kengaytma bo'yicha."""
+    mime = (upload.content_type or "").split(";")[0].strip().lower()
+    if mime in NOTE_AUDIO_TYPES:
+        return NOTE_AUDIO_TYPES[mime]
+    ext = (upload.name or "").rsplit(".", 1)[-1].lower() if "." in (upload.name or "") else ""
+    return NOTE_AUDIO_EXT.get(ext)
 
 
 def _scribe_llm():
@@ -318,31 +394,62 @@ def _scribe_llm():
     return get_service().llm
 
 
+def _note_page(request, note, booking):
+    """AI-kotib sahifasi: qabulga bog'langan yozuv (booking) yoki botdan kelgan qabulsiz yozuv (note)."""
+    if booking is not None:
+        d = booking.slot.doctor
+        hdr = {"name": booking.patient_name, "date": booking.slot.date, "time": booking.slot.start_time.strftime("%H:%M"),
+               "phone": booking.phone}
+        save_url = reverse("panel:note_save", args=[booking.pk])
+        process_url = reverse("panel:note_process", args=[booking.pk])
+    else:
+        d = note.the_doctor
+        hdr = {"name": note.patient_label, "date": note.visit_date, "time": note.visit_time, "phone": "", "bot": True}
+        save_url = reverse("panel:note_save_pk", args=[note.pk])
+        process_url = reverse("panel:note_process_pk", args=[note.pk])
+    hdr.update(doctor=d.full_name if d else "", specialty=d.specialty.name if d else "")
+    fields = [(key, label, getattr(note, key) if note else "") for key, label in VisitNote.FIELDS]
+    patient = [(key, label, getattr(note, key) if note else "") for key, label in VisitNote.PATIENT_FIELDS]
+    vitals = [(key, label, (note.vitals or {}).get(key, "") if note else "") for key, label in VisitNote.VITALS]
+    meds = (note.medications if note and note.medications else []) or [{}]
+    return render(request, "panel/note.html", {"booking": booking, "note": note, "hdr": hdr, "save_url": save_url,
+                                               "process_url": process_url, "fields": fields, "patient": patient,
+                                               "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS})
+
+
 @clinic_required
 def note_page(request, booking_pk):
     booking = get_object_or_404(_bookings(request).select_related("slot__doctor__specialty"), pk=booking_pk)
-    note = VisitNote.objects.filter(booking=booking).first()
-    fields = [(key, label, getattr(note, key) if note else "") for key, label in VisitNote.FIELDS]
-    return render(request, "panel/note.html", {"booking": booking, "note": note, "fields": fields})
+    return _note_page(request, VisitNote.objects.filter(booking=booking).first(), booking)
 
 
 @clinic_required
-@require_POST
-def note_process(request, booking_pk):
+def note_detail(request, pk):
+    """Yozuvni id bo'yicha ochish: qabulli bo'lsa qabul sahifasiga, botdan kelgan bo'lsa shu yerda."""
+    note = _note(request, pk)
+    if note.booking_id:
+        return redirect("panel:note", booking_pk=note.booking_id)
+    return _note_page(request, note, None)
+
+
+def _process(request, note):
     """Audio yoki matndan AI yozuv qoralamasi (saqlamaydi — shifokor tekshirib saqlaydi)."""
-    booking = get_object_or_404(_bookings(request), pk=booking_pk)
-    note = VisitNote.objects.filter(booking=booking).first()
+    # AI-kotib — obuna xizmati: obunasi tugagan/o'chirilgan klinikada yangi yozuv tuzilmaydi (eskilari ochiq)
+    if not request.clinic.service_ok and not request.user.is_superuser:
+        return JsonResponse({"error": "Klinika obunasi faol emas — AI-kotib vaqtincha ishlamaydi. "
+                                      "Klinika admini platforma bilan bog'lansin."}, status=402)
     if note and note.status == VisitNote.FINAL:
         return JsonResponse({"error": "Yozuv tasdiqlangan — o'zgartirib bo'lmaydi."}, status=409)
     audio = request.FILES.get("audio")
     transcript = (request.POST.get("transcript") or "").strip()
     try:
         if audio is not None:
-            mime = (audio.content_type or "").split(";")[0].strip().lower()
-            if mime not in NOTE_AUDIO_TYPES:
-                return JsonResponse({"error": "Bu audio formati qo'llab-quvvatlanmaydi."}, status=400)
+            mime = _audio_mime(audio)
+            if not mime:
+                return JsonResponse({"error": "Bu audio formati qo'llab-quvvatlanmaydi (mp3, ogg, m4a, wav, aac, flac)."},
+                                    status=400)
             if audio.size > NOTE_AUDIO_MAX_BYTES:
-                return JsonResponse({"error": "Audio juda uzun (7 daqiqagacha)."}, status=400)
+                return JsonResponse({"error": "Audio fayl juda katta (15 MB gacha)."}, status=400)
             result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime)
             result["source"] = "audio"
         elif transcript:
@@ -359,21 +466,48 @@ def note_process(request, booking_pk):
 
 @clinic_required
 @require_POST
-def note_save(request, booking_pk):
+def note_process(request, booking_pk):
     booking = get_object_or_404(_bookings(request), pk=booking_pk)
-    note = VisitNote.objects.filter(booking=booking).first()
-    if note and note.status == VisitNote.FINAL:
-        messages.error(request, "Yozuv allaqachon tasdiqlangan.")
-        return redirect("panel:note", booking_pk=booking.pk)
-    note = note or VisitNote(booking=booking, created_by=request.user)
+    return _process(request, VisitNote.objects.filter(booking=booking).first())
+
+
+@clinic_required
+@require_POST
+def note_process_pk(request, pk):
+    return _process(request, _note(request, pk))
+
+
+def apply_note_post(note, post):
+    """Formadagi maydonlarni yozuvga yozadi (saqlamaydi)."""
     for key, _ in VisitNote.FIELDS:
-        setattr(note, key, (request.POST.get(key) or "").strip()[:5000])
-    note.transcript = (request.POST.get("transcript") or "").strip()[:30000]
-    if request.POST.get("source") in ("audio", "text"):
-        note.source = request.POST["source"]
+        setattr(note, key, (post.get(key) or "").strip()[:5000])
+    for key, _ in VisitNote.PATIENT_FIELDS:
+        setattr(note, key, (post.get(key) or "").strip()[:VisitNote._meta.get_field(key).max_length])
+    # Tuzilgan qism: ko'rsatkichlar, dorilar jadvali, tahlillar, allergiya, MKB-10
+    note.vitals = {k: (post.get(f"v_{k}") or "").strip()[:40] for k, _ in VisitNote.VITALS}
+    cols = {k: post.getlist(f"med_{k}") for k, _ in VisitNote.MED_KEYS}
+    meds = []
+    for i in range(min(len(cols["name"]), 20)):
+        row = {k: (cols[k][i] if i < len(cols[k]) else "").strip()[:120] for k, _ in VisitNote.MED_KEYS}
+        if row["name"]:
+            meds.append(row)
+    note.medications = meds
+    note.tests_ordered = (post.get("tests_ordered") or "").strip()[:3000]
+    note.allergies = (post.get("allergies") or "").strip()[:300]
+    note.icd10 = (post.get("icd10") or "").strip().upper()[:40]
+    note.transcript = (post.get("transcript") or "").strip()[:30000]
+    if post.get("source") in ("audio", "text", "telegram"):
+        note.source = post["source"]
+
+
+def _save(request, note, back):
+    if note.pk and note.status == VisitNote.FINAL:
+        messages.error(request, "Yozuv allaqachon tasdiqlangan.")
+        return redirect(back)
+    apply_note_post(note, request.POST)
     if not any(getattr(note, key) for key, _ in VisitNote.FIELDS):
         messages.error(request, "Yozuv bo'sh — avval suhbatni yozib oling yoki maydonlarni to'ldiring.")
-        return redirect("panel:note", booking_pk=booking.pk)
+        return redirect(back)
     if request.POST.get("action") == "final":
         note.status = VisitNote.FINAL
         note.finalized_at = timezone.now()
@@ -381,20 +515,35 @@ def note_save(request, booking_pk):
     else:
         messages.success(request, "Qoralama saqlandi.")
     note.save()
-    return redirect("panel:note", booking_pk=booking.pk)
+    return redirect(back)
+
+
+@clinic_required
+@require_POST
+def note_save(request, booking_pk):
+    booking = get_object_or_404(_bookings(request), pk=booking_pk)
+    note = VisitNote.objects.filter(booking=booking).first() or VisitNote(booking=booking, created_by=request.user)
+    return _save(request, note, reverse("panel:note", args=[booking.pk]))
+
+
+@clinic_required
+@require_POST
+def note_save_pk(request, pk):
+    note = _note(request, pk)
+    return _save(request, note, reverse("panel:note_detail", args=[note.pk]))
 
 
 def _note(request, pk):
-    return get_object_or_404(
-        VisitNote.objects.select_related("booking__slot__doctor__specialty__clinic"),
-        pk=pk, booking__slot__doctor__specialty__clinic=request.clinic)
+    return get_object_or_404(_notes(request).select_related("doctor__specialty__clinic", "booking__slot"), pk=pk)
 
 
 @clinic_required
 def note_print(request, pk):
     note = _note(request, pk)
     fields = [(label, getattr(note, key)) for key, label in VisitNote.FIELDS]
-    return render(request, "panel/note_print.html", {"note": note, "b": note.booking, "fields": fields})
+    vitals = [(label, (note.vitals or {}).get(key)) for key, label in VisitNote.VITALS if (note.vitals or {}).get(key)]
+    return render(request, "panel/note_print.html", {"note": note, "d": note.the_doctor, "fields": fields,
+                                                     "vitals": vitals})
 
 
 @clinic_required
@@ -407,18 +556,112 @@ def note_json(request, pk):
 
 @clinic_required
 def notes(request):
-    items = (VisitNote.objects.filter(booking__slot__doctor__specialty__clinic=request.clinic)
-             .select_related("booking__slot__doctor__specialty").order_by("-updated_at")[:200])
+    items = (_notes(request)
+             .select_related("doctor__specialty", "booking__slot").order_by("-updated_at")[:200])
     return render(request, "panel/notes.html", {"notes": items, "today": timezone.localdate()})
 
 
 @clinic_required
 def notes_export(request):
     """Excel (.xlsx): ixtiyoriy ?from=YYYY-MM-DD&to=YYYY-MM-DD (qabul sanasi bo'yicha)."""
-    qs = VisitNote.objects.filter(booking__slot__doctor__specialty__clinic=request.clinic)
+    qs = _notes(request)
     if request.GET.get("from") or request.GET.get("to"):
         start, end = _date_param(request, "from"), _date_param(request, "to")
-        qs = qs.filter(booking__slot__date__range=(min(start, end), max(start, end)))
+        rng = (min(start, end), max(start, end))
+        qs = qs.filter(Q(booking__slot__date__range=rng) | Q(booking__isnull=True, created_at__date__range=rng))
     if request.GET.get("status") == "final":
         qs = qs.filter(status="final")
     return notes_xlsx_response(qs)
+
+
+# --- shifokorlarga panelga kirish berish (faqat klinika admini) ---
+
+ACCESS_SESSION = "doctor_access_credentials"
+
+
+def _new_password():
+    import secrets
+    return secrets.token_urlsafe(9)
+
+
+@admin_required
+def doctor_access(request, pk):
+    """Shifokorga login berish, parolni yangilash yoki kirishni olib qo'yish. Parol faqat bir marta ko'rsatiladi."""
+    from django.contrib.auth import get_user_model
+
+    doctor = get_object_or_404(_doctors(request).select_related("specialty"), pk=pk)
+    account = ClinicStaff.objects.filter(doctor=doctor).select_related("user").first()
+    form = DoctorAccessForm(request.POST or None, initial={"username": suggested_username(doctor)})
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create" and account is None and form.is_valid():
+            password = _new_password()
+            user = get_user_model().objects.create_user(username=form.cleaned_data["username"], password=password)
+            ClinicStaff.objects.create(user=user, clinic=request.clinic, role=ClinicStaff.DOCTOR, doctor=doctor)
+            request.session[ACCESS_SESSION] = {"doctor": doctor.full_name, "username": user.username, "password": password}
+            messages.success(request, f"{doctor.full_name} uchun panelga kirish yaratildi.")
+            return redirect("panel:doctor_access", pk=pk)
+        if action == "reset" and account is not None:
+            password = _new_password()
+            account.user.set_password(password)
+            account.user.save(update_fields=["password"])
+            request.session[ACCESS_SESSION] = {"doctor": doctor.full_name, "username": account.user.username,
+                                               "password": password}
+            messages.success(request, "Yangi parol yaratildi. Eski parol endi ishlamaydi.")
+            return redirect("panel:doctor_access", pk=pk)
+        if action == "remove" and account is not None:
+            account.user.delete()  # ClinicStaff ham o'chadi; shifokor va uning qabullari qoladi
+            messages.success(request, f"{doctor.full_name} endi panelga kira olmaydi.")
+            return redirect("panel:doctors")
+    creds = request.session.pop(ACCESS_SESSION, None)
+    return render(request, "panel/doctor_access.html", {"doctor": doctor, "account": account, "form": form,
+                                                        "creds": creds, **bot_key_context(request, doctor)})
+
+
+def suggested_username(doctor):
+    import re
+    base = re.sub(r"[^a-z0-9]+", "", doctor.full_name.lower().replace("dr.", "").split("(")[0].split()[-1]
+                  if doctor.full_name.split() else "") or "shifokor"
+    return f"{base}{doctor.pk}"
+
+
+# --- Shifokorni klinika botiga ulash (AI-kotib Telegram orqali) ---
+
+BOT_KEY_SESSION = "doctor_bot_key"
+
+
+@clinic_required
+@require_POST
+def doctor_bot_key(request, pk):
+    """Bir martalik kalit: shifokor o'zi (o'z sahifasida) yoki klinika admini oladi. Kalit bir marta ko'rsatiladi."""
+    from core.models import DoctorBotKey
+    doctor = get_object_or_404(_doctors(request), pk=pk)
+    key = DoctorBotKey.issue(doctor)
+    request.session[BOT_KEY_SESSION] = {"doctor": doctor.pk, "code": key.code,
+                                        "expires": timezone.localtime(key.expires_at).strftime("%H:%M")}
+    return redirect(_bot_back(request, doctor))
+
+
+@clinic_required
+@require_POST
+def doctor_bot_unlink(request, pk):
+    doctor = get_object_or_404(_doctors(request), pk=pk)
+    doctor.telegram_user_id = ""
+    doctor.save(update_fields=["telegram_user_id"])
+    messages.success(request, f"{doctor.full_name} Telegram botdan uzildi.")
+    return redirect(_bot_back(request, doctor))
+
+
+def _bot_back(request, doctor):
+    if request.doctor is not None:
+        return reverse("panel:doctor_edit", args=[doctor.pk])
+    return reverse("panel:doctor_access", args=[doctor.pk])
+
+
+def bot_key_context(request, doctor):
+    data = request.session.get(BOT_KEY_SESSION)
+    if data and data.get("doctor") == doctor.pk:
+        request.session.pop(BOT_KEY_SESSION)
+    else:
+        data = None
+    return {"bot_doctor": doctor, "bot_key": data, "bot_username": request.clinic.telegram_bot_username}

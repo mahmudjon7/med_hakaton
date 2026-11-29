@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<title>Tibbiy yozuv #{{ note.id }} — {{ b.patient_name }}</title>
+<title>Tibbiy yozuv #{{ note.id }} — {{ note.patient_label }}</title>
 <style>
   @page { size: A4; margin: 18mm; }
   body { font: 12pt/1.5 Georgia, "Times New Roman", serif; color: #111; max-width: 760px; margin: 24px auto; padding: 0 16px; }
@@ -23,20 +23,32 @@
 </head>
 <body>
 <p class="noprint"><button onclick="window.print()">Chop etish / PDF</button></p>
-<h1>{{ b.slot.doctor.specialty.clinic.name }}</h1>
-<p class="sub">{% if b.slot.doctor.specialty.clinic.address %}{{ b.slot.doctor.specialty.clinic.address }}{% endif %}{% if b.slot.doctor.specialty.clinic.phone %} · {{ b.slot.doctor.specialty.clinic.phone }}{% endif %}</p>
+<h1>{{ d.specialty.clinic.name }}</h1>
+<p class="sub">{% if d.specialty.clinic.address %}{{ d.specialty.clinic.address }}{% endif %}{% if d.specialty.clinic.phone %} · {{ d.specialty.clinic.phone }}{% endif %}</p>
 <h1 style="font-size:15pt">Qabul yozuvi № {{ note.id }} {% if note.status != 'final' %}<span class="draft">(QORALAMA — tasdiqlanmagan)</span>{% endif %}</h1>
 <table class="meta">
-  <tr><td>Bemor</td><td>{{ b.patient_name }}, {{ b.phone }}</td></tr>
-  <tr><td>Shifokor</td><td>{{ b.slot.doctor.full_name }} — {{ b.slot.doctor.specialty.name }}</td></tr>
-  <tr><td>Qabul sanasi</td><td>{{ b.slot.date|date:"d.m.Y" }}, {{ b.slot.start_time|time:"H:i" }}</td></tr>
+  <tr><td>Bemor (F.I.Sh.)</td><td>{{ note.patient_label }}{% if note.phone %}, {{ note.phone }}{% endif %}</td></tr>
+  {% if note.patient_birth or note.patient_gender %}<tr><td>Tug'ilgan sana / yosh, jinsi</td><td>{{ note.patient_birth|default:"—" }}{% if note.patient_gender %}, {{ note.patient_gender }}{% endif %}</td></tr>{% endif %}
+  {% if note.patient_address %}<tr><td>Manzil</td><td>{{ note.patient_address }}</td></tr>{% endif %}
+  <tr><td>Shifokor</td><td>{{ d.full_name }} — {{ d.specialty.name }}</td></tr>
+  <tr><td>Qabul sanasi</td><td>{{ note.visit_date|date:"d.m.Y" }}, {{ note.visit_time }}{% if not note.booking_id %} (Telegram bot orqali){% endif %}</td></tr>
 </table>
 {% for label, value in fields %}
-<h2>{{ label }}</h2>
+<h2>{{ label }}{% if forloop.counter == 4 and note.icd10 %} <span style="font-weight:normal">(MKB-10: {{ note.icd10 }})</span>{% endif %}</h2>
 {% if value %}<div class="val">{{ value }}</div>{% else %}<div class="empty">qayd etilmagan</div>{% endif %}
+{% if forloop.counter == 3 and vitals %}
+<table class="meta" style="margin-top:8px">{% for vl, vv in vitals %}<tr><td>{{ vl }}</td><td>{{ vv }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% if forloop.counter == 5 %}
+{% if note.medications %}<h2>Tayinlangan dorilar</h2>
+<table class="meta"><tr><td><b>Dori</b></td><td><b>Doza</b></td><td><b>Qanday</b></td><td><b>Muddati</b></td></tr>
+{% for m in note.medications %}<tr><td>{{ m.name }}</td><td>{{ m.dose }}</td><td>{{ m.how }}</td><td>{{ m.duration }}</td></tr>{% endfor %}</table>{% endif %}
+{% if note.tests_ordered %}<h2>Tahlil va tekshiruvlar</h2><div class="val">{{ note.tests_ordered }}</div>{% endif %}
+{% if note.allergies %}<h2>Allergiya</h2><div class="val">{{ note.allergies }}</div>{% endif %}
+{% endif %}
 {% endfor %}
 <div class="sign">
-  <span>Shifokor: {{ b.slot.doctor.full_name }}</span>
+  <span>Shifokor: {{ d.full_name }}</span>
   <span>Imzo: ____________________</span>
 </div>
 <p class="foot">Yozuv AI-kotib yordamida suhbatdan tuzilgan{% if note.finalized_at %} va shifokor tomonidan {{ note.finalized_at|date:"d.m.Y H:i" }} da tasdiqlangan{% endif %}. Qabul AI.</p>

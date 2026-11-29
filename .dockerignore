@@ -1,0 +1,15 @@
+# Maxfiy va mahalliy fayllar image ichiga TUSHMASIN (.env — kalitlar, baza — bemorlar ma'lumoti)
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+backups/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+staticfiles/
+eval/results/
+.git/
+.claude/
