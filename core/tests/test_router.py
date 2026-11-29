@@ -400,3 +400,20 @@ def test_listing_limits_far_items_and_size(net):
     assert len(names) <= router.MAX_LISTING and names[0] == "Yunusobod klinikasi"
     assert sum(not o["partner"] for o in out["options"]) == router.MAX_OTHERS
     assert "Uzoq poliklinika" not in names and "Sergeli klinikasi" not in names   # Sergeli ~13 km
+
+
+def test_far_specialty_clinic_does_not_beat_local_clinic(db):
+    """Samarqanddagi bemor: tish shifokori faqat 130 km naridagi Qarshida — tavsiya o'z shahridagi klinika."""
+    make_clinic("samarqand", "Samarqand klinikasi", 39.6542, 66.9597, ("Terapevt", "Pediatr"))
+    make_clinic("qarshi", "Qarshi klinikasi", 38.8606, 65.7891, ("Terapevt", "Tish shifokori"))
+    seen = {}
+
+    def after_tool(contents):
+        seen["r"] = tool_result(contents)
+        return text("Yaqin klinika.")
+
+    llm = FakeLLM([call("find_nearest_clinics", place="Samarqand", specialty="Tish shifokori"), after_tool])
+    out = run_router(llm, "Samarqandda turaman, tishim og'riyapti")
+    assert seen["r"]["clinics"][0]["slug"] == "samarqand"
+    assert out["options"][0]["name"] == "Samarqand klinikasi" and out["options"][0]["recommended"]
+    assert all(o["name"] != "Qarshi klinikasi" for o in out["options"])   # 10 km dan uzoq — ro'yxatda yo'q

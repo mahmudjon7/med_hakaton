@@ -27,6 +27,7 @@ MAX_CLINICS_IN_PROMPT = 60
 MAX_OTHERS = 2          # hamkor bo'lmagan shifoxonalardan nechtasi aytiladi
 OTHER_MAX_KM = 10.0     # tavsiyadan tashqari ro'yxatga faqat shu radius ichidagilari
 MAX_LISTING = 4         # bemorga ko'rsatiladigan ro'yxat (tavsiya + 3 ta)
+PARTNER_NEAR_KM = 30.0  # shundan uzoq hamkor — kerakli mutaxassisligi bo'lsa ham yaqindagidan keyin
 # O'zbekiston chegaralari (taxminiy): model "o'ylab topgan" g'alati koordinatani qabul qilmaymiz
 UZ_LAT, UZ_LNG = (37.0, 45.7), (55.9, 73.2)
 
@@ -156,8 +157,10 @@ def t_find_nearest_clinics(args, ctx):
         rows.append({"clinic": c, "specs": specs, "km": km_to(c), "score": _text_score(place, c),
                      "has_specialty": _specialty_match(wanted, specs)})
 
-    # Tartib: kerakli mutaxassislik bor -> masofa ma'lum (yaqinidan) -> so'z mosligi
-    rows.sort(key=lambda r: (not r["has_specialty"], r["km"] is None, r["km"] or 0, -r["score"], r["clinic"].name))
+    # Tartib: yaqin (30 km ichida) -> kerakli mutaxassislik bor -> masofa (yaqinidan) -> so'z mosligi.
+    # Samarqanddagi bemorga 130 km naridagi "tish shifokori bor" klinika emas, o'z shahridagisi birinchi.
+    rows.sort(key=lambda r: (r["km"] is not None and r["km"] > PARTNER_NEAR_KM, not r["has_specialty"],
+                             r["km"] is None, r["km"] or 0, -r["score"], r["clinic"].name))
     out = []
     for r in rows[:3]:
         c = r["clinic"]
