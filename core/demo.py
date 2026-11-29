@@ -42,6 +42,11 @@ def demo_enter(request, role):
     return redirect("panel:dashboard")
 
 
+def context(request):
+    """Shablonlar uchun: demo rejim yoqiqmi (kirish sahifasida parolsiz tugmalar)."""
+    return {"demo_open": settings.DEMO_OPEN}
+
+
 def demo_healthy(role):
     from core.models import ClinicStaff
     user = get_user_model().objects.filter(username=DEMO_USERS[role], is_active=True).first()

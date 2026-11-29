@@ -6,11 +6,26 @@
   .login input { width:100%; font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
   .login .btn { width:100%; justify-content:center; margin-top:18px; padding:10px; }
   .err { color:var(--danger); margin-top:10px; }
+  .demo-box { margin:0 0 18px; padding:14px; border-radius:12px; background:#eef7f4; border:1px solid #cfe6de; }
+  .demo-box b { display:block; margin-bottom:8px; }
+  .demo-box a { display:block; text-align:center; padding:10px; margin-top:8px; border-radius:8px; font-weight:600;
+                text-decoration:none; background:#0b5e53; color:#fff; }
+  .demo-box a.alt { background:#fff; color:#0b5e53; border:1px solid #0b5e53; }
+  .or { text-align:center; color:var(--muted, #6b7a76); font-size:13px; margin:4px 0 0; }
 </style>{% endblock %}
 {% block content %}
 <div class="login card">
   <h1>Qabul AI</h1>
   <p class="sub">Klinika paneliga kirish</p>
+  {% if demo_open %}
+  <div class="demo-box">
+    <b>Hakamlar uchun — parolsiz kirish</b>
+    <a href="{% url 'demo_enter' 'klinika' %}" {% if next|slice:":7" == "/super/" %}class="alt"{% endif %}>🏥 Klinika admini</a>
+    <a href="{% url 'demo_enter' 'shifokor' %}" class="alt">🩺 Shifokor (AI-kotib)</a>
+    <a href="{% url 'demo_enter' 'platforma' %}" {% if next|slice:":7" != "/super/" %}class="alt"{% endif %}>⚙️ Platforma egasi</a>
+  </div>
+  <p class="or">yoki klinika xodimi sifatida login va parol bilan:</p>
+  {% endif %}
   <form method="post">
     {% csrf_token %}
     <label for="id_username">Login</label>

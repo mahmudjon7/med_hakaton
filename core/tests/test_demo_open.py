@@ -89,3 +89,10 @@ def test_real_owner_not_restricted(client, env):
     client.post(f"/super/clinics/{ca.id}/toggle/", {"next": "/super/"})
     ca.refresh_from_db()
     assert not ca.active
+
+
+def test_login_page_offers_passwordless_demo(client, env, settings):
+    page = client.get("/panel/login/?next=/super/").content.decode()
+    assert "/demo/klinika/" in page and "/demo/shifokor/" in page and "/demo/platforma/" in page
+    settings.DEMO_OPEN = False
+    assert "/demo/klinika/" not in client.get("/panel/login/").content.decode()
