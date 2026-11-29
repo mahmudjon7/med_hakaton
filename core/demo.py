@@ -57,6 +57,10 @@ def context(request):
     if settings.DEMO_OPEN:
         # "Hakam bo'lsangiz" tugmasi har sahifadan asosiy saytning demo bo'limiga olib boradi (subdomendan ham)
         ctx["jury_home"] = root + "#demo"
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            # demo akkauntda — panellar tepasida rollar orasida bir bosishda o'tish qatori
+            ctx["demo_role"] = {v: k for k, v in DEMO_USERS.items()}.get(user.get_username())
     return ctx
 
 

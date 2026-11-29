@@ -153,3 +153,11 @@ def test_landing_has_voice_widget_when_demo_open(client, env, settings):
     assert 'id="mic"' in page and "/api/demo-scribe" in page
     settings.DEMO_OPEN = False
     assert 'id="mic"' not in client.get("/").content.decode()
+
+
+def test_demo_role_switch_bar(client, env):
+    client.get("/demo/klinika/")
+    page = client.get("/panel/").content.decode()
+    assert 'class="demo-bar"' in page and "/demo/shifokor/" in page and "/demo/platforma/" in page
+    client.force_login(env["owner"])                                  # haqiqiy egasi — qator yo'q
+    assert 'class="demo-bar"' not in client.get("/panel/").content.decode()

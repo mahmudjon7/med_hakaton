@@ -93,11 +93,28 @@
     .head { align-items:flex-start; }
     h1 { font-size:20px; }
   }
+  .demo-bar { display:flex; gap:8px; align-items:center; overflow-x:auto; scrollbar-width:none; padding:8px 14px;
+              background:#0b5e53; color:#fff; font-size:13.5px; white-space:nowrap; }
+  .demo-bar::-webkit-scrollbar { display:none; }
+  .demo-bar .lbl { opacity:.8; margin-right:2px; }
+  .demo-bar a { color:#fff; text-decoration:none; padding:5px 11px; border-radius:99px; border:1px solid rgba(255,255,255,.35); flex:none; }
+  .demo-bar a.on { background:#fff; color:#0b5e53; font-weight:600; border-color:#fff; }
+  .demo-bar a.home { margin-left:auto; border-color:transparent; opacity:.9; }
+  @media (max-width:600px) { .demo-bar .lbl { display:none; } .demo-bar a.home { margin-left:0; } }
 </style>
 {% block extra_head %}{% endblock %}
 </head>
 <body>
 {% if user.is_authenticated %}
+{% if demo_role %}
+<div class="demo-bar">
+  <span class="lbl">Demo · rolni tanlang:</span>
+  <a href="{% url 'demo_enter' 'klinika' %}" class="{% if demo_role == 'klinika' %}on{% endif %}">🏥 Klinika admini</a>
+  <a href="{% url 'demo_enter' 'shifokor' %}" class="{% if demo_role == 'shifokor' %}on{% endif %}">🎙 Shifokor (AI-kotib)</a>
+  <a href="{% url 'demo_enter' 'platforma' %}" class="{% if demo_role == 'platforma' %}on{% endif %}">⚙️ Platforma egasi</a>
+  <a href="{{ purpose_url }}" class="home">← Loyiha sahifasi</a>
+</div>
+{% endif %}
 <div class="top"><div class="top-in">
   {% block brand %}<a class="brand" href="{% url 'panel:dashboard' %}">{% if request.clinic %}{{ request.clinic.name }}{% else %}Qabul AI{% endif %}<small>{% if request.doctor %}shifokor paneli{% else %}klinika paneli{% endif %}</small></a>{% endblock %}
   <nav>
@@ -111,7 +128,7 @@
     <a href="{% url 'panel:doctors' %}" class="{% if 'doctor' in u %}on{% endif %}">Shifokorlar</a>
     <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
     {% endif %}
-    <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">Yozuvlar</a>
+    <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">{% if request.doctor %}🎙 AI-kotib · Yozuvlar{% else %}Yozuvlar{% endif %}</a>
     {% endwith %}
     {% endblock %}
   </nav>
