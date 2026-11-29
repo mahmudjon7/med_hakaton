@@ -37,7 +37,23 @@
   .top nav a.jury { color:var(--red); font-weight:600; }
   .top .enter { text-decoration:none; font-weight:600; font-size:14px; padding:9px 16px; border:1.5px solid var(--med); color:var(--med); border-radius:6px; }
   .top .enter:hover { background:var(--med); color:#fff; }
-  @media (max-width:980px) { .top nav { display:none; } .top .enter { margin-left:auto; } }
+  .mnav { display:none; }
+  @media (max-width:980px) {
+    .top nav { display:none; } .top .enter { margin-left:auto; }
+    .mnav { display:flex; gap:8px; overflow-x:auto; padding:8px var(--pad) 10px; border-top:1px solid var(--line-2);
+            scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .mnav::-webkit-scrollbar { display:none; }
+    .mnav a { flex:none; text-decoration:none; font-size:14px; font-weight:500; color:var(--ink-2); padding:7px 12px;
+              border:1px solid var(--line); border-radius:99px; background:var(--white); white-space:nowrap; }
+    .mnav a.jury { color:#fff; background:var(--red); border-color:var(--red); font-weight:600; }
+  }
+  @media (max-width:560px) {
+    .top .wrap { height:58px; gap:12px; }
+    .top .enter { padding:8px 12px; font-size:13px; }
+    .top .enter .long { display:none; }
+    .mark { font-size:17px; } .cross { width:26px; height:26px; }
+  }
+  @media (min-width:561px) { .top .enter .short { display:none; } }
 
   /* --- hero --- */
   .hero { background:var(--white); border-bottom:1px solid var(--line); }
@@ -194,6 +210,46 @@
   .foot .sos { color:var(--red); font-weight:600; }
   .foot a { color:var(--ink-2); }
   .foot .right { margin-left:auto; }
+
+  /* --- telefon va planshet --- */
+  html { scroll-padding-top:120px; }
+  @media (max-width:900px) {
+    .monitor { max-width:560px; }
+    .sec-head p { font-size:16.5px; }
+  }
+  @media (max-width:560px) {
+    .hero .wrap { padding-top:28px; padding-bottom:36px; gap:28px; }
+    .hero h1 { margin:14px 0 16px; }
+    .lede { font-size:16.5px; margin-bottom:22px; }
+    .actions { flex-direction:column; align-items:stretch; }
+    .actions .btn { justify-content:center; }
+    .trust { flex-direction:column; gap:6px; margin-top:18px; }
+    .monitor { border-width:6px; padding:14px 12px 12px; }
+    .rd b { font-size:26px; }
+    .rd span { font-size:12px; }
+    .sec { padding:40px 0; }
+    .sec-head h2 { font-size:27px; }
+    .goal .big { font-size:44px; }
+    .goal > div, .role { padding:18px 16px 18px; }
+    .try { padding:14px; gap:12px; }
+    .try .mic { width:56px; height:56px; }
+    .try-text { flex:1 1 calc(100% - 140px); }
+    .try-text b { font-size:17px; }
+    .rec-time { font-size:18px; min-width:0; }
+    .try .btn { flex:1 1 140px; justify-content:center; }
+    .transcript { padding:10px 10px 14px; }
+    .line { grid-template-columns:1fr; gap:2px; padding:8px 10px; }
+    .record { padding:4px 14px 14px; }
+    .panel-h { font-size:11px; padding:10px 12px; }
+    .panel-h small { display:none; }
+    .exports .ok { margin-left:0; flex-basis:100%; }
+    .dialog { padding:16px 14px; }
+    .msg { font-size:16px; }
+    .opt { flex-direction:column; align-items:flex-start; gap:2px; }
+    .jury-sec h2 { font-size:28px; }
+    .jury-sec .sub { font-size:16px; }
+    .foot .right { margin-left:0; }
+  }
 </style>{% endblock %}
 
 {% block header %}
@@ -206,8 +262,15 @@
     <a href="#klinika">Klinikalar uchun</a>
     {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz, shu yerga bosing</a>{% endif %}
   </nav>
-  <a class="enter" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
-</div></header>
+  <a class="enter" href="{% url 'panel:login' %}"><span class="long">Klinikalar uchun kirish</span><span class="short">Kirish</span></a>
+</div>
+<nav class="mnav" aria-label="Bo'limlar">
+  {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz — shu yerga</a>{% endif %}
+  <a href="#maqsad">Loyiha maqsadi</a>
+  <a href="#kotib">AI-kotib</a>
+  <a href="#bemor">Bemorlar uchun</a>
+  <a href="#klinika">Klinikalar uchun</a>
+</nav></header>
 {% endblock %}
 
 {% block content %}

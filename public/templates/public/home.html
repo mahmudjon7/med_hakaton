@@ -167,6 +167,13 @@
   .brand { min-width:0; }
   @media (max-width:420px) { body.picked .brand > span:last-child { display:none; } .clinic-chip { max-width:58vw; } }
   .top-right a.ghost { text-decoration:none; }
+  .ghost.lnk { display:inline-flex; }
+  .ghost.lnk .short { display:none; }
+  @media (max-width:600px) {
+    .ghost.lnk { width:auto; padding:0 11px; font-size:13.5px; }
+    .ghost.lnk .full { display:none; } .ghost.lnk .short { display:inline; }
+  }
+  @media (max-width:380px) { .ghost.lnk { padding:0 8px; font-size:13px; } }
   .jury-top { text-decoration:none; background:#0b5e53 !important; color:#fff !important; border-color:#0b5e53 !important; font-weight:700; }
 </style>{% endblock %}
 
@@ -190,8 +197,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 9h4M12 7v4M9 21v-5h6v5"/></svg>
       <span id="clinicName"></span>
     </span>
-    <a class="ghost" href="{{ purpose_url }}" title="Loyiha maqsadi">ⓘ<span class="t">Loyiha maqsadi</span></a>
-    {% if demo_open %}<a class="ghost jury-top" href="{{ jury_home }}" title="Hakamlar uchun — parolsiz demo">👨‍⚖️<span class="t">Hakam bo'lsangiz, shu yerga bosing</span></a>{% endif %}
+    <a class="ghost lnk" href="{{ purpose_url }}" title="Loyiha maqsadi"><span class="full">Loyiha maqsadi</span><span class="short">Maqsad</span></a>
+    {% if demo_open %}<a class="ghost lnk jury-top" href="{{ jury_home }}" title="Hakamlar uchun — parolsiz demo"><span class="full">Hakam bo'lsangiz, shu yerga bosing</span><span class="short">Hakam</span></a>{% endif %}
     <button class="ghost" type="button" id="newChat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Yangi suhbat</span>
     </button>
