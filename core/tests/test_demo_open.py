@@ -113,3 +113,43 @@ def test_login_page_offers_passwordless_demo(client, env, settings):
     assert "Hakam bo" in page and "/demo/platforma/" in page
     settings.DEMO_OPEN = False
     assert "Hakam bo" not in client.get("/panel/login/").content.decode()
+
+
+class _FakeScribe:
+    def __init__(self):
+        self.calls = []
+
+    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
+        self.calls.append("audio" if audio_bytes else "text")
+        return {"transcript": "Shifokor: Bosim 165/100.\nBemor: Boshim og'riyapti.", "complaint": "bosh og'rig'i",
+                "diagnosis": "", "icd10": "", "vitals": {"bp": "165/100"}, "medications": []}
+
+
+def test_demo_scribe_text_audio_and_limits(client, env, settings, monkeypatch):
+    from django.core.cache import cache
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    cache.clear()
+    fake = _FakeScribe()
+    monkeypatch.setattr("panel.views._scribe_llm", lambda: fake)
+    r = client.post("/api/demo-scribe", {"transcript": "Shifokor: Nimadan shikoyat qilyapsiz? Bemor: boshim"})
+    assert r.status_code == 200 and r.json()["vitals"]["bp"] == "165/100"
+    f = SimpleUploadedFile("q.wav", b"\x00" * 4000, content_type="audio/wav")
+    assert client.post("/api/demo-scribe", {"audio": f}).status_code == 200
+    assert client.post("/api/demo-scribe", {"transcript": "qisqa"}).status_code == 400
+    assert fake.calls == ["text", "audio"]
+    # daqiqasiga 4 tadan ortiq — 429
+    assert client.post("/api/demo-scribe", {"transcript": "x" * 30}).status_code == 200
+    assert client.post("/api/demo-scribe", {"transcript": "x" * 30}).status_code == 429
+    # hech narsa saqlanmaydi
+    from core.models import VisitNote
+    assert not VisitNote.objects.exists()
+    settings.DEMO_OPEN = False
+    cache.clear()
+    assert client.post("/api/demo-scribe", {"transcript": "x" * 30}).status_code == 404
+
+
+def test_landing_has_voice_widget_when_demo_open(client, env, settings):
+    page = client.get("/").content.decode()
+    assert 'id="mic"' in page and "/api/demo-scribe" in page
+    settings.DEMO_OPEN = False
+    assert 'id="mic"' not in client.get("/").content.decode()

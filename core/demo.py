@@ -19,7 +19,7 @@ from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 DEMO_USERS = {"klinika": "hakam", "shifokor": "hakam_shifokor", "platforma": "hakam_platforma"}
 DEMO_READONLY = "hakam_platforma"
@@ -136,3 +136,55 @@ class DemoLoginView(LoginView):
                 url += "?" + urlencode({"next": nxt})
             ctx["jury_url"] = url
         return ctx
+
+
+DEMO_AUDIO_MAX = 6 * 1024 * 1024   # ~2 daqiqa 16 kHz WAV
+DEMO_TEXT_MAX = 6000
+DEMO_PER_MIN, DEMO_PER_DAY = 4, 30
+
+
+def _ip_limited(ip):
+    from django.core.cache import cache
+    for key, limit, ttl in ((f"dscribe:m:{ip}", DEMO_PER_MIN, 60), (f"dscribe:d:{ip}", DEMO_PER_DAY, 86400)):
+        cache.add(key, 0, timeout=ttl)
+        try:
+            n = cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, timeout=ttl)
+            n = 1
+        if n > limit:
+            return True
+    return False
+
+
+@require_POST
+def demo_scribe(request):
+    """Landingdagi "ovoz yozib ko'ring": audio yoki matn -> AI-kotib yozuvi. Hech narsa saqlanmaydi."""
+    from django.http import JsonResponse
+
+    from core.services.llm import LLMError
+    from panel.views import _audio_mime, _scribe_llm
+
+    if not settings.DEMO_OPEN:
+        raise Http404
+    if _ip_limited(request.META.get("REMOTE_ADDR", "?")):
+        return JsonResponse({"error": "Sinov chegarasi: bir daqiqadan keyin qayta urinib ko'ring."}, status=429)
+    audio = request.FILES.get("audio")
+    text = (request.POST.get("transcript") or "").strip()
+    try:
+        if audio is not None:
+            mime = _audio_mime(audio)
+            if not mime:
+                return JsonResponse({"error": "Bu audio formati qo'llab-quvvatlanmaydi (mp3, ogg, m4a, wav)."}, status=400)
+            if audio.size > DEMO_AUDIO_MAX:
+                return JsonResponse({"error": "Sinov uchun audio 2 daqiqagacha (6 MB gacha) bo'lsin."}, status=400)
+            result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime)
+        elif len(text) >= 20:
+            result = _scribe_llm().scribe(transcript=text[:DEMO_TEXT_MAX])
+        else:
+            return JsonResponse({"error": "Ovoz yozing, audio yuklang yoki suhbat matnini kiriting."}, status=400)
+    except LLMError:
+        return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
+    if not (result.get("transcript") or "").strip():
+        return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofonga yaqinroq gapirib qayta yozing."}, status=422)
+    return JsonResponse(result)

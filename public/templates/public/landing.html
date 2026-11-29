@@ -129,6 +129,27 @@
   .note-line { margin:12px 0 0; font-size:13px; color:var(--muted); }
   @media (max-width:900px) { .specimen { grid-template-columns:1fr; } .field { grid-template-columns:1fr; gap:2px; } }
 
+  /* ovoz yozib sinash */
+  .try { display:flex; align-items:center; gap:18px; flex-wrap:wrap; background:var(--white); border:1.5px solid var(--med);
+         border-radius:6px; padding:16px 18px; margin-bottom:18px; }
+  .mic { width:64px; height:64px; border-radius:50%; border:0; background:var(--red); color:#fff; cursor:pointer; flex:none;
+         display:grid; place-items:center; box-shadow:0 0 0 6px var(--red-soft); }
+  .mic svg { width:28px; height:28px; }
+  .mic[aria-pressed="true"] { animation:pulse 1.2s ease-in-out infinite; }
+  .mic[aria-pressed="true"] svg { display:none; }
+  .mic[aria-pressed="true"]::after { content:""; width:22px; height:22px; background:#fff; border-radius:3px; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 14px var(--red-soft); } }
+  .try-text { flex:1 1 300px; min-width:0; }
+  .try-text b { display:block; font:700 19px/1.3 var(--sans); }
+  .try-text span { color:var(--ink-2); font-size:15px; }
+  .rec-time { font:600 22px var(--mono); color:var(--red); min-width:64px; }
+  .try .btn { padding:11px 16px; font-size:15px; cursor:pointer; }
+  .try-status { margin:-6px 0 16px; font-size:15px; min-height:1.4em; }
+  .try-status.err { color:var(--red); } .try-status.ok { color:var(--med); font-weight:600; }
+  .try-status.busy::before { content:""; display:inline-block; width:12px; height:12px; border:2px solid var(--med); border-right-color:transparent;
+                             border-radius:50%; margin-right:8px; vertical-align:-1px; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
   /* bemor suhbati */
   .dialog { max-width:780px; background:var(--white); border:1px solid var(--line); border-radius:6px; padding:20px 22px; }
   .msg { margin:0 0 14px; font-size:17px; }
@@ -240,33 +261,47 @@
   <div class="sec-head">
     <span class="tag">AI-kotib · shifokorlar uchun</span>
     <h2>Bir qabul — bitta tayyor tibbiy yozuv</h2>
-    <p>Shifokor qabulni telefonda yozib oladi yoki klinika Telegram botiga ovozli xabar yuboradi. AI-kotib suhbatdan kerakli maydonlarni ajratadi, shifokor tekshirib tasdiqlaydi.</p>
+    <p>Shifokor qabulni telefonda yozib oladi yoki klinika Telegram botiga ovozli xabar yuboradi. AI-kotib shifokorning gaplarini tahlil qilib, kerakli maydonlarga ajratadi — o'zidan tashxis qo'shmaydi. Shifokor tekshirib tasdiqlaydi.</p>
   </div>
+  {% if demo_open %}
+  <div class="try" id="try">
+    <button class="mic" id="mic" type="button" aria-pressed="false" aria-label="Ovoz yozishni boshlash">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <div class="try-text"><b>O'zingiz sinab ko'ring — ovoz yozing</b>
+      <span id="tryHint">Qizil tugmani bosing va pastdagi suhbatni ovoz chiqarib o'qing (2 daqiqagacha). Tugagach yana bosing — AI shifokor gaplaridan tibbiy yozuv tuzadi.</span></div>
+    <span class="rec-time" id="recTime">0:00</span>
+    <label class="btn">Audio yuklash<input type="file" id="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden></label>
+    <button class="btn" type="button" id="sample">Namuna matn bilan</button>
+  </div>
+  <p class="try-status" id="tryStatus" role="status"></p>
+  {% endif %}
   <div class="specimen">
     <div class="panel">
-      <div class="panel-h"><span>Qabul suhbati</span><small>audio · o'zbekcha</small></div>
-      <div class="transcript">
+      <div class="panel-h"><span id="trHead">Qabul suhbati</span><small>audio · o'zbekcha</small></div>
+      <div class="transcript" id="trBody">
         <div class="line dr"><i>Shifokor</i><span>Nimadan shikoyat qilyapsiz?</span></div>
         <div class="line"><i>Bemor</i><span>Bir haftadan beri boshim og'riyapti, ayniqsa ensam. Ko'nglim aynaydi.</span></div>
-        <div class="line dr"><i>Shifokor</i><span>Bosimingiz 165 ga 100, puls 92. Lizinoprilni kuniga bir mahal, ertalab ichasiz.</span></div>
+        <div class="line dr"><i>Shifokor</i><span>Bosimingiz 165 ga 100, puls 92. Bu arterial gipertenziya — qon bosimi oshgan.</span></div>
+        <div class="line dr"><i>Shifokor</i><span>Lizinoprilni kuniga bir mahal, ertalab 10 mg ichasiz.</span></div>
         <div class="line"><i>Bemor</i><span>Penitsillinga allergiyam bor.</span></div>
         <div class="wave" aria-hidden="true">{% for h in "4836597248369574826395748369574" %}<span style="height:{{ h }}0%"></span>{% endfor %}</div>
         <div class="wave-cap">qabul.mp3 · ikki ovoz</div>
       </div>
     </div>
     <div class="panel">
-      <div class="panel-h med"><span>Tibbiy yozuv № 0006</span><small>AI-kotib · qoralama</small></div>
-      <div class="record">
+      <div class="panel-h med"><span id="recHead">Tibbiy yozuv № 0006</span><small>AI-kotib · qoralama</small></div>
+      <div class="record" id="recBody">
         <div class="field"><span>Bemor</span><span>Yusufova D. K. · ayol</span></div>
         <div class="field"><span>Shikoyat</span><span>1 haftadan beri bosh og'rig'i (ensa sohasida), ko'ngil aynishi</span></div>
         <div class="field"><span>Ko'rsatkichlar</span><span><span class="vit">QB 165/100</span><span class="vit">Puls 92</span></span></div>
-        <div class="field"><span>Tashxis</span><span>Arterial gipertenziya (taxmin)<span class="icd">MKB-10 · I10</span></span></div>
+        <div class="field"><span>Tashxis</span><span>Arterial gipertenziya <small style="color:var(--muted)">— shifokor aytdi</small><span class="icd">MKB-10 · I10</span></span></div>
         <div class="field"><span>Dorilar</span>
           <table class="meds"><thead><tr><th>Nomi</th><th>Doza</th><th>Qanday</th></tr></thead>
             <tbody><tr><td>Lizinopril</td><td class="num">10 mg</td><td>kuniga 1 mahal, ertalab</td></tr></tbody></table></div>
         <div class="field"><span>Allergiya</span><span style="color:var(--red);font-weight:600">Penitsillin</span></div>
         <div class="exports"><span>Excel</span><span>JSON</span><span>Chop etish</span><b class="ok">Shifokor tasdiqlaydi</b></div>
-        <p class="note-line">Namuna sinov audiosidan. MKB-10 kodi — AI taklifi; yakuniy tashxisni shifokor qo'yadi.</p>
+        <p class="note-line">AI tashxis qo'ymaydi — faqat shifokor aytganini yozadi. Shifokor tashxis aytmasa, maydon bo'sh qoladi.</p>
       </div>
     </div>
   </div>
@@ -335,3 +370,133 @@
 {% endblock %}
 
 {% block footer %}{% endblock %}
+
+{% block scripts %}{% if demo_open %}<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_SEC = 120, rec = null, busy = false;
+  var SAMPLE = "Shifokor: Nimadan shikoyat qilyapsiz?\nBemor: Bir haftadan beri boshim og'riyapti, ayniqsa ensam. Ko'nglim aynaydi.\n" +
+    "Shifokor: Bosimingiz 165 ga 100, puls 92. Bu arterial gipertenziya — qon bosimi oshgan.\n" +
+    "Shifokor: Lizinoprilni kuniga bir mahal, ertalab 10 mg ichasiz, bir oy.\nBemor: Penitsillinga allergiyam bor.";
+  var VIT = [["bp", "QB"], ["pulse", "Puls"], ["temp", "Harorat"], ["spo2", "SpO2"], ["resp", "Nafas"], ["weight", "Vazn"], ["height", "Bo'y"]];
+  function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+  function status(t, cls) { var el = $("tryStatus"); el.textContent = t || ""; el.className = "try-status" + (cls ? " " + cls : ""); }
+  function cookie(n) {
+    var parts = document.cookie.split(";");
+    for (var i = 0; i < parts.length; i++) { var kv = parts[i].trim().split("="); if (kv[0] === n) return decodeURIComponent(kv.slice(1).join("=")); }
+    return "";
+  }
+
+  function render(r) {
+    var lines = (r.transcript || "").split(/\n+/).filter(Boolean).slice(0, 14).map(function (l) {
+      var m = l.match(/^\s*(Shifokor|Bemor|Doktor|Врач|Пациент)\s*:\s*(.*)$/i), dr = m && /shifokor|doktor|врач/i.test(m[1]);
+      return '<div class="line' + (dr ? " dr" : "") + '"><i>' + esc(m ? m[1] : "Matn") + "</i><span>" + esc(m ? m[2] : l) + "</span></div>";
+    }).join("");
+    $("trHead").textContent = "Siz yozgan suhbat";
+    $("trBody").innerHTML = lines || '<div class="line"><i>Matn</i><span>' + esc(r.transcript) + "</span></div>";
+    var v = r.vitals || {};
+    var vit = VIT.filter(function (k) { return v[k[0]]; }).map(function (k) { return '<span class="vit">' + esc(k[1] + " " + v[k[0]]) + "</span>"; }).join("");
+    var meds = (r.medications || []).filter(function (m) { return m && m.name; }).map(function (m) {
+      return "<tr><td>" + esc(m.name) + '</td><td class="num">' + esc(m.dose) + "</td><td>" + esc([m.how, m.duration].filter(Boolean).join(", ")) + "</td></tr>";
+    }).join("");
+    var who = [r.patient_full_name, r.patient_birth, r.patient_gender].filter(Boolean).join(" · ");
+    function f(label, html) { return html ? '<div class="field"><span>' + label + "</span><span>" + html + "</span></div>" : ""; }
+    var dx = r.diagnosis
+      ? esc(r.diagnosis) + ' <small style="color:var(--muted)">— shifokor aytdi</small>' + (r.icd10 ? '<span class="icd">MKB-10 · ' + esc(r.icd10) + "</span>" : "")
+      : '<span style="color:var(--muted)">Shifokor tashxis aytmadi — AI o\'zidan qo\'ymaydi</span>';
+    $("recHead").textContent = "Sizning tibbiy yozuvingiz";
+    $("recBody").innerHTML =
+      f("Bemor", esc(who)) + f("Shikoyat", esc(r.complaint)) + f("Anamnez", esc(r.history)) + f("Ko'rik", esc(r.examination)) +
+      f("Ko'rsatkichlar", vit) + f("Tashxis", dx) +
+      (meds ? '<div class="field"><span>Dorilar</span><table class="meds"><thead><tr><th>Nomi</th><th>Doza</th><th>Qanday</th></tr></thead><tbody>' + meds + "</tbody></table></div>" : "") +
+      f("Tahlillar", esc(r.tests_ordered)) +
+      f("Allergiya", r.allergies ? '<span style="color:var(--red);font-weight:600">' + esc(r.allergies) + "</span>" : "") +
+      f("Reja", esc(r.plan)) + f("Keyingi qabul", esc(r.next_visit)) +
+      '<div class="exports"><span>Excel</span><span>JSON</span><span>Chop etish</span><b class="ok">Shifokor tasdiqlaydi</b></div>' +
+      '<p class="note-line">Sinov — yozuv saqlanmadi. AI faqat shifokor gaplarini tahlil qiladi, tashxis qo\'ymaydi.</p>';
+  }
+
+  function send(fd) {
+    busy = true; status("AI shifokor gaplarini tahlil qilmoqda… (10–30 soniya)", "busy");
+    fetch("/api/demo-scribe", { method: "POST", body: fd, headers: { "X-CSRFToken": cookie("csrftoken") }, credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }, function () { return { ok: false, j: {} }; }); })
+      .then(function (x) {
+        if (!x.ok) { status(x.j.error || "Xatolik. Qayta urinib ko'ring.", "err"); return; }
+        render(x.j); status("Tayyor — tibbiy yozuv pastda.", "ok");
+        document.querySelector(".specimen").scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+      .catch(function () { status("Tarmoq xatosi. Qayta urinib ko'ring.", "err"); })
+      .then(function () { busy = false; });
+  }
+
+  function encodeWav(samples, rate) {
+    var buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, samples.length * 2, true);
+    for (var i = 0, o = 44; i < samples.length; i++, o += 2) {
+      var x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function downsample(chunks, from, to) {
+    var len = chunks.reduce(function (n, c) { return n + c.length; }, 0), all = new Float32Array(len), off = 0;
+    chunks.forEach(function (c) { all.set(c, off); off += c.length; });
+    if (from === to) return all;
+    var ratio = from / to, out = new Float32Array(Math.floor(len / ratio));
+    for (var i = 0; i < out.length; i++) {
+      var a = Math.floor(i * ratio), b = Math.min(len, Math.floor((i + 1) * ratio)), sum = 0;
+      for (var j = a; j < b; j++) sum += all[j];
+      out[i] = sum / Math.max(1, b - a);
+    }
+    return out;
+  }
+  async function start() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status("Bu brauzerda mikrofon ishlamaydi. Audio yuklang yoki «Namuna matn bilan»ni bosing.", "err"); return;
+    }
+    var stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) {
+      status(e && e.name === "NotAllowedError" ? "Mikrofonga ruxsat berilmadi. Brauzerda ruxsat bering yoki «Namuna matn bilan»ni bosing." : "Mikrofon topilmadi.", "err");
+      return;
+    }
+    var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+    proc.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    src.connect(proc); proc.connect(ctx.destination);
+    var t0 = Date.now();
+    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, t0: t0, timer: setInterval(function () {
+      var sec = Math.floor((Date.now() - t0) / 1000);
+      $("recTime").textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      if (sec >= MAX_SEC) stop();
+    }, 250) };
+    $("mic").setAttribute("aria-pressed", "true"); $("mic").setAttribute("aria-label", "Yozishni tugatish");
+    $("tryHint").textContent = "Yozilmoqda… Suhbatni o'qing. Tugagach qizil tugmani yana bosing.";
+    status("");
+  }
+  function stop() {
+    var st = rec; if (!st) return; rec = null;
+    clearInterval(st.timer);
+    try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
+    st.stream.getTracks().forEach(function (t) { t.stop(); });
+    var rate = st.ctx.sampleRate; st.ctx.close();
+    $("mic").setAttribute("aria-pressed", "false"); $("mic").setAttribute("aria-label", "Ovoz yozishni boshlash");
+    $("tryHint").textContent = "Yana yozish uchun qizil tugmani bosing.";
+    if ((Date.now() - st.t0) < 3000) { status("Juda qisqa yozuv. Qayta yozing.", "err"); return; }
+    var fd = new FormData(); fd.append("audio", encodeWav(downsample(st.chunks, rate, 16000), 16000), "qabul.wav"); send(fd);
+  }
+  $("mic").addEventListener("click", function () { if (busy) return; if (rec) { stop(); } else { start(); } });
+  $("file").addEventListener("change", function () {
+    var f = this.files && this.files[0]; this.value = "";
+    if (!f || busy) return;
+    if (f.size > 6 * 1024 * 1024) { status("Sinov uchun audio 2 daqiqagacha (6 MB gacha) bo'lsin.", "err"); return; }
+    var fd = new FormData(); fd.append("audio", f, f.name); send(fd);
+  });
+  $("sample").addEventListener("click", function () {
+    if (busy) return; var fd = new FormData(); fd.append("transcript", SAMPLE); send(fd);
+  });
+})();
+
+</script>{% endif %}{% endblock %}
