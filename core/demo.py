@@ -51,12 +51,13 @@ def demo_enter(request, role):
 
 def context(request):
     """Shablonlar uchun: demo rejim yoqiqmi (kirish sahifasida parolsiz tugmalar)."""
-    if not settings.DEMO_OPEN:
-        return {"demo_open": False}
     base = settings.BASE_DOMAIN
-    # "Hakam bo'lsangiz" tugmasi har sahifadan asosiy saytning demo bo'limiga olib boradi (subdomendan ham)
-    home = f"{'https' if request.is_secure() else 'http'}://{base}/#demo" if base else "/#demo"
-    return {"demo_open": True, "jury_home": home}
+    root = f"{'https' if request.is_secure() else 'http'}://{base}/" if base else "/"
+    ctx = {"demo_open": settings.DEMO_OPEN, "purpose_url": root + "#maqsad"}  # landingdagi "Loyiha maqsadi"
+    if settings.DEMO_OPEN:
+        # "Hakam bo'lsangiz" tugmasi har sahifadan asosiy saytning demo bo'limiga olib boradi (subdomendan ham)
+        ctx["jury_home"] = root + "#demo"
+    return ctx
 
 
 def demo_healthy(role):
