@@ -37,10 +37,13 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.ClinicSubdomainMiddleware",
+    "core.demo.DemoReadOnlyMiddleware",
 ]
 
 # Klinika subdomenlari: <slug>.BASE_DOMAIN (masalan klinika-1.byteforce-team.uz). Bo'sh — o'chiq (lokal).
 BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").strip().lower().strip(".")
+# Hakamlar uchun: landingda parolsiz demo kirish tugmalari (core/demo.py). Haqiqiy ishda 0.
+DEMO_OPEN = os.getenv("DEMO_OPEN", "0") == "1"
 
 ROOT_URLCONF = "config.urls"
 

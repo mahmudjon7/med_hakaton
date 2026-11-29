@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
@@ -13,7 +14,7 @@ def home(request):
     """Landing: hero karusel + 2 ta karta (Qabul AI va AI-kotib). Klinika subdomenida — shu klinikaning sayti."""
     if getattr(request, "host_clinic", None) is not None:
         return clinic_page(request, request.host_clinic.slug)
-    return render(request, "public/landing.html")
+    return render(request, "public/landing.html", {"demo_open": settings.DEMO_OPEN})
 
 
 @require_GET

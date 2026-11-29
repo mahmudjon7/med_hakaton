@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import bot_api, views
+from . import bot_api, demo, views
 
 urlpatterns = [
     path("api/chat", views.api_chat, name="api_chat"),
     path("api/bots", views.api_bots, name="api_bots"),
     path("api/tls-check", views.tls_check, name="tls_check"),  # Caddy: subdomen sertifikati
+    path("demo/<str:role>/", demo.demo_enter, name="demo_enter"),  # hakamlar: parolsiz demo
     # bot: shifokor rejimi (AI-kotib Telegram orqali)
     path("api/bot/link", bot_api.bot_link, name="bot_link"),
     path("api/bot/unlink", bot_api.bot_unlink, name="bot_unlink"),

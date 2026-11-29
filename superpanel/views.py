@@ -3,6 +3,7 @@ import calendar
 import secrets
 from functools import wraps
 
+from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -13,6 +14,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from core.demo import is_readonly_demo
 
 from core.models import Booking, Clinic, ClinicStaff, Doctor, OtherHospital
 from panel.views import SESSION_CLINIC
@@ -98,6 +101,8 @@ def clinic_new(request):
 def clinic_detail(request, pk):
     clinic = get_object_or_404(Clinic, pk=pk)
     form = ClinicForm(request.POST or None, instance=clinic)
+    if is_readonly_demo(request):  # demo: bot tokeni sahifaga chiqmaydi
+        form.fields["telegram_bot_token"].widget = forms.PasswordInput(attrs={"autocomplete": "off"})
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Saqlandi.")

@@ -109,6 +109,20 @@
     .m-opt { flex-wrap:wrap; } .m-opt .st { margin-left:0; }
   }
 
+  /* --- demo (hakamlar uchun, parolsiz) --- */
+  .demo { background:var(--paper); color:#0f1d24; padding:0 clamp(14px, 3vw, 28px) clamp(48px, 7vw, 80px); }
+  .demo .box { max-width:1180px; margin:0 auto; border-radius:32px; padding:clamp(22px, 3vw, 36px); background:#fff; border:1px solid #dfe8e4; }
+  .demo h2 { margin:0 0 6px; font-size:clamp(24px, 3.2vw, 34px); letter-spacing:-.02em; }
+  .demo .lead { margin:0 0 22px; color:#5c6b67; }
+  .demo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+  .demo-grid a { display:flex; flex-direction:column; gap:6px; padding:18px; border-radius:22px; text-decoration:none; color:#0f1d24;
+                 background:#f3f8f6; border:1px solid #dfe8e4; transition:transform .15s, border-color .15s; }
+  .demo-grid a:hover { transform:translateY(-2px); border-color:#1d8f78; }
+  .demo-grid b { font-size:17px; } .demo-grid small { color:#5c6b67; font-size:14px; }
+  .demo-grid .go { margin-top:auto; padding-top:8px; font-weight:700; color:#0b5e53; font-size:14px; }
+  @media (max-width:900px) { .demo-grid { grid-template-columns:1fr 1fr; } }
+  @media (max-width:520px) { .demo-grid { grid-template-columns:1fr; } }
+
   .foot { background:var(--paper); color:#5c6b67; text-align:center; font-size:14px; padding:0 16px 40px; }
   .foot a { color:#0b5e53; font-weight:600; }
 </style>{% endblock %}
@@ -122,7 +136,8 @@
     <div class="nav-links">
       <a href="#imkoniyatlar">Imkoniyatlar</a>
       <a href="{% url 'public:ai' %}">AI yordamchi</a>
-      <a href="#imkoniyatlar">AI-kotib</a>
+      <a href="#imkoniyatlar">AI-kotib</a>{% if demo_open %}
+      <a href="#demo">Demo (parolsiz)</a>{% endif %}
     </div>
     <a class="login" href="{% url 'panel:login' %}">Klinikalar uchun kirish</a>
   </nav>
@@ -200,6 +215,21 @@
     </article>
   </div>
 </section>
+{% if demo_open %}
+<section class="demo" id="demo">
+  <div class="box">
+    <h2>Hakamlar uchun demo — parolsiz</h2>
+    <p class="lead">Bir bosishda kiring. Hamma ma'lumot sinov uchun (demo klinikalar, demo shifokorlar).</p>
+    <div class="demo-grid">
+      <a href="{% url 'public:ai' %}"><b>👤 Bemor</b><small>AI yordamchi: shikoyat va manzil — eng yaqin klinika va qabulga yozish</small><span class="go">Ochish →</span></a>
+      <a href="{% url 'demo_enter' 'klinika' %}"><b>🏥 Klinika admini</b><small>Qabullar, shifokorlar, jadval, xodimlarga panel berish</small><span class="go">Kirish →</span></a>
+      <a href="{% url 'demo_enter' 'shifokor' %}"><b>🩺 Shifokor</b><small>AI-kotib: audio yoki matn → tibbiy yozuv, Excel, JSON, bot kaliti</small><span class="go">Kirish →</span></a>
+      <a href="{% url 'demo_enter' 'platforma' %}"><b>⚙️ Platforma egasi</b><small>Klinikalar, obuna, botlar, boshqa shifoxonalar (faqat ko'rish)</small><span class="go">Kirish →</span></a>
+    </div>
+    <p class="lead" style="margin:18px 0 0">Telegram: <a href="https://t.me/hospital_doctorBot" target="_blank" rel="noopener">@hospital_doctorBot</a> — bemor sifatida /start; shifokor sifatida — shifokor panelidagi kalitni botga yuboring va ovozli xabar yuboring.</p>
+  </div>
+</section>
+{% endif %}
 <p class="foot">AI tashxis qo'ymaydi. Shoshilinch holatda — <b>103</b>. · <a href="{% url 'panel:login' %}">Klinika va shifokorlar uchun kirish</a></p>
 {% endblock %}
 
