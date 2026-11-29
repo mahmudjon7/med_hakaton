@@ -44,6 +44,8 @@ MIDDLEWARE = [
 BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").strip().lower().strip(".")
 # Hakamlar uchun: landingda parolsiz demo kirish tugmalari (core/demo.py). Haqiqiy ishda 0.
 DEMO_OPEN = os.getenv("DEMO_OPEN", "0") == "1"
+# Django texnik admini (/django-admin/): standart o'chiq — internetga ochilmaydi
+DJANGO_ADMIN = os.getenv("DJANGO_ADMIN", "0") == "1"
 
 ROOT_URLCONF = "config.urls"
 

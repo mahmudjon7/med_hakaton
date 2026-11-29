@@ -241,10 +241,10 @@ def test_admin_url_opens_web_admin_panel(client, two):
     owner = User.objects.create_superuser("boss", password="x-test-pass-123")
     client.force_login(owner)
     assert client.get("/admin/")["Location"] == "/super/"
-    assert client.get("/django-admin/").status_code == 200              # texnik admin yangi manzilda
+    assert client.get("/django-admin/").status_code == 404              # texnik admin internetda yo'q (DJANGO_ADMIN=0)
     login_as(client, ca, "admin_a")
     assert client.get("/admin/")["Location"] == "/panel/"
-    assert client.get("/django-admin/").status_code == 302              # klinika admini kira olmaydi
+    assert client.get("/django-admin/").status_code == 404
 
 
 def test_prepare_demo_creates_jury_accounts(db, monkeypatch):

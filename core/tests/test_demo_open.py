@@ -42,22 +42,44 @@ def test_unknown_role_404(client, env):
     assert client.get("/demo/egasi/").status_code == 404
 
 
-def test_platform_demo_is_readonly_and_hides_token(client, env):
+def test_platform_demo_can_edit_but_secrets_are_locked(client, env):
     client.get("/demo/platforma/")
     ca = env["ca"]
     page = client.get(f"/super/clinics/{ca.id}/").content.decode()
     assert TOKEN not in page
-    r = client.post(f"/super/clinics/{ca.id}/toggle/", {"next": "/super/"})
-    assert r.status_code == 302
+    # asosiy demo klinikani to'xtatib bo'lmaydi
+    client.post(f"/super/clinics/{ca.id}/toggle/", {"next": "/super/"})
     ca.refresh_from_db()
-    assert ca.active                                              # o'zgarmadi
-    client.post(f"/super/clinics/{ca.id}/", {"name": "Buzildi", "slug": "demo", "monthly_price": 0})
+    assert ca.active
+    # boshqa klinika: o'zgartirish ishlaydi
+    other = Clinic.objects.create(name="Sinov", slug="sinov")
+    client.post(f"/super/clinics/{other.id}/toggle/", {"next": "/super/"})
+    other.refresh_from_db()
+    assert not other.active
+    # nomni o'zgartirish ishlaydi, token esa yuborilsa ham o'zgarmaydi
+    client.post(f"/super/clinics/{ca.id}/", {"name": "Yangi nom", "slug": "boshqa", "monthly_price": 0, "active": "",
+                                            "telegram_bot_token": "999:AAhacked_hacked_hacked_hacked_hacked"})
     ca.refresh_from_db()
-    assert ca.name != "Buzildi"
-    assert client.get("/django-admin/").status_code == 302         # texnik admin yopiq
-    # klinika paneliga kirib ko'rish mumkin
-    assert client.post(f"/super/clinics/{ca.id}/enter/").status_code == 302
-    assert client.get("/panel/").status_code == 200
+    assert ca.name == "Yangi nom" and ca.telegram_bot_token == TOKEN and ca.slug == "demo" and ca.active
+    assert client.get("/django-admin/").status_code in (302, 404)  # texnik admin yopiq
+
+
+def test_demo_accounts_self_heal(client, env, monkeypatch):
+    healed = []
+    monkeypatch.setattr("core.demo.call_command", lambda *a, **k: healed.append(a))
+    User.objects.filter(username="hakam_shifokor").update(is_active=False)   # kimdir "o'chirdi"
+    client.get("/demo/shifokor/")
+    assert healed == [("prepare_demo",)]
+    healed.clear()
+    client.get("/demo/klinika/")                                     # sog'lom — tiklash kerak emas
+    assert healed == []
+
+
+def test_snapshot_restore_refused_when_demo_closed(db, settings):
+    from django.core.management import CommandError, call_command
+    settings.DEMO_OPEN = False
+    with pytest.raises(CommandError):
+        call_command("demo_snapshot", "--restore")
 
 
 def test_real_owner_not_restricted(client, env):

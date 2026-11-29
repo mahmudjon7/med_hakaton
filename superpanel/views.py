@@ -3,7 +3,6 @@ import calendar
 import secrets
 from functools import wraps
 
-from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -15,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.demo import is_readonly_demo
+from core.demo import MAIN_DEMO_SLUG, is_readonly_demo, lock_secrets
 
 from core.models import Booking, Clinic, ClinicStaff, Doctor, OtherHospital
 from panel.views import SESSION_CLINIC
@@ -84,7 +83,7 @@ def clinics(request):
 
 @superuser_required
 def clinic_new(request):
-    form = ClinicForm(request.POST or None)
+    form = lock_secrets(request, ClinicForm(request.POST or None))
     admin_form = ClinicAdminForm(request.POST or None, prefix="admin")
     if request.method == "POST" and form.is_valid() and admin_form.is_valid():
         with transaction.atomic():
@@ -100,9 +99,7 @@ def clinic_new(request):
 @superuser_required
 def clinic_detail(request, pk):
     clinic = get_object_or_404(Clinic, pk=pk)
-    form = ClinicForm(request.POST or None, instance=clinic)
-    if is_readonly_demo(request):  # demo: bot tokeni sahifaga chiqmaydi
-        form.fields["telegram_bot_token"].widget = forms.PasswordInput(attrs={"autocomplete": "off"})
+    form = lock_secrets(request, ClinicForm(request.POST or None, instance=clinic), clinic)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Saqlandi.")
@@ -141,6 +138,10 @@ def clinic_extend(request, pk):
 @require_POST
 def clinic_toggle(request, pk):
     clinic = get_object_or_404(Clinic, pk=pk)
+    if is_readonly_demo(request) and clinic.slug == MAIN_DEMO_SLUG:
+        messages.error(request, "Asosiy demo klinikani demo rejimda to'xtatib bo'lmaydi — hakamlar uni sinayapti. "
+                                "Boshqa klinikada sinab ko'ring.")
+        return redirect("super:clinic_detail", pk=pk)
     clinic.active = not clinic.active
     clinic.save(update_fields=["active"])
     messages.info(request, f"«{clinic.name}» {'yoqildi' if clinic.active else 'to‘xtatildi — bot bemorlarni yozmaydi'}.")

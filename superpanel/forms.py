@@ -100,6 +100,9 @@ class ClinicForm(forms.ModelForm):
         return raw
 
     def clean_telegram_bot_token(self):
+        if self.fields["telegram_bot_token"].disabled:  # demo rejim: token o'zgarmaydi
+            self.bot_username = self.instance.telegram_bot_username or ""
+            return self.instance.telegram_bot_token or ""
         token = self.cleaned_data["telegram_bot_token"].strip()
         self.bot_username = ""
         if not token:
