@@ -167,9 +167,9 @@ def test_ai_scribe_key_everywhere(client, env):
     from core.models import DoctorBotKey
     env["ca"].telegram_bot_username = "demo_bot"
     env["ca"].save()
-    # landing, AI chat — tugma bor
+    # landing va AI chatda kalit yo'q — faqat tizimga kirgan akkauntlar (panellar) uchun
     for path in ("/", "/ai/"):
-        assert "/demo/kalit/" in client.get(path).content.decode(), path
+        assert "/demo/kalit/" not in client.get(path).content.decode(), path
     # bir bosishda: demo shifokor + kalit "Yozuvlar" sahifasida, deep-link bilan
     r = client.get("/demo/kalit/", follow=True)
     assert r.request["PATH_INFO"] == "/panel/notes/"
@@ -186,3 +186,11 @@ def test_ai_scribe_key_everywhere(client, env):
     doc = env["ca"].specialties.first().doctors.first()
     r = client.post(f"/panel/doctors/{doc.pk}/bot-key/")
     assert r.status_code == 302 and r.url.endswith(f"/panel/doctors/{doc.pk}/access/#bot")
+
+
+def test_key_button_for_platform_owner(client, env):
+    client.get("/demo/platforma/")
+    page = client.get("/super/").content.decode()
+    assert "AI-kotib </span>kaliti" in page
+    r = client.get("/panel/doctors/", follow=True)                    # klinika tanlanmagan -> yo'riqnoma
+    assert r.request["PATH_INFO"] == "/super/" and "Bot kaliti" in r.content.decode()

@@ -260,14 +260,12 @@
     <a href="#kotib">AI-kotib</a>
     <a href="#bemor">Bemorlar uchun</a>
     <a href="#klinika">Klinikalar uchun</a>
-    {% if demo_open %}<a href="{% url 'demo_key' %}">🔑 AI-kotib kaliti</a>
-    <a class="jury" href="#demo">Hakam bo'lsangiz, shu yerga bosing</a>{% endif %}
+    {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz, shu yerga bosing</a>{% endif %}
   </nav>
   <a class="enter" href="{% url 'panel:login' %}"><span class="long">Klinikalar uchun kirish</span><span class="short">Kirish</span></a>
 </div>
 <nav class="mnav" aria-label="Bo'limlar">
-  {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz — shu yerga</a>
-  <a class="jury" href="{% url 'demo_key' %}">🔑 AI-kotib kaliti</a>{% endif %}
+  {% if demo_open %}<a class="jury" href="#demo">Hakam bo'lsangiz — shu yerga</a>{% endif %}
   <a href="#maqsad">Loyiha maqsadi</a>
   <a href="#kotib">AI-kotib</a>
   <a href="#bemor">Bemorlar uchun</a>
@@ -338,7 +336,6 @@
     <span class="rec-time" id="recTime">0:00</span>
     <label class="btn">Audio yuklash<input type="file" id="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden></label>
     <button class="btn" type="button" id="sample">Namuna matn bilan</button>
-    <a class="btn primary" href="{% url 'demo_key' %}">🔑 Telegram bot uchun kalit</a>
   </div>
   <p class="try-status" id="tryStatus" role="status"></p>
   {% endif %}
@@ -421,7 +418,6 @@
     <a href="#maqsad"><span class="k">00</span><b>Loyiha maqsadi</b><span class="d">Qanday muammo, kim uchun, qanday natija</span><span class="go">Ko'rish ↑</span></a>
     <a href="{% url 'public:ai' %}"><span class="k">01</span><b>Bemor</b><span class="d">AI yordamchi: shikoyat va manzil — qabulga yozish</span><span class="go">Ochish →</span></a>
     <a href="{% url 'demo_enter' 'klinika' %}"><span class="k">02</span><b>Klinika admini</b><span class="d">Qabullar, shifokorlar, jadval</span><span class="go">Kirish →</span></a>
-    <a href="{% url 'demo_key' %}"><span class="k">🔑</span><b>AI-kotib kaliti</b><span class="d">Kalit oling → botni oching → audio yuboring → Excel</span><span class="go">Kalit olish →</span></a>
     <a href="{% url 'demo_enter' 'shifokor' %}"><span class="k">03</span><b>Shifokor</b><span class="d">AI-kotib: audio → yozuv, Excel, JSON</span><span class="go">Kirish →</span></a>
     <a href="{% url 'demo_enter' 'platforma' %}"><span class="k">04</span><b>Platforma egasi</b><span class="d">Klinikalar, obuna, botlar</span><span class="go">Kirish →</span></a>
   </div>

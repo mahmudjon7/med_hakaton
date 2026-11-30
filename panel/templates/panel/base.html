@@ -139,7 +139,7 @@
   <div class="user">
     {% if request.doctor %}
     <form class="inline" method="post" action="{% url 'panel:doctor_bot_key' request.doctor.pk %}">{% csrf_token %}<button class="btn sm primary keybtn">🔑 <span class="kt">AI-kotib </span>kaliti</button></form>
-    {% elif request.clinic %}
+    {% elif request.clinic or user.is_superuser %}
     <a class="btn sm primary keybtn" href="{% url 'panel:doctors' %}#kalit" title="Shifokorni tanlang — qatordagi «🔑 Bot kaliti»">🔑 <span class="kt">AI-kotib </span>kaliti</a>
     {% endif %}
     <span class="uname">{{ user.get_username }}</span>

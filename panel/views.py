@@ -65,6 +65,9 @@ def clinic_required(view):
         clinic = get_user_clinic(request)
         if clinic is None:
             if request.user.is_superuser:
+                if request.resolver_match and request.resolver_match.url_name == "doctors":
+                    messages.info(request, "AI-kotib kaliti: klinikani tanlang («Panelga kirish»), so'ng "
+                                           "«Shifokorlar» ro'yxatida kerakli shifokor qatoridagi «🔑 Bot kaliti».")
                 return redirect("super:clinics")
             host_clinic = getattr(request, "host_clinic", None)
             staff = getattr(request.user, "clinic_staff", None)
