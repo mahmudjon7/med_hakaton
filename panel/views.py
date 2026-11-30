@@ -658,7 +658,7 @@ def doctor_bot_unlink(request, pk):
 def _bot_back(request, doctor):
     if request.doctor is not None:
         return reverse("panel:notes") + "#bot"
-    return reverse("panel:doctor_access", args=[doctor.pk])
+    return reverse("panel:doctor_access", args=[doctor.pk]) + "#bot"
 
 
 def bot_key_context(request, doctor):

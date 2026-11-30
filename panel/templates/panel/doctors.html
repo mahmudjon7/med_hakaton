@@ -27,6 +27,7 @@
         <td><div class="acts">
           <a class="btn sm" href="{% url 'panel:doctor_schedule' d.id %}">Jadval</a>
           <a class="btn sm" href="{% url 'panel:doctor_edit' d.id %}">Tahrirlash</a>
+          <form class="inline" method="post" action="{% url 'panel:doctor_bot_key' d.id %}">{% csrf_token %}<button class="btn sm primary" title="AI-kotib Telegram botiga ulanish kaliti">🔑 Bot kaliti</button></form>
           <a class="btn sm" href="{% url 'panel:doctor_access' d.id %}" title="Shifokor o'z paneliga kirishi uchun login va parol">{% if d.account %}Kirish: {{ d.account.user.username }}{% else %}Panelga kirish berish{% endif %}</a>
           {% if d.active %}
           <form class="inline" method="post" action="{% url 'panel:doctor_delete' d.id %}"

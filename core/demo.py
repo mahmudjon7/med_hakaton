@@ -49,6 +49,29 @@ def demo_enter(request, role):
     return redirect("panel:dashboard")
 
 
+@require_GET
+def demo_key(request):
+    """Hakamlar uchun bir bosishda: demo shifokor sifatida kirish + AI-kotib bot kaliti ("Yozuvlar" sahifasida chiqadi)."""
+    from django.utils import timezone
+
+    from core.models import DoctorBotKey
+    from panel.views import BOT_KEY_SESSION
+
+    if not settings.DEMO_OPEN:
+        raise Http404
+    if not demo_healthy("shifokor"):
+        call_command("prepare_demo", owner=True, stdout=io.StringIO())
+    user = get_user_model().objects.filter(username=DEMO_USERS["shifokor"], is_active=True).first()
+    doctor = getattr(getattr(user, "clinic_staff", None), "doctor", None) if user else None
+    if doctor is None:
+        raise Http404("Demo shifokor tayyorlanmagan (prepare_demo --owner)")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    key = DoctorBotKey.issue(doctor)
+    request.session[BOT_KEY_SESSION] = {"doctor": doctor.pk, "code": key.code,
+                                        "expires": timezone.localtime(key.expires_at).strftime("%H:%M")}
+    return redirect(reverse("panel:notes") + "#bot")
+
+
 def context(request):
     """Shablonlar uchun: demo rejim yoqiqmi (kirish sahifasida parolsiz tugmalar)."""
     base = settings.BASE_DOMAIN

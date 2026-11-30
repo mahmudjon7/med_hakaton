@@ -198,6 +198,7 @@
       <span id="clinicName"></span>
     </span>
     <a class="ghost lnk" href="{{ purpose_url }}" title="Loyiha maqsadi"><span class="full">Loyiha maqsadi</span><span class="short">Maqsad</span></a>
+    {% if demo_open %}<a class="ghost lnk" href="{% url 'demo_key' %}" title="AI-kotib Telegram boti uchun kalit"><span class="full">🔑 AI-kotib kaliti</span><span class="short">🔑</span></a>{% endif %}
     {% if demo_open %}<a class="ghost lnk jury-top" href="{{ jury_home }}" title="Hakamlar uchun — parolsiz demo"><span class="full">Hakam bo'lsangiz, shu yerga bosing</span><span class="short">Hakam</span></a>{% endif %}
     <button class="ghost" type="button" id="newChat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Yangi suhbat</span>

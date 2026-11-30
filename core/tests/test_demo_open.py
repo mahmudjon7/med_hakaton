@@ -161,3 +161,28 @@ def test_demo_role_switch_bar(client, env):
     assert 'class="demo-bar"' in page and "/demo/shifokor/" in page and "/demo/platforma/" in page
     client.force_login(env["owner"])                                  # haqiqiy egasi — qator yo'q
     assert 'class="demo-bar"' not in client.get("/panel/").content.decode()
+
+
+def test_ai_scribe_key_everywhere(client, env):
+    from core.models import DoctorBotKey
+    env["ca"].telegram_bot_username = "demo_bot"
+    env["ca"].save()
+    # landing, AI chat — tugma bor
+    for path in ("/", "/ai/"):
+        assert "/demo/kalit/" in client.get(path).content.decode(), path
+    # bir bosishda: demo shifokor + kalit "Yozuvlar" sahifasida, deep-link bilan
+    r = client.get("/demo/kalit/", follow=True)
+    assert r.request["PATH_INFO"] == "/panel/notes/"
+    code = DoctorBotKey.objects.latest("id").code
+    page = r.content.decode()
+    assert code in page and f"t.me/demo_bot?start={code}" in page
+    # panelning har sahifasida «AI-kotib kaliti» (shifokor)
+    for path in ("/panel/", "/panel/notes/"):
+        assert "AI-kotib </span>kaliti" in client.get(path).content.decode(), path
+    # klinika admini: ro'yxatda har shifokorga «Bot kaliti», kalit shifokor sahifasida chiqadi
+    client.get("/demo/klinika/")
+    lst = client.get("/panel/doctors/").content.decode()
+    assert "Bot kaliti" in lst and "AI-kotib </span>kaliti" in lst
+    doc = env["ca"].specialties.first().doctors.first()
+    r = client.post(f"/panel/doctors/{doc.pk}/bot-key/")
+    assert r.status_code == 302 and r.url.endswith(f"/panel/doctors/{doc.pk}/access/#bot")
