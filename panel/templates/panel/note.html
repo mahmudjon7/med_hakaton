@@ -55,6 +55,8 @@
   .final-pill { background:var(--accent-soft); color:var(--accent); }
   .draft-pill { background:var(--warn-soft); color:var(--warn); }
   @media (max-width:860px) { .nk { grid-template-columns:1fr; } }
+  .ai-checks { margin:10px 0; padding:10px 14px; border-radius:10px; background:#fff7e0; border:1px solid #f0d58a; font-size:14px; }
+  .ai-checks ul { margin:6px 0 0; padding-left:20px; }
 </style>{% endblock %}
 {% block content %}
 <p><a href="{% url 'panel:dashboard' %}?date={{ hdr.date.isoformat }}">← Qabullar</a> · <a href="{% url 'panel:notes' %}">Barcha yozuvlar</a></p>
@@ -104,6 +106,7 @@
     <h2>{% if note.status == 'final' %}Tibbiy yozuv (tasdiqlangan {{ note.finalized_at|date:"d.m.Y H:i" }}){% else %}2. Yozuvni tekshiring va saqlang{% endif %}</h2>
     <p class="status" id="status" hidden role="status"></p>
     <input type="hidden" name="source" id="source" value="{{ note.source|default:'text' }}">
+    <input type="hidden" name="ai_draft" id="ai_draft" value="">
     <div class="pt">
       <h3>Bemor ma'lumoti <span class="muted" style="font-weight:400; font-size:13px">— AI suhbatdan o'zi ajratadi</span></h3>
       {% for key, label, value in patient %}
@@ -113,6 +116,10 @@
                {% if note.status == 'final' %}readonly{% endif %}></div>
       {% endfor %}
       <p class="warn-name" id="nameWarn" hidden></p>
+      <div class="ai-checks" id="aiChecks" {% if not checks %}hidden{% endif %}>
+        <b>⚠️ Tekshiring</b> <span class="muted">— AI ishonchi past yoki qiymat odatiy emas</span>
+        <ul id="aiChecksList">{% for c in checks %}<li>{{ c }}</li>{% endfor %}</ul>
+      </div>
     </div>
     {% for key, label, value in fields %}
     <div class="f"><label for="f_{{ key }}">{{ label }}</label>
@@ -202,6 +209,14 @@
   });
 
   function fill(data) {
+    var draft = {}; Object.keys(data).forEach(function (k) { if (k !== "transcript" && k !== "checks") draft[k] = data[k]; });
+    if (!$("ai_draft").value) $("ai_draft").value = JSON.stringify(draft);
+    var box = $("aiChecks"), list = $("aiChecksList");
+    if (box && list) {
+      list.innerHTML = "";
+      (data.checks || []).forEach(function (c) { var li = document.createElement("li"); li.textContent = c; list.appendChild(li); });
+      box.hidden = !(data.checks && data.checks.length);
+    }
     var filled = KEYS.concat(PATIENT).filter(function (k) { return data[k] && k !== "transcript"; }).length;
     KEYS.forEach(function (k) { var el = $("f_" + k); if (el && data[k] !== undefined) el.value = data[k]; });
     // Bemor ma'lumoti: AI topganini yozamiz, topmaganida shifokor kiritganini o'chirmaymiz

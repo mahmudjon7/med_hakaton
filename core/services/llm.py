@@ -79,6 +79,8 @@ SCRIBE_SCHEMA = {
 VITAL_KEYS = ["bp", "pulse", "temp", "spo2", "resp", "weight", "height"]
 MED_KEYS = ["name", "dose", "how", "duration"]
 ICD10_RE = re.compile(r"^[A-Z]\d{2}(\.\d{1,2})?$")
+from core.services.scribe_style import STYLE_RULES  # noqa: E402  (shifokor uslubi qoidasi)
+
 SCRIBE_PROMPT = (
     "Sen klinikadagi tibbiy kotibsan (AI-kotib). Shifokor va bemor suhbatidan shifokor uchun qisqa, aniq tibbiy "
     "yozuv qoralamasini tuzasan. Shifokor uni tekshirib tasdiqlaydi.\n"
@@ -192,7 +194,7 @@ class GeminiLLM:
         _, client, model = attempts[-1]
         return self._generate_one(client, model, contents, config, last=True)
 
-    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
+    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None, style=""):
         """AI-kotib: qabul suhbati (audio yoki matn) -> {"transcript", "complaint", ..., "next_visit"}.
 
         Bitta so'rov: audio bo'lsa Gemini ham matnga o'giradi, ham tuzadi. Javob qat'iy JSON sxema bo'yicha.
@@ -200,7 +202,7 @@ class GeminiLLM:
         if audio_bytes is None and not (transcript or "").strip():
             raise LLMError("Audio ham, matn ham yo'q")
         config = types.GenerateContentConfig(
-            system_instruction=SCRIBE_PROMPT,
+            system_instruction=SCRIBE_PROMPT + (STYLE_RULES + style if style else ""),
             temperature=0.1,
             response_mime_type="application/json",
             response_json_schema=SCRIBE_SCHEMA,

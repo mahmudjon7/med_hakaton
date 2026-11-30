@@ -350,6 +350,8 @@ class VisitNote(models.Model):
     created_at = models.DateTimeField("yaratilgan", auto_now_add=True)
     updated_at = models.DateTimeField("o'zgartirilgan", auto_now=True)
     finalized_at = models.DateTimeField("tasdiqlangan", null=True, blank=True)
+    # AI'ning asl qoralamasi: shifokor nimani tuzatganini bilish va AI'ni shu shifokor uslubiga moslash uchun
+    ai_draft = models.JSONField("AI qoralamasi", default=dict, blank=True)
 
     class Meta:
         verbose_name = "tibbiy yozuv (AI-kotib)"

@@ -133,6 +133,7 @@
     <a href="{% url 'panel:specialties' %}" class="{% if 'specialt' in u %}on{% endif %}">Mutaxassisliklar</a>
     {% endif %}
     <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">{% if request.doctor %}🎙 AI-kotib · Yozuvlar{% else %}Yozuvlar{% endif %}</a>
+    <a href="{% url 'panel:report' %}" class="{% if u == 'report' %}on{% endif %}">📊 Oylik hisobot</a>
     {% endwith %}
     {% endblock %}
   </nav>

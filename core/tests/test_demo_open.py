@@ -119,7 +119,7 @@ class _FakeScribe:
     def __init__(self):
         self.calls = []
 
-    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
+    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None, style=""):
         self.calls.append("audio" if audio_bytes else "text")
         return {"transcript": "Shifokor: Bosim 165/100.\nBemor: Boshim og'riyapti.", "complaint": "bosh og'rig'i",
                 "diagnosis": "", "icd10": "", "vitals": {"bp": "165/100"}, "medications": []}

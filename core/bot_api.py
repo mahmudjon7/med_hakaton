@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core.exports import notes_xlsx_response
 from core.models import Clinic, Doctor, DoctorBotKey, VisitNote
 from core.services.llm import LLMError
+from core.services.scribe_style import checks, draft_snapshot, style_examples
 from core.views import _bot_secret_ok, _error, _rate_limited, get_service
 
 USER_ID_RE = re.compile(r"^\d{1,20}$")
@@ -113,12 +114,14 @@ def bot_scribe(request):
     if _rate_limited(f"botscribe:{clinic.id}:{user_id}"):
         return _error("Juda ko'p so'rov. Bir daqiqadan keyin yuboring.", 429)
     try:
-        result = get_service().llm.scribe(audio_bytes=audio.read(), mime_type=mime)
+        style = style_examples(doctor)  # shu shifokor tuzatgan yozuvlardan uslub (tashxis — yo'q)
+        kw = {"style": style} if style else {}
+        result = get_service().llm.scribe(audio_bytes=audio.read(), mime_type=mime, **kw)
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta yuboring.", 503)
     if not (result.get("transcript") or "").strip():
         return _error("Audioda nutq topilmadi. Telefonni yaqinroq tutib qayta yozing.", 422)
-    note = VisitNote(doctor=doctor, source="telegram", status=VisitNote.DRAFT)
+    note = VisitNote(doctor=doctor, source="telegram", status=VisitNote.DRAFT, ai_draft=draft_snapshot(result))
     for key, value in result.items():
         if hasattr(note, key) and key not in ("source", "status"):
             setattr(note, key, value)
@@ -148,6 +151,9 @@ def summary_text(note):
         lines.append(f"\nTahlillar:\n{note.tests_ordered}")
     if note.allergies:
         lines.append(f"\nAllergiya: {note.allergies}")
+    warn = checks(note)
+    if warn:
+        lines.append("\n⚠️ Tekshiring:\n" + "\n".join(f"- {w}" for w in warn))
     if note.next_visit:
         lines.append(f"\nKeyingi qabul: {note.next_visit}")
     lines.append("\n«✅ Bazaga saqlash» — yozuv tasdiqlanib bazaga yoziladi (panelda «Yozuvlar»da). "

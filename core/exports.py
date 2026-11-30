@@ -30,7 +30,7 @@ def bookings_csv_response(queryset, filename_prefix="qabullar"):
     return response
 
 
-def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar"):
+def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar", report=None):
     """Tibbiy yozuvlar (AI-kotib) — haqiqiy Excel .xlsx: har yozuv bitta qator.
 
     DMED/MIS integratsiyasi yo'q: bu fayl qo'lda ko'chirish yoki import uchun.
@@ -95,9 +95,41 @@ def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar"):
         for m in meds:
             wm.append([n.id, n.booking_id or "bot", n.visit_date, d.full_name if d else "", patient,
                        *[m.get(k, "") for k, _ in VisitNote.MED_KEYS], n.diagnosis, n.icd10, status])
+    # «DMED uchun»: DMED'ga qo'lda kiritiladigan asosiy maydonlar bitta qatorda (rasmiy shablon emas)
+    wd = wb.create_sheet("DMED uchun")
+    wd.append(["Qabul sanasi", "Bemor F.I.Sh.", "Tug'ilgan sana / yosh", "Jinsi", "Manzil", "Telefon", "Shifokor",
+               "Mutaxassislik", "Shikoyat", "Anamnez", "Ko'rik va ko'rsatkichlar", "Tashxis", "MKB-10",
+               "Davolash (dorilar)", "Tavsiyalar", "Tahlillar", "Keyingi qabul", "Holat"])
+    for n in rows:
+        d, vit = n.the_doctor, n.vitals or {}
+        vit_line = ", ".join(f"{label}: {vit[k]}" for k, label in VisitNote.VITALS if vit.get(k))
+        exam = "\n".join(x for x in [n.examination, vit_line] if x)
+        wd.append([n.visit_date, n.patient_label, n.patient_birth, n.patient_gender, n.patient_address, n.phone,
+                   d.full_name if d else "", d.specialty.name if d else "", n.complaint, n.history, exam,
+                   n.diagnosis, n.icd10, "\n".join(med_line(m) for m in (n.medications or [])), n.plan,
+                   n.tests_ordered, n.next_visit, "tasdiqlangan" if n.status == "final" else "qoralama"])
+    if report:
+        wr = wb.create_sheet("Oylik hisobot", 0)
+        wr.append(["Ko'rsatkich", "Qiymat"])
+        for label, value in report.get("summary", []):
+            wr.append([label, value])
+        wr.append([])
+        wr.append(["MKB-10", "Tashxis", "Soni"])
+        for code, dx, cnt in report.get("icd", []):
+            wr.append([code, dx, cnt])
+        wr.append([])
+        wr.append(["Dori", "Necha marta tayinlangan"])
+        for name, cnt in report.get("meds", []):
+            wr.append([name, cnt])
+        for cell in wr[1]:
+            cell.font = Font(bold=True)
+        wr.column_dimensions["A"].width = 34
+        wr.column_dimensions["B"].width = 40
+        wr.column_dimensions["C"].width = 10
     style(ws, [9, 9, 12, 7, 24, 18, 26, 15, 14, 9, 30] + [36, 36, 36] + [12] * len(VisitNote.VITALS)
           + [30, 10, 36, 40, 28, 18, 26] + [13, 17, 17])
     style(wm, [9, 9, 12, 24, 26, 26, 14, 30, 14, 30, 10, 13])
+    style(wd, [12, 26, 14, 9, 24, 15, 24, 18, 36, 36, 40, 30, 10, 40, 36, 30, 18, 13])
 
     stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
     response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

@@ -1,0 +1,44 @@
+{% extends "panel/base.html" %}
+{% block title %}Oylik hisobot{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Oylik hisobot</h1>
+    <p class="sub">{{ month_label }} · AI-kotib yozuvlari{% if request.doctor %} — {{ request.doctor.full_name }}{% endif %}</p>
+  </div>
+  <form class="row" method="get">
+    <input type="month" name="oy" value="{{ month_value }}" style="font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px">
+    <button class="btn">Ko'rsatish</button>
+    <a class="btn primary" href="?oy={{ month_value }}&excel=1">📊 Excel yuklab olish</a>
+  </form>
+</div>
+
+<div class="stats">
+  {% for label, value in summary %}<div class="card stat"><div class="n">{{ value }}</div><div class="l">{{ label }}</div></div>{% endfor %}
+</div>
+
+<div class="grid2" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; align-items:start">
+  <div class="card">
+    <h2 style="font-size:16px; margin:0 0 10px">Tashxislar (MKB-10)</h2>
+    {% if icd %}<table><thead><tr><th>Kod</th><th>Tashxis</th><th>Soni</th></tr></thead><tbody>
+      {% for code, dx, cnt in icd %}<tr><td class="num">{{ code|default:"—" }}</td><td class="wrap">{{ dx }}</td><td class="num">{{ cnt }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="empty">Bu oyda tashxisli yozuv yo'q.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px; margin:0 0 10px">Ko'p tayinlangan dorilar</h2>
+    {% if meds %}<table><thead><tr><th>Dori</th><th>Soni</th></tr></thead><tbody>
+      {% for name, cnt in meds %}<tr><td>{{ name }}</td><td class="num">{{ cnt }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="empty">Bu oyda dori yozilmagan.</p>{% endif %}
+  </div>
+  {% if per_doctor %}
+  <div class="card">
+    <h2 style="font-size:16px; margin:0 0 10px">Shifokorlar bo'yicha</h2>
+    <table><thead><tr><th>Shifokor</th><th>Yozuvlar</th><th>Tasdiqlangan</th></tr></thead><tbody>
+      {% for name, total, final in per_doctor %}<tr><td>{{ name }}</td><td class="num">{{ total }}</td><td class="num">{{ final }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+</div>
+<p class="muted" style="margin-top:16px; font-size:13px">Excel faylida: «Oylik hisobot», barcha yozuvlar, «Dorilar» va «DMED uchun» varaqlari —
+  DMED'ga qo'lda kiritiladigan asosiy maydonlar bitta qatorda. AI tashxis qo'ymaydi: tashxislar — shifokor aytgani.</p>
+{% endblock %}

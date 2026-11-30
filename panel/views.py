@@ -4,6 +4,7 @@ Har so'rov bitta klinikaga bog'langan (request.clinic): klinika admini faqat o'z
 platforma egasi (superuser) esa /super/ dan tanlangan klinikaga "kiradi".
 """
 import datetime as dt
+import json
 from functools import wraps
 
 from django.contrib import messages
@@ -20,6 +21,7 @@ from core.exports import bookings_csv_response, notes_xlsx_response
 from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, Slot, Specialty, VisitNote
 from core.services.llm import LLMError
 from core.services import scheduling
+from core.services.scribe_style import checks, draft_snapshot, style_examples
 
 from .forms import DoctorAccessForm, DoctorForm, DoctorSelfForm, SpecialtyForm
 
@@ -417,7 +419,8 @@ def _note_page(request, note, booking):
     meds = (note.medications if note and note.medications else []) or [{}]
     return render(request, "panel/note.html", {"booking": booking, "note": note, "hdr": hdr, "save_url": save_url,
                                                "process_url": process_url, "fields": fields, "patient": patient,
-                                               "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS})
+                                               "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS,
+                                               "checks": checks(note) if note and note.status != VisitNote.FINAL else []})
 
 
 @clinic_required
@@ -435,7 +438,7 @@ def note_detail(request, pk):
     return _note_page(request, note, None)
 
 
-def _process(request, note):
+def _process(request, note, doctor=None):
     """Audio yoki matndan AI yozuv qoralamasi (saqlamaydi — shifokor tekshirib saqlaydi)."""
     # AI-kotib — obuna xizmati: obunasi tugagan/o'chirilgan klinikada yangi yozuv tuzilmaydi (eskilari ochiq)
     if not request.clinic.service_ok and not request.user.is_superuser:
@@ -445,6 +448,8 @@ def _process(request, note):
         return JsonResponse({"error": "Yozuv tasdiqlangan — o'zgartirib bo'lmaydi."}, status=409)
     audio = request.FILES.get("audio")
     transcript = (request.POST.get("transcript") or "").strip()
+    style = style_examples(doctor) if doctor is not None else ""  # shifokor uslubi (tashxis o'rganilmaydi)
+    kw = {"style": style} if style else {}
     try:
         if audio is not None:
             mime = _audio_mime(audio)
@@ -453,10 +458,10 @@ def _process(request, note):
                                     status=400)
             if audio.size > NOTE_AUDIO_MAX_BYTES:
                 return JsonResponse({"error": "Audio fayl juda katta (15 MB gacha)."}, status=400)
-            result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime)
+            result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime, **kw)
             result["source"] = "audio"
         elif transcript:
-            result = _scribe_llm().scribe(transcript=transcript[:20000])
+            result = _scribe_llm().scribe(transcript=transcript[:20000], **kw)
             result["source"] = "text"
         else:
             return JsonResponse({"error": "Audio yozing yoki suhbat matnini kiriting."}, status=400)
@@ -464,6 +469,7 @@ def _process(request, note):
         return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
+    result["checks"] = checks(result)
     return JsonResponse(result)
 
 
@@ -471,13 +477,14 @@ def _process(request, note):
 @require_POST
 def note_process(request, booking_pk):
     booking = get_object_or_404(_bookings(request), pk=booking_pk)
-    return _process(request, VisitNote.objects.filter(booking=booking).first())
+    return _process(request, VisitNote.objects.filter(booking=booking).first(), booking.slot.doctor)
 
 
 @clinic_required
 @require_POST
 def note_process_pk(request, pk):
-    return _process(request, _note(request, pk))
+    note = _note(request, pk)
+    return _process(request, note, note.the_doctor)
 
 
 def apply_note_post(note, post):
@@ -501,6 +508,12 @@ def apply_note_post(note, post):
     note.transcript = (post.get("transcript") or "").strip()[:30000]
     if post.get("source") in ("audio", "text", "telegram"):
         note.source = post["source"]
+    raw = post.get("ai_draft") or ""
+    if raw and not note.ai_draft and len(raw) < 60000:  # panelda AI natijasi — birinchi marta saqlanadi
+        try:
+            note.ai_draft = draft_snapshot(json.loads(raw))
+        except ValueError:
+            pass
 
 
 def _save(request, note, back):
@@ -671,3 +684,58 @@ def bot_key_context(request, doctor):
     else:
         data = None
     return {"bot_doctor": doctor, "bot_key": data, "bot_username": request.clinic.telegram_bot_username}
+
+
+# --- Oylik hisobot (AI-kotib yozuvlari): statistika + Excel («Oylik hisobot», «DMED uchun») ---
+
+MONTHS_UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr",
+             "noyabr", "dekabr"]
+
+
+def _month_bounds(raw):
+    today = timezone.localdate()
+    try:
+        y, m = (int(x) for x in (raw or "").split("-")[:2])
+        start = dt.date(y, m, 1)
+    except (ValueError, TypeError):
+        start = today.replace(day=1)
+    end = (start.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
+    return start, end
+
+
+def month_report(qs):
+    from collections import Counter
+
+    from core.services.scribe_style import corrections
+
+    notes = list(qs.select_related("doctor__specialty", "booking__slot"))
+    final = [n for n in notes if n.status == VisitNote.FINAL]
+    patients = {(n.patient_label or "").strip().lower() for n in notes if (n.patient_label or "").strip()}
+    with_draft = [n for n in final if n.ai_draft]
+    fixed = sum(1 for n in with_draft if corrections(n))
+    icd = Counter((n.icd10, n.diagnosis.strip()) for n in final if n.diagnosis.strip())
+    meds = Counter((m.get("name") or "").strip().capitalize() for n in final for m in (n.medications or [])
+                   if (m.get("name") or "").strip())
+    per_doc = Counter(n.the_doctor.full_name for n in notes if n.the_doctor)
+    per_doc_final = Counter(n.the_doctor.full_name for n in final if n.the_doctor)
+    summary = [("Jami yozuvlar", len(notes)), ("Tasdiqlangan", len(final)), ("Qoralama", len(notes) - len(final)),
+               ("Bemorlar", len(patients)), ("Telegram bot orqali", sum(1 for n in notes if n.source == "telegram")),
+               ("Shifokor tuzatgan (AI qoralamasidan)", f"{fixed} / {len(with_draft)}" if with_draft else "—")]
+    return {"summary": summary,
+            "icd": [(code, dx, cnt) for (code, dx), cnt in icd.most_common(15)],
+            "meds": meds.most_common(15),
+            "per_doctor": [(name, cnt, per_doc_final.get(name, 0)) for name, cnt in per_doc.most_common()]}
+
+
+@clinic_required
+def report(request):
+    start, end = _month_bounds(request.GET.get("oy"))
+    qs = _notes(request).filter(Q(booking__slot__date__range=(start, end)) |
+                                Q(booking__isnull=True, created_at__date__range=(start, end)))
+    data = month_report(qs)
+    if request.doctor is not None:
+        data["per_doctor"] = []
+    if request.GET.get("excel"):
+        return notes_xlsx_response(qs, filename_prefix=f"oylik_hisobot_{start:%Y_%m}", report=data)
+    return render(request, "panel/report.html", {**data, "month_value": f"{start:%Y-%m}",
+                                                 "month_label": f"{start.year}-yil {MONTHS_UZ[start.month - 1]}"})

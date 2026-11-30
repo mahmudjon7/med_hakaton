@@ -21,7 +21,7 @@ class FakeScribe:
     def __init__(self, result=None, error=None):
         self.result, self.error, self.calls = result or dict(NOTE), error, []
 
-    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
+    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None, style=""):
         self.calls.append(("audio" if audio_bytes is not None else "text", mime_type if audio_bytes else transcript))
         if self.error:
             raise self.error

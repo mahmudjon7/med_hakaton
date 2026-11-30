@@ -28,6 +28,7 @@ urlpatterns = [
     path("bookings/<int:booking_pk>/note/process/", views.note_process, name="note_process"),
     path("bookings/<int:booking_pk>/note/save/", views.note_save, name="note_save"),
     path("notes/", views.notes, name="notes"),
+    path("hisobot/", views.report, name="report"),  # oylik hisobot + Excel (DMED uchun varaq)
     path("notes/export.xlsx", views.notes_export, name="notes_export"),
     path("notes/<int:pk>/", views.note_detail, name="note_detail"),
     path("notes/<int:pk>/process/", views.note_process_pk, name="note_process_pk"),

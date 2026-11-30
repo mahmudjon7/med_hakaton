@@ -19,7 +19,7 @@ class FakeScribeLLM:
     def __init__(self):
         self.calls = []
 
-    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None):
+    def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None, style=""):
         self.calls.append(mime_type)
         return {**NOTE, **STRUCT, "icd10": "I10", "tests_ordered": "- UQT\n- EKG",
                 "patient_full_name": "Karimova Dilnoza", "patient_birth": "52 yosh", "patient_gender": "ayol",
