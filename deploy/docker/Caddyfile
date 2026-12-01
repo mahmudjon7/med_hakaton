@@ -37,3 +37,6 @@ https:// {
 http:// {
 	redir https://{host}{uri} permanent
 }
+
+# Boshqa loyihalar (masalan gamemasters.uz — So'zchi): /srv/caddy-sites/*.caddy
+import /etc/caddy/sites/*.caddy

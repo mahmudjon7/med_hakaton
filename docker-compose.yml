@@ -52,6 +52,7 @@ services:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
       - ./deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/caddy-sites:/etc/caddy/sites:ro   # boshqa loyihalar saytlari (ixtiyoriy)
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
