@@ -71,13 +71,43 @@ namespace QabulDesktop
             var fields = new List<Field>();
             string lastText = "";   // yorlig'i bo'lmagan maydon uchun — undan oldingi matn (label)
             // Brauzerda: faqat sahifa (Document) ichi — manzil satri va brauzer menyulari kirmaydi
-            var docs = window.FindAll(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+            var docCond = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document);
+            var docs = window.FindAll(TreeScope.Descendants, docCond);
+            bool browser = IsBrowser(window);
+            for (int i = 0; browser && docs.Count == 0 && i < 4; i++)
+            {
+                // Chrome sahifa daraxtini birinchi so'rovdan keyin quradi — biroz kutamiz
+                System.Threading.Thread.Sleep(500);
+                docs = window.FindAll(TreeScope.Descendants, docCond);
+            }
             if (docs.Count > 0)
                 foreach (AutomationElement d in docs) Walk(d, fields, ref lastText, 0);
-            else
-                Walk(window, fields, ref lastText, 0);
+            else if (!browser)
+                Walk(window, fields, ref lastText, 0);   // oddiy Windows dasturi
+            // brauzer manzil satri, qidiruv qatorlari hech qachon maydon emas
+            fields.RemoveAll(f => IsChrome(f.Label));
+            for (int i = 0; i < fields.Count; i++) fields[i].Index = i + 1;
             return fields;
+        }
+
+        static readonly string[] Browsers = { "chrome", "msedge", "firefox", "opera", "browser", "brave", "vivaldi", "yandex" };
+
+        public static bool IsBrowser(AutomationElement window)
+        {
+            try
+            {
+                string pn = System.Diagnostics.Process.GetProcessById(window.Current.ProcessId).ProcessName.ToLowerInvariant();
+                foreach (var b in Browsers) if (pn == b) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        static bool IsChrome(string label)
+        {
+            string l = (label ?? "").ToLowerInvariant();
+            return l.Contains("адресная строка") || l.Contains("address and search") || l.Contains("address bar") ||
+                   l.Contains("manzil satri") || l.StartsWith("search ") || l.StartsWith("поиск") || l == "search";
         }
 
         static void Walk(AutomationElement el, List<Field> fields, ref string lastText, int depth)

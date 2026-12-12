@@ -18,6 +18,16 @@ namespace QabulDesktop
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--test")
+            {
+                // Ishlab chiquvchi sinovi: o'rnatmaydi, ochiq nusxaga va uning kirishiga tegmaydi
+                Settings.TestDir = Path.Combine(Path.GetTempPath(), "QabulAI-test");
+                try { SetProcessDPIAware(); } catch { }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new MainForm());
+                return 0;
+            }
             if (args.Length > 0) { AttachConsole(-1); return Cli(args); }
             bool created;
             using (var mutex = new Mutex(true, "QabulAI.Desktop.Single", out created))

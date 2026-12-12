@@ -30,6 +30,8 @@ function refresh() {
   $("btnRec").disabled = busy && !rec;
   $("btnScan").disabled = busy || !!rec || !noteId;
   $("notes").disabled = busy || !!rec; $("btnNotes").disabled = busy || !!rec;
+  $("noteState").textContent = noteId ? "✓ №" + noteId : "tanlanmagan";
+  $("noteState").className = "state" + (noteId ? " ok" : "");
 }
 
 // ---------- kirish ----------
@@ -104,7 +106,7 @@ async function openNote() {
   try {
     const r = await api("/api/desktop/notes/" + id);
     showNote(r, false);
-    msg($("msg"), "№" + id + " yozuv tanlandi. DMED'da ko'rik sahifasini oching va «Shu sahifani to'ldirish»ni bosing.", "ok");
+    msg($("msg"), "№" + id + " qabul tanlandi. DMED ko'rik sahifasini oching va ③ «DMED sahifasiga yozish»ni bosing.", "ok");
   } catch (e) { msg($("msg"), e.message, "err"); }
   finally { setBusy(false); }
 }
@@ -113,7 +115,7 @@ async function logout(callServer = true) {
   if (callServer && token) { try { await postJson("/api/desktop/logout"); } catch (e) {} }
   token = ""; noteId = 0; plan = []; scan = null;
   await chrome.storage.local.remove("token");
-  $("plan").innerHTML = ""; $("notes").innerHTML = ""; $("summary").textContent = "AI yozuvi shu yerda chiqadi."; $("summary").className = "summary muted";
+  $("plan").innerHTML = ""; $("notes").innerHTML = ""; $("summary").textContent = "Qabul tanlanmagan."; $("summary").className = "summary muted";
   show("login"); refresh();
 }
 
@@ -182,8 +184,8 @@ function stopRec() {
 
 function resetRecButton() {
   $("btnRec").classList.remove("on");
-  $("btnRec").textContent = "● Yozishni boshlash";
-  $("recHint").textContent = "Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — sahifa o'zi to'ldiriladi.";
+  $("btnRec").textContent = "● Qabulni yozish";
+  $("recHint").textContent = "Bemor bilan gaplashing, tugagach shu tugmani yana bosing.";
   refresh();
 }
 
@@ -204,7 +206,7 @@ function showNote(r, autoFill) {
   noteId = r.note_id; plan = []; scan = null; $("plan").innerHTML = "";
   const n = r.note || {}, p = n.patient || {}, b = n.note || {};
   const lines = [];
-  const who = [p.name, p.birth, p.gender].filter(Boolean).join(", ");
+  const who = [p.name, p.birth, p.gender, p.address].map((x) => (x || "").trim()).filter(Boolean).join(", ");
   if (who) lines.push("Bemor: " + who);
   if (b.complaint) lines.push("Shikoyat: " + b.complaint);
   if (b.diagnosis) lines.push("Tashxis: " + b.diagnosis + (n.icd10 ? " (MKB-10: " + n.icd10 + ")" : ""));
@@ -247,7 +249,7 @@ async function scanPage(auto) {
     if (!filled) { setBusy(false); return msg($("msg"), "Bu sahifada yozuvga mos maydon topilmadi. DMED'da ko'rik sahifasini oching va qayta bosing.", "err"); }
     if (filled < 3 && (auto || !confirm("Bu sahifa tibbiy formaga o'xshamaydi (faqat " + filled + " ta maydon mos keldi). Baribir yozilsinmi?"))) {
       setBusy(false);   // boshqa sahifaga yozib yubormaymiz
-      return msg($("msg"), "Bu sahifada tibbiy forma topilmadi — hech narsa yozilmadi. DMED'da ko'rik sahifasini oching va «Shu sahifani to'ldirish»ni bosing.", "err");
+      return msg($("msg"), "Bu sahifada tibbiy forma topilmadi — hech narsa yozilmadi. DMED'da ko'rik sahifasini oching va ③ «DMED sahifasiga yozish»ni bosing.", "err");
     }
     setBusy(false);
     await fillPage();

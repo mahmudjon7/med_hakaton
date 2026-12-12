@@ -139,7 +139,8 @@ namespace QabulDesktop
     // Sozlamalar: %APPDATA%\QabulAI — server manzili va token (DPAPI: faqat shu Windows foydalanuvchisi ochadi)
     public static class Settings
     {
-        static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "QabulAI"); } }
+        public static string TestDir;   // --test: alohida sozlamalar (asosiy nusxaga tegmaydi)
+        static string Dir { get { return TestDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "QabulAI"); } }
 
         public static string LoadServer()
         {

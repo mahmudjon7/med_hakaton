@@ -30,16 +30,19 @@
       <a href="#" id="logout" class="muted small">Chiqish</a>
     </header>
 
-    <h2>1. Qabulni yozing</h2>
-    <button id="btnRec" class="rec">● Yozishni boshlash</button>
-    <p id="recHint" class="muted small">Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — sahifa o'zi to'ldiriladi.</p>
-    <label class="filepick small">yoki tayyor audio faylni tanlang<input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" hidden></label>
-    <p class="muted small notes-h">Yozuv (dastur, Telegram bot yoki paneldan):</p>
-    <div class="notes-row"><select id="notes"></select><button id="btnNotes" class="ghost">Yangilash</button></div>
-    <div id="summary" class="summary muted">AI yozuvi shu yerda chiqadi.</div>
+    <h2>① DMED sahifasini oching</h2>
+    <p class="muted small">Shu brauzer oynasida bemorning ko'rik sahifasini oching — kengaytma aynan shu sahifaga yozadi.</p>
 
-    <h2>2. DMED sahifasini to'ldirish</h2>
-    <button id="btnScan" class="primary" disabled>Shu sahifani to'ldirish</button>
+    <h2>② Qaysi qabul? <span id="noteState" class="state"></span></h2>
+    <button id="btnRec" class="rec">● Qabulni yozish</button>
+    <p id="recHint" class="muted small">Bemor bilan gaplashing, tugagach shu tugmani yana bosing.</p>
+    <label class="filepick small">yoki audio faylni yuklash<input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" hidden></label>
+    <p class="muted small notes-h">yoki oldingi qabullardan (dastur, Telegram bot, panel):</p>
+    <div class="notes-row"><select id="notes"></select><button id="btnNotes" class="ghost">Yangilash</button></div>
+    <div id="summary" class="summary muted">Qabul tanlanmagan.</div>
+
+    <h2>③ Yozish</h2>
+    <button id="btnScan" class="fill" disabled>DMED sahifasiga yozish</button>
     <div id="plan"></div>
     <p id="msg" class="msg"></p>
     <p class="muted small foot">Kengaytma «Saqlash»ni bosmaydi va hech narsani o'zi yubormaydi — tekshirib, o'zingiz saqlaysiz.</p>

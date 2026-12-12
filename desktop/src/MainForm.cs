@@ -47,7 +47,9 @@ namespace QabulDesktop
 
         Label lblDoctor, lblRecHint, lblStatus;
         LinkLabel lnkLogout, lnkExt, lnkFile;
-        Button btnRec, btnRefresh, btnScan;
+        Button btnRec, btnRefresh, btnScan, btnPick;
+        Label lblWin, lblWinState, lblNoteState, lblFillState;
+        bool picking;
         TextBox tbSummary;
         ComboBox cbWindows, cbNotes;
         Button btnNotes;
@@ -197,13 +199,42 @@ namespace QabulDesktop
         }
 
         // ---------- asosiy ish oynasi ----------
+        // Qadam sarlavhasi: "① Qaysi oynaga yozamiz?" + o'ng tomonda holat (✓ / tanlanmagan)
+        Label AddStep(string text, int y, out Label state)
+        {
+            var l = AddLabel(workPanel, text, y, 11.5f, FontStyle.Bold, Blue, S(26));
+            state = new Label { Top = y + S(3), AutoSize = false, Width = S(150), Height = S(22), TextAlign = ContentAlignment.TopRight,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Gray, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            state.Left = workPanel.Width - S(20) - state.Width;
+            workPanel.Controls.Add(state);
+            state.BringToFront();
+            return l;
+        }
+
+        Button SmallButton(string text, int y, ComboBox nextTo)
+        {
+            var b = new Button { Text = text, Top = y - S(3), Width = S(84), Height = nextTo.Height + S(6), FlatStyle = FlatStyle.Flat,
+                Anchor = AnchorStyles.Right | AnchorStyles.Top, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9f), Padding = new Padding(0) };
+            b.Left = workPanel.Width - S(20) - S(84);
+            workPanel.Controls.Add(b);
+            return b;
+        }
+
+        ComboBox AddCombo(int y)
+        {
+            var c = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Font = new Font("Segoe UI", 9.5f) };
+            workPanel.Controls.Add(c);
+            return c;
+        }
+
         void BuildWork()
         {
             workPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Visible = false };
             Controls.Add(workPanel);
             workPanel.Width = ClientSize.Width;
             workPanel.Height = ClientSize.Height;
-            int y = S(14);
+            int y = S(12);
             lblDoctor = AddLabel(workPanel, "", y, 10f, FontStyle.Bold, Color.FromArgb(31, 35, 40), S(40));
             lblDoctor.Width -= S(70);
             lnkLogout = new LinkLabel { Text = "Chiqish", Top = y, AutoSize = true, LinkColor = Gray,
@@ -211,44 +242,44 @@ namespace QabulDesktop
             lnkLogout.Left = workPanel.Width - S(70);
             lnkLogout.LinkClicked += delegate { Logout(); };
             workPanel.Controls.Add(lnkLogout);
-            y += S(46);
+            y += S(44);
 
-            AddLabel(workPanel, "1. Qabulni yozing", y, 11f, FontStyle.Bold, Blue); y += S(28);
-            btnRec = AddButton(workPanel, "●  Yozishni boshlash", y, Red, 52); y += S(58);
-            btnRec.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+            // ① OYNA
+            AddStep("①  Qaysi oynaga yozamiz?", y, out lblWinState); y += S(30);
+            btnPick = AddButton(workPanel, "👆  Oynani ko'rsatish", y, Light, 44); y += S(50);
+            btnPick.Click += delegate { StartPick(); };
+            lblWin = AddLabel(workPanel, "Tugmani bosing, keyin DMED (ko'rik) oynasini bir marta bosing.", y, 9f, FontStyle.Regular, Gray, S(34)); y += S(36);
+            cbWindows = AddCombo(y);
+            cbWindows.SelectionChangeCommitted += delegate { var w = cbWindows.SelectedItem as WinItem; if (w != null) targetHwnd = w.Hwnd; UpdateButtons(); };
+            btnRefresh = SmallButton("Yangilash", y, cbWindows);
+            btnRefresh.Click += delegate { RefreshWindows(); };
+            y += S(44);
+
+            // ② QABUL
+            AddStep("②  Qaysi qabul?", y, out lblNoteState); y += S(30);
+            btnRec = AddButton(workPanel, "●  Qabulni yozish", y, Red, 46); y += S(52);
+            btnRec.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
             btnRec.Click += delegate { ToggleRecord(); };
-            lblRecHint = AddLabel(workPanel, "Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — dastur o'sha oynani o'zi to'ldiradi.", y, 9f,
-                FontStyle.Regular, Gray, S(40)); y += S(40);
-            lnkFile = new LinkLabel { Text = "yoki tayyor audio faylni tanlang", Left = S(20), Top = y, AutoSize = true, LinkColor = Gray };
+            lblRecHint = AddLabel(workPanel, "Bemor bilan gaplashing, tugagach shu tugmani yana bosing.", y, 9f, FontStyle.Regular, Gray, S(20)); y += S(22);
+            lnkFile = new LinkLabel { Text = "yoki audio faylni yuklash", Left = S(20), Top = y, AutoSize = true, LinkColor = Blue };
             lnkFile.LinkClicked += delegate { PickFile(); };
-            workPanel.Controls.Add(lnkFile); y += S(28);
-            AddLabel(workPanel, "Yozuv (dastur, Telegram bot yoki paneldan):", y, 9f, FontStyle.Regular, Gray); y += S(22);
-            cbNotes = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Font = new Font("Segoe UI", 9.5f) };
+            workPanel.Controls.Add(lnkFile); y += S(26);
+            AddLabel(workPanel, "yoki oldingi qabullardan (dastur, Telegram bot, panel):", y, 9f, FontStyle.Regular, Gray); y += S(22);
+            cbNotes = AddCombo(y);
             cbNotes.SelectionChangeCommitted += delegate { OpenNote(); };
-            workPanel.Controls.Add(cbNotes);
-            btnNotes = new Button { Text = "Yangilash", Top = y - S(3), Width = S(84), Height = cbNotes.Height + S(6), FlatStyle = FlatStyle.Flat,
-                Anchor = AnchorStyles.Right | AnchorStyles.Top, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9f), Padding = new Padding(0) };
-            btnNotes.Left = workPanel.Width - S(20) - S(84);
+            btnNotes = SmallButton("Yangilash", y, cbNotes);
             btnNotes.Click += delegate { LoadNotes(0); };
-            workPanel.Controls.Add(btnNotes); y += S(36);
-            tbSummary = new TextBox { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = S(96), Multiline = true,
+            y += S(36);
+            tbSummary = new TextBox { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = S(74), Multiline = true,
                 ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = Light, BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 9.5f), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Text = "AI yozuvi shu yerda chiqadi." };
-            workPanel.Controls.Add(tbSummary); y += S(106);
+                Text = "Qabul tanlanmagan." };
+            workPanel.Controls.Add(tbSummary); y += S(84);
 
-            AddLabel(workPanel, "2. To'ldiriladigan oyna", y, 11f, FontStyle.Bold, Blue); y += S(28);
-            cbWindows = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Font = new Font("Segoe UI", 9.5f) };
-            workPanel.Controls.Add(cbWindows);
-            btnRefresh = new Button { Text = "Yangilash", Top = y - S(3), Width = S(84), Height = cbWindows.Height + S(6), FlatStyle = FlatStyle.Flat,
-                Anchor = AnchorStyles.Right | AnchorStyles.Top, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9f), Padding = new Padding(0) };
-            new ToolTip().SetToolTip(btnRefresh, "Oynalar ro'yxatini yangilash");
-            btnRefresh.Left = workPanel.Width - S(20) - S(84);
-            btnRefresh.Click += delegate { RefreshWindows(); };
-            workPanel.Controls.Add(btnRefresh); y += S(36);
-            btnScan = AddButton(workPanel, "Tanlangan oynani to'ldirish", y, Blue, 40); y += S(48);
+            // ③ YOZISH
+            AddStep("③  Yozish", y, out lblFillState); y += S(30);
+            btnScan = AddButton(workPanel, "DMED'ga yozish", y, Green, 52); y += S(58);
+            btnScan.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
             btnScan.Click += delegate { ScanAndMap(false); };
 
             lv = new ListView { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = workPanel.Height - y - S(70),
@@ -260,7 +291,7 @@ namespace QabulDesktop
             workPanel.Controls.Add(lv);
 
             lblStatus = new Label { Left = S(20), Width = workPanel.Width - S(40), Height = S(40), Top = workPanel.Height - S(62),
-                ForeColor = Gray, Font = new Font("Segoe UI", 9f), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom };
+                ForeColor = Gray, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom };
             workPanel.Controls.Add(lblStatus);
             lnkExt = new LinkLabel { Text = "Brauzer kengaytmasi", Left = S(20), Top = workPanel.Height - S(24), AutoSize = true,
                 LinkColor = Gray, Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Font = new Font("Segoe UI", 8.5f) };
@@ -272,6 +303,48 @@ namespace QabulDesktop
             foot.Top = workPanel.Height - S(24);
             foot.Left = workPanel.Width - S(20) - foot.PreferredWidth;
             UpdateButtons();
+        }
+
+        // ---------- ① oynani ko'rsatish: shifokor keyingi bosgan oyna tanlanadi ----------
+        void StartPick()
+        {
+            picking = true;
+            if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;   // DMED ko'rinsin
+            btnPick.Text = "Endi DMED oynasini bosing…";
+            Style(btnPick, true, Color.FromArgb(255, 248, 197));
+            btnPick.ForeColor = Color.FromArgb(31, 35, 40);
+            Status("DMED (ko'rik) oynasini bir marta bosing — dastur uni eslab qoladi.", Blue);
+        }
+
+        void FinishPick(IntPtr h)
+        {
+            picking = false;
+            targetHwnd = h;
+            RefreshWindows();
+            btnPick.Text = "👆  Boshqa oynani ko'rsatish";
+            Style(btnPick, true, Light);
+            btnPick.ForeColor = Color.FromArgb(31, 35, 40);
+            UpdateButtons();
+            Activate();   // natijani ko'rsatish uchun oynamiz oldinga chiqadi
+            Status(noteId > 0 ? "Oyna tanlandi. Endi ③ «DMED'ga yozish»ni bosing." : "Oyna tanlandi. Endi ② da qabulni yozing yoki tanlang.", Green);
+        }
+
+        void UpdateSteps()
+        {
+            if (lblWinState == null) return;
+            var w = cbWindows.SelectedItem as WinItem;
+            lblWinState.Text = w != null ? "✓ tanlandi" : "tanlanmagan";
+            lblWinState.ForeColor = w != null ? Green : Gray;
+            if (!picking)
+            {
+                lblWin.Text = w != null ? "✓  " + w.Title : "Tugmani bosing, keyin DMED (ko'rik) oynasini bir marta bosing.";
+                lblWin.ForeColor = w != null ? Green : Gray;
+            }
+            lblNoteState.Text = noteId > 0 ? "✓ №" + noteId : "tanlanmagan";
+            lblNoteState.ForeColor = noteId > 0 ? Green : Gray;
+            bool ready = w != null && noteId > 0;
+            lblFillState.Text = ready ? "tayyor" : (w == null ? "avval ①" : "avval ②");
+            lblFillState.ForeColor = ready ? Green : Gray;
         }
 
         void ShowWork(Dictionary<string, object> profile)
@@ -343,7 +416,7 @@ namespace QabulDesktop
             Run(() => api.Get("/api/desktop/notes/" + id), r =>
             {
                 ShowNote(r, false);
-                Status("№" + id + " yozuv tanlandi. DMED'da ko'rik oynasini oching va «Tanlangan oynani to'ldirish»ni bosing.", Green);
+                Status(cbWindows.SelectedItem != null ? "№" + id + " qabul tanlandi. Endi ③ «DMED'ga yozish»ni bosing." : "№" + id + " qabul tanlandi. Endi ① da DMED oynasini ko'rsating.", Green);
             }, err => Status(err, Red));
         }
 
@@ -357,7 +430,7 @@ namespace QabulDesktop
             noteId = 0;
             cbNotes.Items.Clear();
             lv.Items.Clear();
-            tbSummary.Text = "AI yozuvi shu yerda chiqadi.";
+            tbSummary.Text = "Qabul tanlanmagan.";
             ShowLogin("");
         }
 
@@ -366,7 +439,10 @@ namespace QabulDesktop
             btnRec.Enabled = !busy || rec.Recording;
             lnkFile.Enabled = !busy && !rec.Recording;
             if (cbNotes != null) { cbNotes.Enabled = !busy && !rec.Recording; btnNotes.Enabled = !busy && !rec.Recording; }
-            Style(btnScan, !busy && !rec.Recording && noteId > 0, Blue);
+            Style(btnScan, !busy && !rec.Recording && noteId > 0 && cbWindows.SelectedItem != null, Green);
+            if (btnPick != null && !picking) Style(btnPick, !busy && !rec.Recording, Light);
+            if (btnPick != null) btnPick.ForeColor = Color.FromArgb(31, 35, 40);
+            UpdateSteps();
             if (btnLogin != null) { Style(btnLogin, !busy, Blue); btnDemo.Enabled = !busy; }
         }
 
@@ -436,9 +512,9 @@ namespace QabulDesktop
 
         void ResetRecButton()
         {
-            btnRec.Text = "●  Yozishni boshlash";
+            btnRec.Text = "●  Qabulni yozish";
             btnRec.BackColor = Red;
-            lblRecHint.Text = "Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — dastur o'sha oynani o'zi to'ldiradi.";
+            lblRecHint.Text = "Bemor bilan gaplashing, tugagach shu tugmani yana bosing.";
             UpdateButtons();
         }
 
@@ -452,8 +528,9 @@ namespace QabulDesktop
             var p = Api.Obj(n, "patient");
             var body = Api.Obj(n, "note");
             var sb = new StringBuilder();
-            string who = string.Join(", ", new[] { Api.Str(p, "name"), Api.Str(p, "birth"), Api.Str(p, "gender") }).Trim(',', ' ');
-            if (who.Replace(",", "").Trim().Length > 0) sb.AppendLine("Bemor: " + who);
+            var parts = new List<string>();
+            foreach (var key in new[] { "name", "birth", "gender", "address" }) { var v = Api.Str(p, key).Trim(); if (v.Length > 0) parts.Add(v); }
+            if (parts.Count > 0) sb.AppendLine("Bemor: " + string.Join(", ", parts));
             if (Api.Str(body, "complaint").Length > 0) sb.AppendLine("Shikoyat: " + Api.Str(body, "complaint"));
             if (Api.Str(body, "diagnosis").Length > 0)
                 sb.AppendLine("Tashxis: " + Api.Str(body, "diagnosis") + (Api.Str(n, "icd10").Length > 0 ? " (MKB-10: " + Api.Str(n, "icd10") + ")" : ""));
@@ -485,7 +562,10 @@ namespace QabulDesktop
             IntPtr fg = GetForegroundWindow();
             uint pid;
             if (fg != IntPtr.Zero && fg != Handle && GetWindowThreadProcessId(fg, out pid) != 0 && pid != OwnPid && !Skipped(fg))
+            {
                 lastExternal = fg;   // o'z oynalarimiz, Explorer va h.k. hisobga olinmaydi
+                if (picking) FinishPick(fg);
+            }
         }
 
         // Bu dasturlarga hech qachon yozmaymiz (Explorer manzil satri, terminal, messenjer, Windows oynalari)
@@ -523,30 +603,29 @@ namespace QabulDesktop
                 }
             }
             catch { }
-            IntPtr keep = targetHwnd != IntPtr.Zero ? targetHwnd : lastExternal;
+            // Faqat shifokor o'zi ko'rsatgan oyna tanlanadi — tasodifiy oynaga (YouTube va h.k.) yozilmaydi
             cbWindows.Items.Clear();
             int sel = -1;
             for (int i = 0; i < items.Count; i++)
             {
                 cbWindows.Items.Add(items[i]);
-                if (items[i].Hwnd == lastExternal) sel = i;
-                if (sel < 0 && items[i].Hwnd == keep) sel = i;
+                if (targetHwnd != IntPtr.Zero && items[i].Hwnd == targetHwnd) sel = i;
             }
-            bool found = sel >= 0;
-            if (sel < 0 && items.Count > 0) sel = 0;
+            if (sel < 0) targetHwnd = IntPtr.Zero;   // oyna yopilgan
             cbWindows.SelectedIndex = sel;
-            return found;
+            UpdateButtons();
+            return sel >= 0;
         }
 
         void ScanAndMap(bool auto)
         {
-            if (auto && (!RefreshWindows() || lastExternal == IntPtr.Zero))   // shifokor oxirgi ishlagan oyna (DMED) bo'lishi shart
+            if (auto && !RefreshWindows())   // faqat shifokor ① da ko'rsatgan oyna avtomatik to'ldiriladi
             {
-                Status("Yozuv tayyor. DMED'da ko'rik oynasini oching, uni bir marta bosing va «Tanlangan oynani to'ldirish»ni bosing.", Green);
+                Status("Qabul tayyor. ① da DMED oynasini ko'rsating va ③ «DMED'ga yozish»ni bosing.", Green);
                 return;
             }
             var w = cbWindows.SelectedItem as WinItem;
-            if (w == null) { Status("Oynani tanlang («Yangilash» — ro'yxatni yangilash).", Red); return; }
+            if (w == null) { Status("Avval ① «Oynani ko'rsatish»ni bosing va DMED oynasini bosing.", Red); return; }
             targetHwnd = w.Hwnd;
             SetBusy(true);
             Status("Oyna maydonlari o'qilmoqda…", Gray);
