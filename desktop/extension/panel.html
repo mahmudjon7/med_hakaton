@@ -34,11 +34,13 @@
     <button id="btnRec" class="rec">● Yozishni boshlash</button>
     <p id="recHint" class="muted small">Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — sahifa o'zi to'ldiriladi.</p>
     <label class="filepick small">yoki tayyor audio faylni tanlang<input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" hidden></label>
+    <p class="muted small notes-h">Yozuv (dastur, Telegram bot yoki paneldan):</p>
+    <div class="notes-row"><select id="notes"></select><button id="btnNotes" class="ghost">Yangilash</button></div>
     <div id="summary" class="summary muted">AI yozuvi shu yerda chiqadi.</div>
 
-    <h2>2. To'ldirilgan maydonlar</h2>
+    <h2>2. DMED sahifasini to'ldirish</h2>
+    <button id="btnScan" class="primary" disabled>Shu sahifani to'ldirish</button>
     <div id="plan"></div>
-    <button id="btnScan" class="primary" disabled>Shu sahifani qayta to'ldirish</button>
     <p id="msg" class="msg"></p>
     <p class="muted small foot">Kengaytma «Saqlash»ni bosmaydi va hech narsani o'zi yubormaydi — tekshirib, o'zingiz saqlaysiz.</p>
   </section>

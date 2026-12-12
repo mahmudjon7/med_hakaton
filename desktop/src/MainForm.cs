@@ -49,7 +49,10 @@ namespace QabulDesktop
         LinkLabel lnkLogout, lnkExt, lnkFile;
         Button btnRec, btnRefresh, btnScan;
         TextBox tbSummary;
-        ComboBox cbWindows;
+        ComboBox cbWindows, cbNotes;
+        Button btnNotes;
+        bool notesLoading;
+        DateTime notesAt = DateTime.MinValue;
         ListView lv;
         System.Windows.Forms.Timer tick;
 
@@ -78,6 +81,7 @@ namespace QabulDesktop
             tick.Tick += OnTick;
             tick.Start();
             Load += delegate { Startup(); };
+            Activated += delegate { if (workPanel != null && workPanel.Visible && !busy && (DateTime.Now - notesAt).TotalSeconds > 8) LoadNotes(0); };
             FormClosing += delegate { if (rec.Recording) rec.Cancel(); };
         }
 
@@ -217,12 +221,22 @@ namespace QabulDesktop
                 FontStyle.Regular, Gray, S(40)); y += S(40);
             lnkFile = new LinkLabel { Text = "yoki tayyor audio faylni tanlang", Left = S(20), Top = y, AutoSize = true, LinkColor = Gray };
             lnkFile.LinkClicked += delegate { PickFile(); };
-            workPanel.Controls.Add(lnkFile); y += S(26);
-            tbSummary = new TextBox { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = S(116), Multiline = true,
+            workPanel.Controls.Add(lnkFile); y += S(28);
+            AddLabel(workPanel, "Yozuv (dastur, Telegram bot yoki paneldan):", y, 9f, FontStyle.Regular, Gray); y += S(22);
+            cbNotes = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Font = new Font("Segoe UI", 9.5f) };
+            cbNotes.SelectionChangeCommitted += delegate { OpenNote(); };
+            workPanel.Controls.Add(cbNotes);
+            btnNotes = new Button { Text = "Yangilash", Top = y - S(3), Width = S(84), Height = cbNotes.Height + S(6), FlatStyle = FlatStyle.Flat,
+                Anchor = AnchorStyles.Right | AnchorStyles.Top, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9f), Padding = new Padding(0) };
+            btnNotes.Left = workPanel.Width - S(20) - S(84);
+            btnNotes.Click += delegate { LoadNotes(0); };
+            workPanel.Controls.Add(btnNotes); y += S(36);
+            tbSummary = new TextBox { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = S(96), Multiline = true,
                 ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = Light, BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 9.5f), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
                 Text = "AI yozuvi shu yerda chiqadi." };
-            workPanel.Controls.Add(tbSummary); y += S(126);
+            workPanel.Controls.Add(tbSummary); y += S(106);
 
             AddLabel(workPanel, "2. To'ldiriladigan oyna", y, 11f, FontStyle.Bold, Blue); y += S(28);
             cbWindows = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
@@ -234,7 +248,7 @@ namespace QabulDesktop
             btnRefresh.Left = workPanel.Width - S(20) - S(84);
             btnRefresh.Click += delegate { RefreshWindows(); };
             workPanel.Controls.Add(btnRefresh); y += S(36);
-            btnScan = AddButton(workPanel, "Shu oynani qayta to'ldirish", y, Blue, 40); y += S(48);
+            btnScan = AddButton(workPanel, "Tanlangan oynani to'ldirish", y, Blue, 40); y += S(48);
             btnScan.Click += delegate { ScanAndMap(false); };
 
             lv = new ListView { Left = S(20), Top = y, Width = workPanel.Width - S(40), Height = workPanel.Height - y - S(70),
@@ -267,6 +281,70 @@ namespace QabulDesktop
             workPanel.Visible = true;
             RefreshWindows();
             UpdateButtons();
+            LoadNotes(0);
+        }
+
+        class NoteItem
+        {
+            public int Id; public string Text;
+            public override string ToString() { return Text; }
+        }
+
+        // Shifokorning oxirgi yozuvlari: botga yuborilgan ovoz ham shu yerda chiqadi
+        void LoadNotes(int select)
+        {
+            if (notesLoading || api.Token == null) return;
+            notesLoading = true;
+            notesAt = DateTime.Now;
+            var a = new Api { BaseUrl = api.BaseUrl, Token = api.Token };
+            new Thread(() =>
+            {
+                Dictionary<string, object> r = null;
+                try { r = a.Get("/api/desktop/notes"); } catch { }
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        notesLoading = false;
+                        if (r == null) return;
+                        int keep = select > 0 ? select : noteId;
+                        cbNotes.Items.Clear();
+                        int sel = -1;
+                        foreach (var o in Api.List(r, "notes"))
+                        {
+                            var n = o as Dictionary<string, object>;
+                            int id = int.Parse(Api.Str(n, "id"));
+                            string dx = Api.Str(n, "diagnosis");
+                            var item = new NoteItem { Id = id, Text = "№" + id + " · " + Api.Str(n, "when") + " · " + Api.Str(n, "source") + " · " +
+                                Api.Str(n, "patient") + (dx.Length > 0 ? " — " + dx : "") };
+                            cbNotes.Items.Add(item);
+                            if (id == keep) sel = cbNotes.Items.Count - 1;
+                        }
+                        if (cbNotes.Items.Count == 0) { cbNotes.Items.Add(new NoteItem { Id = 0, Text = "Hali yozuv yo'q — qabulni yozing yoki botga ovoz yuboring" }); sel = 0; }
+                        cbNotes.SelectedIndex = sel;
+                        if (sel < 0 && noteId == 0 && cbNotes.Items.Count > 0 && !busy)
+                        {
+                            cbNotes.SelectedIndex = 0;   // eng oxirgi yozuv
+                            OpenNote();
+                        }
+                    }));
+                }
+                catch (InvalidOperationException) { }
+            }) { IsBackground = true }.Start();
+        }
+
+        void OpenNote()
+        {
+            var it = cbNotes.SelectedItem as NoteItem;
+            if (it == null || it.Id == 0 || busy) return;
+            SetBusy(true);
+            Status("Yozuv ochilmoqda…", Gray);
+            int id = it.Id;
+            Run(() => api.Get("/api/desktop/notes/" + id), r =>
+            {
+                ShowNote(r, false);
+                Status("№" + id + " yozuv tanlandi. DMED'da ko'rik oynasini oching va «Tanlangan oynani to'ldirish»ni bosing.", Green);
+            }, err => Status(err, Red));
         }
 
         void Logout()
@@ -277,6 +355,7 @@ namespace QabulDesktop
             api.Token = null;
             Settings.SaveToken(null);
             noteId = 0;
+            cbNotes.Items.Clear();
             lv.Items.Clear();
             tbSummary.Text = "AI yozuvi shu yerda chiqadi.";
             ShowLogin("");
@@ -286,6 +365,7 @@ namespace QabulDesktop
         {
             btnRec.Enabled = !busy || rec.Recording;
             lnkFile.Enabled = !busy && !rec.Recording;
+            if (cbNotes != null) { cbNotes.Enabled = !busy && !rec.Recording; btnNotes.Enabled = !busy && !rec.Recording; }
             Style(btnScan, !busy && !rec.Recording && noteId > 0, Blue);
             if (btnLogin != null) { Style(btnLogin, !busy, Blue); btnDemo.Enabled = !busy; }
         }
@@ -347,7 +427,7 @@ namespace QabulDesktop
             btnRec.Text = "AI tahlil qilmoqda…";
             btnRec.BackColor = Gray;
             Status("Audio serverga yuborildi. AI suhbatni tahlil qilmoqda (10–60 soniya)…", Gray);
-            Run(() => api.PostFile("/api/desktop/scribe", "audio", name, mime, data), ShowNote, err =>
+            Run(() => api.PostFile("/api/desktop/scribe", "audio", name, mime, data), ShowNoteAndFill, err =>
             {
                 ResetRecButton();
                 Status(err, Red);
@@ -362,7 +442,9 @@ namespace QabulDesktop
             UpdateButtons();
         }
 
-        void ShowNote(Dictionary<string, object> r)
+        void ShowNoteAndFill(Dictionary<string, object> r) { ShowNote(r, true); LoadNotes(noteId); }
+
+        void ShowNote(Dictionary<string, object> r, bool autoFill)
         {
             ResetRecButton();
             noteId = int.Parse(Api.Str(r, "note_id"));
@@ -388,7 +470,7 @@ namespace QabulDesktop
             lv.Items.Clear();
             RefreshWindows();
             UpdateButtons();
-            ScanAndMap(true);   // tasdiqlash ro'yxatisiz: o'sha oyna darhol to'ldiriladi
+            if (autoFill) ScanAndMap(true);   // tasdiqlash ro'yxatisiz: shifokor ishlagan oyna darhol to'ldiriladi
         }
 
         // ---------- oynalar ----------
@@ -402,11 +484,30 @@ namespace QabulDesktop
             }
             IntPtr fg = GetForegroundWindow();
             uint pid;
-            if (fg != IntPtr.Zero && fg != Handle && GetWindowThreadProcessId(fg, out pid) != 0 && pid != OwnPid)
-                lastExternal = fg;   // o'z oynalarimiz (fayl tanlash, xabarlar) hisobga olinmaydi
+            if (fg != IntPtr.Zero && fg != Handle && GetWindowThreadProcessId(fg, out pid) != 0 && pid != OwnPid && !Skipped(fg))
+                lastExternal = fg;   // o'z oynalarimiz, Explorer va h.k. hisobga olinmaydi
         }
 
-        void RefreshWindows()
+        // Bu dasturlarga hech qachon yozmaymiz (Explorer manzil satri, terminal, messenjer, Windows oynalari)
+        static readonly HashSet<string> SkipProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "explorer", "cmd", "powershell", "pwsh", "WindowsTerminal", "OpenConsole", "conhost", "Taskmgr", "regedit", "mmc",
+            "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost", "SearchHost", "SearchApp",
+            "StartMenuExperienceHost", "LockApp", "Telegram", "WhatsApp", "claude", "Code", "devenv", "notepad++" };
+        static readonly Dictionary<uint, bool> skipCache = new Dictionary<uint, bool>();
+
+        static bool Skipped(IntPtr h)
+        {
+            uint pid;
+            if (GetWindowThreadProcessId(h, out pid) == 0) return true;
+            if (pid == OwnPid) return true;
+            bool r;
+            if (skipCache.TryGetValue(pid, out r)) return r;
+            try { r = SkipProcesses.Contains(System.Diagnostics.Process.GetProcessById((int)pid).ProcessName); } catch { r = true; }
+            skipCache[pid] = r;
+            return r;
+        }
+
+        bool RefreshWindows()
         {
             var items = new List<WinItem>();
             try
@@ -417,6 +518,7 @@ namespace QabulDesktop
                     string name; IntPtr h;
                     try { name = (w.Current.Name ?? "").Trim(); h = new IntPtr(w.Current.NativeWindowHandle); } catch { continue; }
                     if (name.Length == 0 || h == Handle || h == IntPtr.Zero || name == "Program Manager" || name.StartsWith("Qabul AI")) continue;
+                    if (Skipped(h)) continue;
                     items.Add(new WinItem { Hwnd = h, Title = name.Length > 90 ? name.Substring(0, 90) + "…" : name });
                 }
             }
@@ -430,13 +532,19 @@ namespace QabulDesktop
                 if (items[i].Hwnd == lastExternal) sel = i;
                 if (sel < 0 && items[i].Hwnd == keep) sel = i;
             }
+            bool found = sel >= 0;
             if (sel < 0 && items.Count > 0) sel = 0;
             cbWindows.SelectedIndex = sel;
+            return found;
         }
 
         void ScanAndMap(bool auto)
         {
-            if (auto) RefreshWindows();   // shifokor oxirgi ishlagan oyna (DMED) tanlanadi
+            if (auto && (!RefreshWindows() || lastExternal == IntPtr.Zero))   // shifokor oxirgi ishlagan oyna (DMED) bo'lishi shart
+            {
+                Status("Yozuv tayyor. DMED'da ko'rik oynasini oching, uni bir marta bosing va «Tanlangan oynani to'ldirish»ni bosing.", Green);
+                return;
+            }
             var w = cbWindows.SelectedItem as WinItem;
             if (w == null) { Status("Oynani tanlang («Yangilash» — ro'yxatni yangilash).", Red); return; }
             targetHwnd = w.Hwnd;
@@ -479,11 +587,21 @@ namespace QabulDesktop
                 }
                 lv.EndUpdate();
                 SetBusy(false);
-                if (auto && filled < 3)
+                if (filled == 0)
                 {
-                    // Tanlangan oyna tibbiy formaga o'xshamaydi — boshqa dasturga yozib yubormaslik uchun to'xtaymiz
-                    Status("Bu oynada tibbiy forma topilmadi. DMED oynasini tanlang va «Shu oynani qayta to'ldirish»ni bosing.", Red);
+                    Status("Bu oynada yozuvga mos maydon topilmadi. DMED'da ko'rik oynasini oching va qayta bosing.", Red);
                     return;
+                }
+                if (filled < 3)
+                {
+                    // Tanlangan oyna tibbiy formaga o'xshamaydi — boshqa dasturga yozib yubormaslik uchun
+                    if (auto || MessageBox.Show(this, "«" + w.Title + "» oynasi tibbiy formaga o'xshamaydi (faqat " + filled +
+                            " ta maydon mos keldi).\n\nBaribir shu oynaga yozilsinmi?", "Qabul AI", MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        Status("Bu oynada tibbiy forma topilmadi — hech narsa yozilmadi. DMED oynasini tanlang.", Red);
+                        return;
+                    }
                 }
                 FillRows();
             }, err => Status(err, Red));

@@ -222,3 +222,37 @@ def note_save(request, pk):
         note.finalized_at = timezone.now()
         note.save(update_fields=["status", "finalized_at", "updated_at"])
     return JsonResponse({"ok": True, "note_id": note.pk})
+
+
+SOURCE_SHORT = {"telegram": "Telegram", "desktop": "Dastur", "audio": "Panel", "text": "Panel"}
+
+
+@require_GET
+def notes(request):
+    """Shifokorning oxirgi yozuvlari (bot, panel, dastur) — DMED'ni shulardan biri bo'yicha to'ldirish uchun."""
+    tok = _auth(request)
+    if tok is None:
+        return _unauthorized()
+    qs = (VisitNote.objects.filter(doctor=tok.doctor).select_related("booking__slot")
+          .order_by("-created_at")[:30])
+    today = timezone.localdate()
+    items = []
+    for n in qs:
+        local = timezone.localtime(n.created_at)
+        day = "bugun" if local.date() == today else local.strftime("%d.%m")
+        items.append({"id": n.pk, "when": f"{day} {local:%H:%M}", "source": SOURCE_SHORT.get(n.source, n.source),
+                      "patient": n.patient_label, "diagnosis": (n.diagnosis or "")[:80],
+                      "final": n.status == VisitNote.FINAL})
+    return JsonResponse({"ok": True, "notes": items})
+
+
+@require_GET
+def note_detail(request, pk):
+    """Bitta yozuv (dastur oynasida qisqa ko'rinishi uchun)."""
+    tok = _auth(request)
+    if tok is None:
+        return _unauthorized()
+    note = VisitNote.objects.filter(pk=pk, doctor=tok.doctor).first()
+    if note is None:
+        return _error("Yozuv topilmadi.", 404)
+    return JsonResponse({"ok": True, "note_id": note.pk, "note": note.as_dict(), "checks": checks(note)})

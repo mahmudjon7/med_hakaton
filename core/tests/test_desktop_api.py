@@ -76,6 +76,16 @@ def test_isolation_and_guards(client, env, monkeypatch):  # noqa: F811
                     content_type="application/json", **_bearer(tb))
     assert r.status_code == 404
     assert client.post(f"/api/desktop/notes/{note_a}/save", **_bearer(tb)).status_code == 404
+    # yozuvlar ro'yxati: bot (Telegram) yozuvi ham ko'rinadi, boshqa shifokorniki ko'rinmaydi
+    VisitNote.objects.create(doctor=env["doc"], source="telegram", patient_full_name="Rizo")
+    la = client.get("/api/desktop/notes", **_bearer(ta)).json()["notes"]
+    assert [n["source"] for n in la] == ["Telegram", "Dastur"] and la[0]["patient"] == "Rizo"
+    assert client.get("/api/desktop/notes", **_bearer(tb)).json()["notes"] == []
+    assert client.get(f"/api/desktop/notes/{la[0]['id']}", **_bearer(ta)).json()["note_id"] == la[0]["id"]
+    assert client.get(f"/api/desktop/notes/{note_a}", **_bearer(tb)).status_code == 404
+    r = client.post("/api/desktop/map", json.dumps({"note_id": la[0]["id"], "fields": FIELDS, "ai": False}),
+                    content_type="application/json", **_bearer(ta))
+    assert r.status_code == 200
     assert client.get("/api/desktop/me").status_code == 401
     assert client.get("/api/desktop/me", **_bearer("qd_notogri")).status_code == 401
     # admin (shifokor emas) kira olmaydi

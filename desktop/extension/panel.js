@@ -29,6 +29,7 @@ function refresh() {
   $("btnLogin").disabled = busy; $("btnDemo").disabled = busy;
   $("btnRec").disabled = busy && !rec;
   $("btnScan").disabled = busy || !!rec || !noteId;
+  $("notes").disabled = busy || !!rec; $("btnNotes").disabled = busy || !!rec;
 }
 
 // ---------- kirish ----------
@@ -71,13 +72,48 @@ function showWork(p) {
   $("docName").textContent = p.doctor || "";
   $("docMeta").textContent = [p.specialty, p.clinic].filter(Boolean).join(" · ");
   show("work"); refresh();
+  loadNotes(0);
+}
+
+// ---------- yozuvlar: dastur, Telegram bot yoki paneldan ----------
+let notesAt = 0;
+async function loadNotes(select) {
+  notesAt = Date.now();
+  let r;
+  try { r = await api("/api/desktop/notes"); } catch (e) { return; }
+  const sel = $("notes"), keep = select || noteId;
+  sel.innerHTML = "";
+  for (const n of r.notes || []) {
+    const o = document.createElement("option");
+    o.value = n.id;
+    o.textContent = "№" + n.id + " · " + n.when + " · " + n.source + " · " + n.patient + (n.diagnosis ? " — " + n.diagnosis : "");
+    sel.appendChild(o);
+  }
+  if (!sel.options.length) {
+    const o = document.createElement("option"); o.value = ""; o.textContent = "Hali yozuv yo'q — qabulni yozing yoki botga ovoz yuboring";
+    sel.appendChild(o); return;
+  }
+  if (keep && [...sel.options].some((o) => +o.value === keep)) sel.value = keep;
+  else if (!noteId && !busy) { sel.selectedIndex = 0; openNote(); }
+}
+
+async function openNote() {
+  const id = +$("notes").value;
+  if (!id || busy) return;
+  setBusy(true);
+  try {
+    const r = await api("/api/desktop/notes/" + id);
+    showNote(r, false);
+    msg($("msg"), "№" + id + " yozuv tanlandi. DMED'da ko'rik sahifasini oching va «Shu sahifani to'ldirish»ni bosing.", "ok");
+  } catch (e) { msg($("msg"), e.message, "err"); }
+  finally { setBusy(false); }
 }
 
 async function logout(callServer = true) {
   if (callServer && token) { try { await postJson("/api/desktop/logout"); } catch (e) {} }
   token = ""; noteId = 0; plan = []; scan = null;
   await chrome.storage.local.remove("token");
-  $("plan").innerHTML = ""; $("summary").textContent = "AI yozuvi shu yerda chiqadi."; $("summary").className = "summary muted";
+  $("plan").innerHTML = ""; $("notes").innerHTML = ""; $("summary").textContent = "AI yozuvi shu yerda chiqadi."; $("summary").className = "summary muted";
   show("login"); refresh();
 }
 
@@ -158,12 +194,13 @@ async function sendAudio(blob, name) {
   try {
     const fd = new FormData(); fd.append("audio", blob, name);
     const r = await api("/api/desktop/scribe", { method: "POST", body: fd });
-    showNote(r);
+    showNote(r, true);
+    loadNotes(r.note_id);
   } catch (e) { msg($("msg"), e.message, "err"); }
   finally { setBusy(false); resetRecButton(); }
 }
 
-function showNote(r) {
+function showNote(r, autoFill) {
   noteId = r.note_id; plan = []; scan = null; $("plan").innerHTML = "";
   const n = r.note || {}, p = n.patient || {}, b = n.note || {};
   const lines = [];
@@ -177,7 +214,7 @@ function showNote(r) {
   $("summary").textContent = lines.join("\n") || "Yozuv tayyor.";
   $("summary").className = "summary has";
   refresh();
-  setTimeout(() => scanPage(true), 0);   // tasdiqlash ro'yxatisiz: ochiq sahifa darhol to'ldiriladi
+  if (autoFill) setTimeout(() => scanPage(true), 0);   // tasdiqlash ro'yxatisiz: ochiq sahifa darhol to'ldiriladi
 }
 
 // ---------- sahifa maydonlari ----------
@@ -207,9 +244,10 @@ async function scanPage(auto) {
     plan = (r.plan || []).filter((p) => p.source).map((p) => ({ ...p, field: byIndex[p.index] }));
     renderPlan();
     const filled = plan.filter((p) => p.value).length;
-    if (auto && filled < 3) {   // tibbiy formaga o'xshamaydi — boshqa sahifaga yozib yubormaymiz
-      setBusy(false);
-      return msg($("msg"), "Bu sahifada tibbiy forma topilmadi. DMED'da ko'rik oynasini oching va «Shu sahifani qayta to'ldirish»ni bosing.", "err");
+    if (!filled) { setBusy(false); return msg($("msg"), "Bu sahifada yozuvga mos maydon topilmadi. DMED'da ko'rik sahifasini oching va qayta bosing.", "err"); }
+    if (filled < 3 && (auto || !confirm("Bu sahifa tibbiy formaga o'xshamaydi (faqat " + filled + " ta maydon mos keldi). Baribir yozilsinmi?"))) {
+      setBusy(false);   // boshqa sahifaga yozib yubormaymiz
+      return msg($("msg"), "Bu sahifada tibbiy forma topilmadi — hech narsa yozilmadi. DMED'da ko'rik sahifasini oching va «Shu sahifani to'ldirish»ni bosing.", "err");
     }
     setBusy(false);
     await fillPage();
@@ -270,4 +308,7 @@ $("file").addEventListener("change", function () {
   sendAudio(f, f.name);
 });
 $("btnScan").addEventListener("click", () => scanPage(false));
+$("notes").addEventListener("change", openNote);
+$("btnNotes").addEventListener("click", () => loadNotes(0));
+window.addEventListener("focus", () => { if (token && !busy && Date.now() - notesAt > 8000) loadNotes(0); });
 init();
