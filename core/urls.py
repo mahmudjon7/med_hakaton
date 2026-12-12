@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import bot_api, demo, views
+from . import bot_api, demo, desktop_api, views
 
 urlpatterns = [
     path("api/chat", views.api_chat, name="api_chat"),
@@ -10,6 +10,13 @@ urlpatterns = [
     path("demo/kalit/", demo.demo_key, name="demo_key"),  # hakamlar: AI-kotib bot kaliti bir bosishda
     path("demo/<str:role>/", demo.demo_enter, name="demo_enter"),  # hakamlar: parolsiz demo
     # bot: shifokor rejimi (AI-kotib Telegram orqali)
+    path("api/desktop/config", desktop_api.config, name="desktop_config"),
+    path("api/desktop/login", desktop_api.login, name="desktop_login"),
+    path("api/desktop/logout", desktop_api.logout, name="desktop_logout"),
+    path("api/desktop/me", desktop_api.me, name="desktop_me"),
+    path("api/desktop/scribe", desktop_api.scribe, name="desktop_scribe"),
+    path("api/desktop/map", desktop_api.map_fields, name="desktop_map"),
+    path("api/desktop/notes/<int:pk>/save", desktop_api.note_save, name="desktop_note_save"),
     path("api/bot/link", bot_api.bot_link, name="bot_link"),
     path("api/bot/unlink", bot_api.bot_unlink, name="bot_unlink"),
     path("api/bot/scribe", bot_api.bot_scribe, name="bot_scribe"),

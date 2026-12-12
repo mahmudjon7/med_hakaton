@@ -204,6 +204,39 @@ class DoctorBotKey(models.Model):
         return self.used_at is None and self.expires_at > timezone.now()
 
 
+class DesktopToken(models.Model):
+    """Desktop dastur yoki brauzer kengaytmasi uchun shifokor kirish tokeni (bazada faqat sha256 xeshi)."""
+
+    TTL_DAYS = 30
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="desktop_tokens")
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="desktop_tokens")
+    token_hash = models.CharField(max_length=64, unique=True)
+    client = models.CharField("qurilma", max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "desktop tokeni"
+        verbose_name_plural = "desktop tokenlari"
+
+    @staticmethod
+    def hash(raw):
+        import hashlib
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user, doctor, client=""):
+        """Yangi token: xom qiymat faqat bir marta qaytadi (dastur o'zida saqlaydi)."""
+        import secrets
+        raw = "qd_" + secrets.token_urlsafe(32)
+        cls.objects.filter(user=user, expires_at__lt=timezone.now()).delete()
+        cls.objects.create(user=user, doctor=doctor, token_hash=cls.hash(raw), client=client[:40],
+                           expires_at=timezone.now() + dt.timedelta(days=cls.TTL_DAYS))
+        return raw
+
+
 class Slot(models.Model):
     FREE, BOOKED, BLOCKED, OFF = "free", "booked", "blocked", "off"
     STATUS_CHOICES = [
@@ -307,7 +340,8 @@ class VisitNote(models.Model):
 
     DRAFT, FINAL = "draft", "final"
     STATUS_CHOICES = [(DRAFT, "qoralama"), (FINAL, "tasdiqlangan")]
-    SOURCE_CHOICES = [("audio", "ovoz"), ("text", "matn"), ("telegram", "Telegram bot (ovoz)")]
+    SOURCE_CHOICES = [("audio", "ovoz"), ("text", "matn"), ("telegram", "Telegram bot (ovoz)"),
+                      ("desktop", "Desktop / brauzer kengaytmasi (ovoz)")]
     FIELDS = [
         ("complaint", "Shikoyatlar"),
         ("history", "Kasallik tarixi (anamnez)"),

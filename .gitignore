@@ -9,3 +9,4 @@ backups/
 eval/eval.sqlite3*
 staticfiles/
 audio/
+desktop/build/

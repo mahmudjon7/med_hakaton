@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Qabul AI</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <!-- Kirish -->
+  <section id="login" hidden>
+    <h1>Qabul AI</h1>
+    <p class="muted">AI-kotib: qabul suhbatini yozadi va ochiq sahifadagi formani (DMED va boshqalar) o'zi to'ldiradi. «Saqlash»ni faqat siz bosasiz.</p>
+    <label for="user">Login (panelga kiradigan)</label>
+    <input id="user" autocomplete="username">
+    <label for="pass">Parol</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <button id="btnLogin" class="primary">Kirish</button>
+    <button id="btnDemo" class="ghost" hidden>Demo shifokor sifatida kirish (parolsiz)</button>
+    <p id="loginMsg" class="msg"></p>
+    <details class="server">
+      <summary>Server manzili</summary>
+      <input id="server" placeholder="https://...">
+    </details>
+  </section>
+
+  <!-- Ish -->
+  <section id="work" hidden>
+    <header>
+      <div><b id="docName"></b><br><span id="docMeta" class="muted small"></span></div>
+      <a href="#" id="logout" class="muted small">Chiqish</a>
+    </header>
+
+    <h2>1. Qabulni yozing</h2>
+    <button id="btnRec" class="rec">● Yozishni boshlash</button>
+    <p id="recHint" class="muted small">Avval DMED'da ko'rik oynasini oching. Gaplashib bo'lgach tugmani bosing — sahifa o'zi to'ldiriladi.</p>
+    <label class="filepick small">yoki tayyor audio faylni tanlang<input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" hidden></label>
+    <div id="summary" class="summary muted">AI yozuvi shu yerda chiqadi.</div>
+
+    <h2>2. To'ldirilgan maydonlar</h2>
+    <div id="plan"></div>
+    <button id="btnScan" class="primary" disabled>Shu sahifani qayta to'ldirish</button>
+    <p id="msg" class="msg"></p>
+    <p class="muted small foot">Kengaytma «Saqlash»ni bosmaydi va hech narsani o'zi yubormaydi — tekshirib, o'zingiz saqlaysiz.</p>
+  </section>
+  <script src="panel.js"></script>
+</body>
+</html>
