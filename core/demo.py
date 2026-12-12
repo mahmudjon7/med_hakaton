@@ -214,4 +214,5 @@ def demo_scribe(request):
         return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofonga yaqinroq gapirib qayta yozing."}, status=422)
+    result.pop("transcript_raw", None)  # to'liq matn (raqamlar bilan) brauzerga chiqmaydi
     return JsonResponse(result)

@@ -13,3 +13,5 @@ staticfiles/
 eval/results/
 .git/
 .claude/
+audio_store/
+audio/

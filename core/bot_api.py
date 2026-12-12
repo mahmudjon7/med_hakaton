@@ -13,7 +13,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.exports import notes_xlsx_response
 from core.models import Clinic, Doctor, DoctorBotKey, VisitNote
+from core.services.audio_store import save_audio
 from core.services.llm import LLMError
+from core.services.secure import mask
 from core.services.scribe_style import checks, draft_snapshot, style_examples
 from core.views import _bot_secret_ok, _error, _rate_limited, get_service
 
@@ -116,9 +118,11 @@ def bot_scribe(request):
     try:
         style = style_examples(doctor)  # shu shifokor tuzatgan yozuvlardan uslub (tashxis — yo'q)
         kw = {"style": style} if style else {}
-        result = get_service().llm.scribe(audio_bytes=audio.read(), mime_type=mime, **kw)
+        audio_bytes = audio.read()
+        result = get_service().llm.scribe(audio_bytes=audio_bytes, mime_type=mime, **kw)
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta yuboring.", 503)
+    transcript_raw = result.pop("transcript_raw", "")
     if not (result.get("transcript") or "").strip():
         return _error("Audioda nutq topilmadi. Telefonni yaqinroq tutib qayta yozing.", 422)
     note = VisitNote(doctor=doctor, source="telegram", status=VisitNote.DRAFT, ai_draft=draft_snapshot(result))
@@ -126,7 +130,8 @@ def bot_scribe(request):
         if hasattr(note, key) and key not in ("source", "status"):
             setattr(note, key, value)
     note.save()
-    return JsonResponse({"ok": True, "note_id": note.id, "summary": summary_text(note)})
+    rec = save_audio(clinic, doctor, audio_bytes, mime, transcript_raw, note=note)  # faqat klinika rozi bo'lsa
+    return JsonResponse({"ok": True, "note_id": note.id, "summary": summary_text(note), "audio_saved": rec is not None})
 
 
 def summary_text(note):
@@ -135,6 +140,11 @@ def summary_text(note):
     lines = [f"📋 Tibbiy yozuv № {note.id} (qoralama)"]
     if note.patient_full_name or note.patient_birth:
         lines.append("👤 " + ", ".join(x for x in [note.patient_full_name, note.patient_birth, note.patient_gender] if x))
+    # Pasport/JSHSHIR Telegram xabarida yashirin; to'liq qiymat — faqat JSON/Excel faylda va panelda
+    ids = ", ".join(x for x in [f"pasport {mask(note.patient_passport)}" if note.patient_passport else "",
+                                f"JSHSHIR {mask(note.patient_pinfl, 1, 2)}" if note.patient_pinfl else ""] if x)
+    if ids:
+        lines.append("🪪 " + ids)
     for label, val in [("Shikoyat", note.complaint), ("Ko'rik", note.examination)]:
         if val:
             lines.append(f"\n{label}:\n{val}")

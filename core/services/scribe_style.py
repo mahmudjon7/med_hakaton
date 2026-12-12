@@ -8,6 +8,8 @@
 """
 import re
 
+from core.services.secure import PASSPORT_RE, pinfl_info
+
 # Uslub o'rganiladigan maydonlar (tashxis, MKB-10, bemor ma'lumoti — ataylab yo'q)
 STYLE_FIELDS = [("complaint", "Shikoyat"), ("history", "Anamnez"), ("examination", "Ko'rik"),
                 ("plan", "Davolash va tavsiyalar"), ("tests_ordered", "Tahlillar"), ("next_visit", "Keyingi qabul"),
@@ -146,4 +148,24 @@ def checks(data):
     fields += [_med_text(get("medications"))]
     if any("[?]" in str(f or "") for f in fields):
         out.append("[?] bilan belgilangan joy — aniq eshitilmagan, tekshiring")
-    return out[:8]
+    out += identity_checks(get("patient_passport"), get("patient_pinfl"), get("patient_birth"), get("patient_gender"))
+    return out[:10]
+
+
+def identity_checks(passport, pinfl, birth, gender):
+    """Pasport/JSHSHIR formati va JSHSHIR ichidagi tug'ilgan sana/jins suhbatdagisiga mosligi (faqat ogohlantirish)."""
+    out = []
+    if passport and not PASSPORT_RE.match(passport):
+        out.append(f"Pasport «{passport}» — 2 harf + 7 raqam bo'lishi kerak, tekshiring")
+    if pinfl:
+        info = pinfl_info(pinfl)
+        if info is None:
+            out.append(f"JSHSHIR «{pinfl}» — 14 raqam (to'g'ri tuzilishda) bo'lishi kerak, tekshiring")
+        else:
+            born, sex = info
+            m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", str(birth or ""))
+            if m and (int(m[1]), int(m[2]), int(m[3])) != (born.day, born.month, born.year):
+                out.append(f"JSHSHIR bo'yicha tug'ilgan sana {born:%d.%m.%Y} — aytilgan sanaga mos emas, tekshiring")
+            if gender in ("erkak", "ayol") and gender != sex:
+                out.append(f"JSHSHIR bo'yicha jinsi «{sex}» — aytilganiga mos emas, tekshiring")
+    return out

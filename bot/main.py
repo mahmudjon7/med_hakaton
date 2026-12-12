@@ -190,7 +190,10 @@ async def _scribe(message: Message, file_id: str, mime: str, filename: str):
     if r.status_code != 200 or not data.get("ok"):
         await message.answer(data.get("error") or ERROR_TEXT)
         return
-    await message.answer(data["summary"], reply_markup=_note_keyboard(data["note_id"]))
+    summary = data["summary"]
+    if data.get("audio_saved"):
+        summary += "\n\n🔒 Audio va matn o'qitish uchun shifrlangan holda saqlandi (klinika sozlamasi)."
+    await message.answer(summary, reply_markup=_note_keyboard(data["note_id"]))
 
 
 @dp.message(F.voice)

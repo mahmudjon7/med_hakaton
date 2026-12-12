@@ -97,7 +97,7 @@
     <p class="or">— yoki suhbat matnidan —</p>
     <textarea id="txt" rows="6" placeholder="Shifokor: Nima bezovta qilyapti?&#10;Bemor: Uch kundan beri boshim og'riyapti…"></textarea>
     <button class="btn" id="fromText" type="button" style="width:100%; justify-content:center; margin-top:8px">Matndan yozuv tuzish</button>
-    <p class="safe">AI faqat aytilganini yozadi, tashxis qo'shmaydi. Yozuv — qoralama: shifokor tekshirib tasdiqlaydi. Audio saqlanmaydi.<br><b>Demo: bepul Gemini tarifida haqiqiy bemor ma'lumotini yubormang.</b></p>
+    <p class="safe">AI faqat aytilganini yozadi, tashxis qo'shmaydi. Yozuv — qoralama: shifokor tekshirib tasdiqlaydi. {% if request.clinic.store_audio %}Audio va matn o'z modelimizni o'qitish uchun shifrlangan holda saqlanadi — bemor roziligini oling.{% else %}Audio saqlanmaydi.{% endif %} Pasport va JSHSHIR bazada shifrlanadi.<br><b>Demo: bepul Gemini tarifida haqiqiy bemor ma'lumotini yubormang.</b></p>
   </div>
   {% endif %}
 
@@ -107,12 +107,13 @@
     <p class="status" id="status" hidden role="status"></p>
     <input type="hidden" name="source" id="source" value="{{ note.source|default:'text' }}">
     <input type="hidden" name="ai_draft" id="ai_draft" value="">
+    <input type="hidden" name="audio_id" id="audio_id" value="">
     <div class="pt">
       <h3>Bemor ma'lumoti <span class="muted" style="font-weight:400; font-size:13px">— AI suhbatdan o'zi ajratadi</span></h3>
       {% for key, label, value in patient %}
       <div class="f{% if key == 'patient_full_name' or key == 'patient_address' %} wide{% endif %}"><label for="f_{{ key }}">{{ label }}</label>
         <input id="f_{{ key }}" name="{{ key }}" value="{{ value }}" autocomplete="off"
-               {% if key == 'patient_full_name' %}placeholder="{{ hdr.name }}"{% elif key == 'patient_birth' %}placeholder="12.03.1980 yoki 45 yosh"{% elif key == 'patient_gender' %}placeholder="erkak / ayol"{% endif %}
+               {% if key == 'patient_full_name' %}placeholder="{{ hdr.name }}"{% elif key == 'patient_birth' %}placeholder="12.03.1980 yoki 45 yosh"{% elif key == 'patient_gender' %}placeholder="erkak / ayol"{% elif key == 'patient_passport' %}placeholder="AB1234567"{% elif key == 'patient_pinfl' %}placeholder="14 ta raqam" inputmode="numeric"{% endif %}
                {% if note.status == 'final' %}readonly{% endif %}></div>
       {% endfor %}
       <p class="warn-name" id="nameWarn" hidden></p>
@@ -176,7 +177,7 @@
   var PROCESS = "{{ process_url }}";
   var $ = function (id) { return document.getElementById(id); };
   var BOOKED_NAME = "{% if booking %}{{ booking.patient_name|escapejs }}{% endif %}";
-  var PATIENT = ["patient_full_name", "patient_birth", "patient_gender", "patient_address"];
+  var PATIENT = ["patient_full_name", "patient_birth", "patient_gender", "patient_address", "patient_passport", "patient_pinfl"];
   var KEYS = ["complaint", "history", "examination", "diagnosis", "plan", "next_visit", "transcript"];
   var MAX_SEC = 420, rec = null, busy = false;
   function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
@@ -238,6 +239,7 @@
       w.hidden = false;
     } else { w.hidden = true; }
     $("source").value = data.source || "text";
+    if (data.audio_id) $("audio_id").value = data.audio_id;
     if (data.transcript) $("f_transcript").closest("details").open = false;
     status("AI yozuv qoralamasi tayyor (" + filled + " ta maydon). Tekshiring, kerak bo'lsa tuzating va saqlang.", "ok");
     $("noteForm").scrollIntoView({ behavior: "smooth", block: "start" });

@@ -54,7 +54,7 @@ class ClinicForm(forms.ModelForm):
     class Meta:
         model = Clinic
         fields = ["name", "slug", "address", "district", "landmark", "phone", "monthly_price", "paid_until", "active",
-                  "telegram_bot_token", "notes"]
+                  "telegram_bot_token", "store_audio", "notes"]
         widgets = {
             "paid_until": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "notes": forms.Textarea(attrs={"rows": 3}),

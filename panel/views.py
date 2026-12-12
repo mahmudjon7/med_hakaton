@@ -18,10 +18,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.exports import bookings_csv_response, notes_xlsx_response
-from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, Slot, Specialty, VisitNote
+from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, ScribeAudio, Slot, Specialty, VisitNote
+from core.services.audio_store import save_audio
 from core.services.llm import LLMError
 from core.services import scheduling
 from core.services.scribe_style import checks, draft_snapshot, style_examples
+from core.services.secure import normalize_passport, normalize_pinfl
 
 from .forms import DoctorAccessForm, DoctorForm, DoctorSelfForm, SpecialtyForm
 
@@ -458,7 +460,8 @@ def _process(request, note, doctor=None):
                                     status=400)
             if audio.size > NOTE_AUDIO_MAX_BYTES:
                 return JsonResponse({"error": "Audio fayl juda katta (15 MB gacha)."}, status=400)
-            result = _scribe_llm().scribe(audio_bytes=audio.read(), mime_type=mime, **kw)
+            audio_bytes = audio.read()
+            result = _scribe_llm().scribe(audio_bytes=audio_bytes, mime_type=mime, **kw)
             result["source"] = "audio"
         elif transcript:
             result = _scribe_llm().scribe(transcript=transcript[:20000], **kw)
@@ -467,9 +470,14 @@ def _process(request, note, doctor=None):
             return JsonResponse({"error": "Audio yozing yoki suhbat matnini kiriting."}, status=400)
     except LLMError:
         return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
+    transcript_raw = result.pop("transcript_raw", "")  # to'liq matn brauzerga chiqmaydi
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
     result["checks"] = checks(result)
+    if audio is not None:
+        # Klinika rozi bo'lsa: shifrlab saqlanadi, yozuv saqlanganda unga bog'lanadi (audio_id formada qaytadi)
+        rec = save_audio(request.clinic, doctor, audio_bytes, mime, transcript_raw)
+        result["audio_id"] = rec.pk if rec else None
     return JsonResponse(result)
 
 
@@ -508,6 +516,8 @@ def apply_note_post(note, post):
     note.transcript = (post.get("transcript") or "").strip()[:30000]
     if post.get("source") in ("audio", "text", "telegram"):
         note.source = post["source"]
+    note.patient_passport = normalize_passport(note.patient_passport)
+    note.patient_pinfl = normalize_pinfl(note.patient_pinfl)
     raw = post.get("ai_draft") or ""
     if raw and not note.ai_draft and len(raw) < 60000:  # panelda AI natijasi — birinchi marta saqlanadi
         try:
@@ -531,7 +541,27 @@ def _save(request, note, back):
     else:
         messages.success(request, "Qoralama saqlandi.")
     note.save()
+    _link_audio(request, note)
     return redirect(back)
+
+
+def _link_audio(request, note):
+    """Panelda yozilgan audio (o'qitish uchun saqlangan) — yozuvga bog'lanadi; shifokor tuzatgan transkript —
+    o'qitish uchun «to'g'ri javob». Faqat shu klinikaning, hali bog'lanmagan audiosi."""
+    rec = None
+    raw = str(request.POST.get("audio_id") or "")
+    if raw.isdigit():
+        rec = ScribeAudio.objects.filter(pk=int(raw), clinic=request.clinic, note__isnull=True).first()
+        if rec:
+            rec.note = note
+    rec = rec or ScribeAudio.objects.filter(note=note).first()
+    if rec is None:
+        return
+    # Ko'rinadigan transkriptda raqamlar yashirin: shifokor uni o'zgartirmagan bo'lsa, AI'ning to'liq matni qoladi
+    from core.services.secure import mask_ids_in_text
+    if note.transcript and note.transcript != mask_ids_in_text(rec.transcript_ai):
+        rec.transcript_fixed = note.transcript
+    rec.save()
 
 
 @clinic_required

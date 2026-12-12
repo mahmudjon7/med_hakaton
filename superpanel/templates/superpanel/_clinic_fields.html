@@ -31,5 +31,6 @@
   <label for="{{ f.notes.id_for_label }}">{{ f.notes.label }}</label>{{ f.notes }}
 </div>
 <div class="field"><label class="check">{{ f.active }} {{ f.active.label }}</label><p class="help">{{ f.active.help_text }}</p></div>
+<div class="field"><label class="check">{{ f.store_audio }} {{ f.store_audio.label }}</label><p class="help">{{ f.store_audio.help_text }}</p></div>
 {% for e in f.non_field_errors %}<p class="ferr">{{ e }}</p>{% endfor %}
 {% endwith %}

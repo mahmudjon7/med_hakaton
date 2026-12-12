@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from core.services.secure import EncryptedTextField
+
 
 class Clinic(models.Model):
     """Platforma mijozi — klinika. Har klinikaning o'z shifokorlari, boti, admini va obunasi bor."""
@@ -23,6 +25,12 @@ class Clinic(models.Model):
     notes = models.TextField("izoh (faqat platforma uchun)", blank=True)
     telegram_bot_token = models.CharField("Telegram bot tokeni", max_length=100, blank=True)
     telegram_bot_username = models.CharField("Telegram bot", max_length=64, blank=True)
+    # AI-kotib audiosi va matnini o'z modelimizni o'qitish uchun saqlash (shifrlangan). Faqat klinika bemordan
+    # rozilik olishini tasdiqlasa yoqiladi; o'chiq bo'lsa audio hech qayerda saqlanmaydi.
+    store_audio = models.BooleanField(
+        "AI-kotib audiosi va matnini saqlash (o'qitish uchun)", default=False,
+        help_text="Yoqilsa: audio va transkripsiya shifrlangan holda serverda saqlanadi va o'z modelimizni o'qitishga "
+                  "ishlatiladi. Klinika bemordan yozma rozilik olishi shart.")
     created_at = models.DateTimeField("qo'shilgan", auto_now_add=True)
 
     class Meta:
@@ -293,7 +301,8 @@ class Message(models.Model):
 class VisitNote(models.Model):
     """AI-kotib: qabul suhbatidan tuzilgan tibbiy yozuv. Shifokor tekshirib tasdiqlaydi.
 
-    Audio saqlanmaydi (maxfiylik) — faqat matn (transkripsiya) va tuzilgan maydonlar.
+    Audio faqat klinikada «store_audio» yoqilgan bo'lsa saqlanadi (ScribeAudio, shifrlangan).
+    Pasport va JSHSHIR bazada shifrlangan; ko'rinadigan transkriptda raqamlar yashiriladi.
     """
 
     DRAFT, FINAL = "draft", "final"
@@ -313,6 +322,8 @@ class VisitNote(models.Model):
         ("patient_birth", "Tug'ilgan sana / yosh"),
         ("patient_gender", "Jinsi"),
         ("patient_address", "Manzil"),
+        ("patient_passport", "Pasport seriya va raqami"),
+        ("patient_pinfl", "JSHSHIR (PINFL)"),
     ]
     # Ko'rsatkichlar alohida maydon: Excel'da alohida ustun, JSON'da alohida kalit (qidirish/tahlil uchun)
     VITALS = [
@@ -337,6 +348,9 @@ class VisitNote(models.Model):
     patient_birth = models.CharField("tug'ilgan sana / yosh", max_length=50, blank=True)
     patient_gender = models.CharField("jinsi", max_length=20, blank=True)
     patient_address = models.CharField("manzil", max_length=300, blank=True)
+    # Shifokor pasportni ovoz chiqarib o'qisa AI ajratadi; bazada shifrlangan (max_length — ochiq matn chegarasi)
+    patient_passport = EncryptedTextField("pasport seriya va raqami", max_length=20, blank=True)
+    patient_pinfl = EncryptedTextField("JSHSHIR (PINFL)", max_length=20, blank=True)
     complaint = models.TextField("shikoyatlar", blank=True)
     history = models.TextField("anamnez", blank=True)
     examination = models.TextField("ko'rik", blank=True)
@@ -403,7 +417,8 @@ class VisitNote(models.Model):
             "visit_time": self.visit_time,
             "patient": {"name": self.patient_label, "phone": self.phone,
                         "booking_name": self.booking.patient_name if self.booking_id else "",
-                        "birth": self.patient_birth, "gender": self.patient_gender, "address": self.patient_address},
+                        "birth": self.patient_birth, "gender": self.patient_gender, "address": self.patient_address,
+                        "passport": self.patient_passport, "pinfl": self.patient_pinfl},
             "note": {key: getattr(self, key) for key, _ in self.FIELDS},
             "vitals": {key: (self.vitals or {}).get(key, "") for key, _ in self.VITALS},
             "medications": [{k: m.get(k, "") for k, _ in self.MED_KEYS} for m in (self.medications or [])],
@@ -412,5 +427,34 @@ class VisitNote(models.Model):
             "icd10": self.icd10,
             "transcript": self.transcript,
             "source": self.source,
+            "audio_saved": ScribeAudio.objects.filter(note_id=self.pk).exists() if self.pk else False,
             "finalized_at": self.finalized_at.isoformat() if self.finalized_at else None,
         }
+
+
+class ScribeAudio(models.Model):
+    """AI-kotib audiosi + transkripsiya — o'z nutq modelimizni o'qitish uchun (faqat Clinic.store_audio bo'lsa).
+
+    Audio diskda shifrlangan fayl (AUDIO_STORE_DIR), matnlar bazada shifrlangan. transcript_ai — AI chiqargani
+    (raqamlar yashirilmagan), transcript_fixed — shifokor tuzatgani (o'qitishda shu ustun).
+    """
+
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="scribe_audios")
+    doctor = models.ForeignKey("Doctor", on_delete=models.SET_NULL, null=True, blank=True, related_name="scribe_audios")
+    note = models.OneToOneField(VisitNote, on_delete=models.SET_NULL, null=True, blank=True, related_name="audio")
+    file_name = models.CharField("fayl (shifrlangan)", max_length=80, unique=True)
+    mime = models.CharField(max_length=30)
+    size = models.PositiveIntegerField("hajmi (bayt)")
+    sha256 = models.CharField(max_length=64, help_text="asl audio xeshi (takrorni aniqlash uchun)")
+    transcript_ai = EncryptedTextField("AI transkripsiyasi", blank=True)
+    transcript_fixed = EncryptedTextField("tuzatilgan transkripsiya", blank=True)
+    consent = models.BooleanField("klinika rozilik olishni tasdiqlagan", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "AI-kotib audiosi"
+        verbose_name_plural = "AI-kotib audiolari"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Audio #{self.pk} ({self.clinic.slug})"

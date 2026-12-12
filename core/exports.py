@@ -97,7 +97,8 @@ def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar", report=None
                        *[m.get(k, "") for k, _ in VisitNote.MED_KEYS], n.diagnosis, n.icd10, status])
     # «DMED uchun»: DMED'ga qo'lda kiritiladigan asosiy maydonlar bitta qatorda (rasmiy shablon emas)
     wd = wb.create_sheet("DMED uchun")
-    wd.append(["Qabul sanasi", "Bemor F.I.Sh.", "Tug'ilgan sana / yosh", "Jinsi", "Manzil", "Telefon", "Shifokor",
+    wd.append(["Qabul sanasi", "Bemor F.I.Sh.", "Tug'ilgan sana / yosh", "Jinsi", "Manzil", "Telefon",
+               "Pasport", "JSHSHIR", "Shifokor",
                "Mutaxassislik", "Shikoyat", "Anamnez", "Ko'rik va ko'rsatkichlar", "Tashxis", "MKB-10",
                "Davolash (dorilar)", "Tavsiyalar", "Tahlillar", "Keyingi qabul", "Holat"])
     for n in rows:
@@ -105,6 +106,7 @@ def notes_xlsx_response(queryset, filename_prefix="tibbiy_yozuvlar", report=None
         vit_line = ", ".join(f"{label}: {vit[k]}" for k, label in VisitNote.VITALS if vit.get(k))
         exam = "\n".join(x for x in [n.examination, vit_line] if x)
         wd.append([n.visit_date, n.patient_label, n.patient_birth, n.patient_gender, n.patient_address, n.phone,
+                   n.patient_passport, n.patient_pinfl,
                    d.full_name if d else "", d.specialty.name if d else "", n.complaint, n.history, exam,
                    n.diagnosis, n.icd10, "\n".join(med_line(m) for m in (n.medications or [])), n.plan,
                    n.tests_ordered, n.next_visit, "tasdiqlangan" if n.status == "final" else "qoralama"])
