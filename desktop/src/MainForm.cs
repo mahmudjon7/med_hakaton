@@ -27,6 +27,8 @@ namespace QabulDesktop
     public class MainForm : Form
     {
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        static readonly uint OwnPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
         static readonly Color Blue = Color.FromArgb(31, 111, 235), Green = Color.FromArgb(26, 127, 55),
@@ -226,7 +228,7 @@ namespace QabulDesktop
             cbWindows = new ComboBox { Left = S(20), Top = y, Width = workPanel.Width - S(40) - S(90), DropDownStyle = ComboBoxStyle.DropDownList,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Font = new Font("Segoe UI", 9.5f) };
             workPanel.Controls.Add(cbWindows);
-            btnRefresh = new Button { Text = "Yangilash", Top = y - S(1), Width = S(84), Height = cbWindows.Height + S(2), FlatStyle = FlatStyle.Flat,
+            btnRefresh = new Button { Text = "Yangilash", Top = y - S(3), Width = S(84), Height = cbWindows.Height + S(6), FlatStyle = FlatStyle.Flat,
                 Anchor = AnchorStyles.Right | AnchorStyles.Top, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9f), Padding = new Padding(0) };
             new ToolTip().SetToolTip(btnRefresh, "Oynalar ro'yxatini yangilash");
             btnRefresh.Left = workPanel.Width - S(20) - S(84);
@@ -399,7 +401,9 @@ namespace QabulDesktop
                 if (s >= MaxSeconds) StopAndSend();
             }
             IntPtr fg = GetForegroundWindow();
-            if (fg != IntPtr.Zero && fg != Handle) lastExternal = fg;
+            uint pid;
+            if (fg != IntPtr.Zero && fg != Handle && GetWindowThreadProcessId(fg, out pid) != 0 && pid != OwnPid)
+                lastExternal = fg;   // o'z oynalarimiz (fayl tanlash, xabarlar) hisobga olinmaydi
         }
 
         void RefreshWindows()
@@ -432,6 +436,7 @@ namespace QabulDesktop
 
         void ScanAndMap(bool auto)
         {
+            if (auto) RefreshWindows();   // shifokor oxirgi ishlagan oyna (DMED) tanlanadi
             var w = cbWindows.SelectedItem as WinItem;
             if (w == null) { Status("Oynani tanlang («Yangilash» — ro'yxatni yangilash).", Red); return; }
             targetHwnd = w.Hwnd;
