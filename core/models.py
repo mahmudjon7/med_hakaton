@@ -217,10 +217,14 @@ class ExtensionKey(models.Model):
     """
 
     TTL_HOURS = 24
+    MOBILE_TTL_MINUTES = 30   # telefon QR kodi: skaner darhol qilinadi
     ALPHABET = DoctorBotKey.ALPHABET
+    EXT, MOBILE = "ext", "mobile"
 
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="extension_keys")
     code = models.CharField(max_length=20, unique=True)
+    # ext — kengaytma/desktop uchun (qo'lda yoziladi); mobile — paneldagi QR kod (telefon skanerlaydi)
+    purpose = models.CharField(max_length=10, default=EXT)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
@@ -238,16 +242,16 @@ class ExtensionKey(models.Model):
         return f"QK-{s[:4]}-{s[4:8]}" if len(s) == 8 else ""
 
     @classmethod
-    def issue(cls, doctor):
+    def issue(cls, doctor, purpose=EXT):
         import secrets
-        cls.objects.filter(doctor=doctor, used_at__isnull=True).delete()  # eskisi bekor
+        cls.objects.filter(doctor=doctor, purpose=purpose, used_at__isnull=True).delete()  # eskisi bekor
         while True:
             body = "".join(secrets.choice(cls.ALPHABET) for _ in range(8))
             code = f"QK-{body[:4]}-{body[4:]}"
             if not cls.objects.filter(code=code).exists():
                 break
-        return cls.objects.create(doctor=doctor, code=code,
-                                  expires_at=timezone.now() + dt.timedelta(hours=cls.TTL_HOURS))
+        ttl = dt.timedelta(minutes=cls.MOBILE_TTL_MINUTES) if purpose == cls.MOBILE else dt.timedelta(hours=cls.TTL_HOURS)
+        return cls.objects.create(doctor=doctor, code=code, purpose=purpose, expires_at=timezone.now() + ttl)
 
     @property
     def valid(self):

@@ -1,0 +1,16 @@
+* { box-sizing:border-box; } body { margin:0; width:1280px; height:800px; overflow:hidden; font:15px/1.45 "Segoe UI",system-ui,sans-serif; background:#dfe3e8; }
+.win { position:absolute; inset:0; display:flex; flex-direction:column; }
+.bar { height:44px; background:#f1f3f4; border-bottom:1px solid #d6d9dc; display:flex; align-items:center; gap:10px; padding:0 14px; }
+.dot { width:12px; height:12px; border-radius:50%; background:#d0d4d8; }
+.url { flex:1; height:28px; background:#fff; border-radius:14px; display:flex; align-items:center; padding:0 14px; color:#5f6368; font-size:13.5px; }
+.body { flex:1; display:flex; min-height:0; }
+.page { flex:1; background:#fff; padding:26px 34px; overflow:hidden; }
+.side { width:380px; border-left:1px solid #d6d9dc; background:#fff; overflow:hidden; }
+.side iframe { border:0; width:100%; height:100%; }
+h3 { margin:0 0 14px; font-size:20px; color:#24303c; }
+.fld { margin-bottom:12px; } .fld b { display:block; font-size:12.5px; color:#56606b; margin-bottom:4px; font-weight:600; }
+.fld div { border:1px solid #cfd5db; border-radius:6px; padding:8px 10px; min-height:36px; background:#fff; }
+.fld.ok div { background:#eefaf1; border-color:#8fd19e; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+.save { display:inline-block; margin-top:6px; padding:10px 22px; background:#1a73e8; color:#fff; border-radius:6px; font-weight:600; }
+.cap { position:absolute; left:34px; bottom:22px; background:rgba(15,123,108,.95); color:#fff; padding:12px 18px; border-radius:12px; font-size:20px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.2); }

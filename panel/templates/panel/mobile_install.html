@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% if manifest %}<link rel="manifest" href="{{ manifest }}">{% endif %}
+<meta name="theme-color" content="{% if icon_kind == '103' %}#b3261e{% else %}#0f7b6c{% endif %}">
+<link rel="apple-touch-icon" href="/ilova-ikonka/{{ icon_kind|default:'panel' }}-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ilovani o'rnatish — Qabul AI</title>
+<style>
+  :root { --c:{% if icon_kind == '103' %}#b3261e{% else %}#0f7b6c{% endif %}; }
+  [hidden] { display:none !important; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f4f5f7; color:#1b1f24; }
+  main { max-width:480px; margin:0 auto; padding:28px 18px 40px; text-align:center; }
+  .logo { width:96px; height:96px; border-radius:24px; display:block; margin:8px auto 14px; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+  h1 { font-size:23px; margin:0 0 4px; }
+  .muted { color:#67707a; font-size:15px; }
+  .card { background:#fff; border:1px solid #e3e6ea; border-radius:16px; padding:16px; margin:16px 0; text-align:left; }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:16px; font:600 18px system-ui,sans-serif;
+         background:var(--c); color:#fff; text-decoration:none; text-align:center; cursor:pointer; margin-top:10px; }
+  .btn.ghost { background:#fff; color:#1b1f24; border:1px solid #e3e6ea; }
+  .err { background:#fdecea; color:#b3261e; border-radius:12px; padding:14px; margin-top:20px; }
+  ol { margin:6px 0 0; padding-left:22px; } li { margin:6px 0; }
+</style>
+</head>
+<body><main>
+{% if error %}
+  <h1>Qabul AI</h1>
+  <div class="err">{{ error }}</div>
+{% else %}
+  <img class="logo" src="/ilova-ikonka/{{ icon_kind }}-192.png" alt="">
+  <h1>{{ app_name }}</h1>
+  <p class="muted">✓ Kirdingiz: {% if staff.doctor %}{{ staff.doctor.full_name }}{% else %}{{ staff.user.get_username }}{% endif %} · {{ staff.clinic.name }}</p>
+
+  <button class="btn" id="install" hidden>📲 Ilovani o'rnatish</button>
+  <div class="card" id="ios" hidden>
+    <b>iPhone'da o'rnatish:</b>
+    <ol><li>Pastdagi <b>«Ulashish»</b> belgisini bosing (kvadrat va ↑ strelka).</li>
+      <li><b>«На экран „Домой“ / Add to Home Screen»</b> ni tanlang.</li><li><b>«Добавить / Add»</b>.</li></ol>
+  </div>
+  <div class="card" id="android" hidden>
+    <b>O'rnatish tugmasi chiqmasa:</b>
+    <ol><li>Chrome'da o'ng tepadagi <b>⋮</b> menyuni bosing.</li>
+      <li><b>«Установить приложение» / «Добавить на главный экран»</b> ni tanlang.</li></ol>
+  </div>
+  <p class="muted" id="done" hidden>✓ Ilova o'rnatildi — bosh ekrandagi belgidan oching.</p>
+  <a class="btn ghost" href="{{ start }}">Ilovani hozir ochish →</a>
+  <p class="muted" style="font-size:13px; margin-top:18px">Telefon sizni 30 kun eslab qoladi. Telefonni yo'qotsangiz — klinika adminiga ayting.</p>
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (standalone) location.replace("{{ start }}");
+    let ev = null;
+    if (ios) document.getElementById("ios").hidden = false;
+    else setTimeout(() => { if (!ev) document.getElementById("android").hidden = false; }, 2500);
+    addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault(); ev = e;
+      document.getElementById("install").hidden = false; document.getElementById("android").hidden = true;
+    });
+    document.getElementById("install").onclick = async () => {
+      if (!ev) return; ev.prompt(); const r = await ev.userChoice; ev = null;
+      document.getElementById("install").hidden = true;
+      if (r.outcome === "accepted") document.getElementById("done").hidden = false;
+    };
+    addEventListener("appinstalled", () => { document.getElementById("done").hidden = false; });
+  </script>
+{% endif %}
+</main></body>
+</html>

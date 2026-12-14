@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from panel import mobile_views
 from panel.views import admin_entry
 
 admin.site.site_header = "Qabul AI — texnik admin (Django)"
@@ -13,6 +14,11 @@ urlpatterns = [
     path("admin/<path:rest>", admin_entry),
     path("panel/", include("panel.urls")),
     path("103/", include("ambulance.urls")),
+    # Telefon: paneldagi QR kod -> kirish -> ilovani o'rnatish
+    path("m/", mobile_views.mobile_install, name="mobile_install"),
+    path("m/<str:code>/", mobile_views.mobile_enter, name="mobile_enter"),
+    path("sw.js", mobile_views.service_worker, name="service_worker"),
+    path("ilova-ikonka/<str:kind>-<int:size>.png", mobile_views.icon_png, name="app_icon"),
     path("super/", include("superpanel.urls")),
     path("", include("core.urls")),
     path("", include("public.urls")),

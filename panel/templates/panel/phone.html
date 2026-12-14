@@ -1,0 +1,49 @@
+{% extends "panel/base.html" %}
+{% block title %}Telefonga o'rnatish{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>📱 Telefonga o'rnatish</h1>
+    <p class="sub">QR kodni telefon kamerasi bilan skanerlang — ilova ochiladi, shifokor o'zi kiradi va uni bosh ekranga o'rnatadi.</p>
+  </div>
+</div>
+
+{% if shown %}
+<div class="card qr-card" id="qr">
+  <div class="qr">{{ qr_svg|safe }}</div>
+  <div>
+    <h2 style="font-size:19px; margin:0 0 6px">{{ shown.name }}</h2>
+    <ol class="steps">
+      <li>Telefonda <b>kamerani</b> oching va QR kodga qarating (yoki Telegram/Google Lens skaneri).</li>
+      <li>Chiqqan havolani bosing — ilova ochiladi va siz <b>avtomatik kirasiz</b>.</li>
+      <li>«<b>Ilovani o'rnatish</b>» tugmasini bosing — bosh ekranda belgi paydo bo'ladi.</li>
+    </ol>
+    <p class="muted" style="font-size:13px; margin:10px 0 0">QR kod {{ shown.expires }} gacha amal qiladi va faqat bitta telefonda ishlaydi.
+      Uni boshqalarga ko'rsatmang — u parol o'rnida.</p>
+    <details style="margin-top:8px"><summary class="muted" style="font-size:13px">Havola</summary><code style="font-size:12px; word-break:break-all">{{ shown.url }}</code></details>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  {% if request.doctor %}
+    <form method="post" action="{% url 'panel:phone_qr' request.doctor.pk %}">{% csrf_token %}
+      <button class="btn primary" style="font-size:16px; padding:10px 18px">📱 {% if shown %}Yangi QR kod{% else %}QR kodni ko'rsatish{% endif %}</button></form>
+  {% elif doctors %}
+    <table>
+      {% for d in doctors %}
+      <tr><td>{{ d.full_name }}<br><span class="muted" style="font-size:13px">{{ d.specialty.name }}</span></td>
+        <td style="text-align:right"><form class="inline" method="post" action="{% url 'panel:phone_qr' d.pk %}">{% csrf_token %}
+          <button class="btn sm primary">📱 QR kod</button></form></td></tr>
+      {% endfor %}
+    </table>
+  {% else %}<div class="empty">Faol shifokor yo'q.</div>{% endif %}
+</div>
+<style>
+  .qr-card { display:flex; gap:24px; align-items:center; flex-wrap:wrap; margin-bottom:16px; border-color:#9fd3c7; }
+  .qr { background:#fff; padding:8px; border-radius:12px; border:1px solid var(--line); line-height:0; }
+  .qr svg { width:260px; height:260px; }
+  .qr-card > div:last-child { flex:1; min-width:240px; }
+  .steps { margin:0; padding-left:20px; display:grid; gap:6px; }
+</style>
+{% endblock %}

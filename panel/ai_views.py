@@ -29,6 +29,11 @@ EXT_DIR = Path(settings.BASE_DIR) / "desktop" / "extension"
 EXT_KEY_SESSION = "ext_key"
 
 
+def backend_url(request):
+    """Markaziy backend manzili: kengaytma, desktop va telefon shu yerga ulanadi (klinika subdomeniga emas)."""
+    return settings.BACKEND_URL or request.build_absolute_uri("/").rstrip("/")
+
+
 def _ensure_account(request, doctor):
     """Kalit shifokorni panel akkaunti orqali taniydi: akkaunt bo'lmasa — parolsiz (faqat kalit bilan) ochiladi."""
     staff = ClinicStaff.objects.filter(doctor=doctor).select_related("user").first()
@@ -51,7 +56,7 @@ def extension(request):
     shown = request.session.pop(EXT_KEY_SESSION, None)
     return render(request, "panel/extension.html", {
         "doctors": doctors, "shown": shown, "ttl": ExtensionKey.TTL_HOURS,
-        "server": request.build_absolute_uri("/").rstrip("/"),
+        "server": backend_url(request),
     })
 
 
@@ -72,7 +77,7 @@ def extension_zip(request):
     """Kengaytma papkasi zip: server manzili shu saytga qo'yiladi (shifokor hech narsa sozlamaydi)."""
     if not EXT_DIR.is_dir():
         raise Http404
-    origin = request.build_absolute_uri("/").rstrip("/")
+    origin = backend_url(request)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(EXT_DIR.rglob("*")):
@@ -132,9 +137,9 @@ def manifest(request):
     """Telefon/kompyuterda panelni ilova sifatida o'rnatish (PWA)."""
     icon = reverse("panel:icon")
     return JsonResponse({
-        "name": "Qabul AI — panel", "short_name": "Qabul AI", "start_url": reverse("panel:dashboard"),
+        "id": "/panel/", "name": "Qabul AI — panel", "short_name": "Qabul AI", "start_url": reverse("panel:dashboard"),
         "scope": "/", "display": "standalone", "background_color": "#f3f5f7", "theme_color": "#0f7b6c",
-        "icons": [{"src": icon, "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+        "icons": [{"src": "/ilova-ikonka/panel-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "/ilova-ikonka/panel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "/ilova-ikonka/panel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     }, content_type="application/manifest+json")
 
 

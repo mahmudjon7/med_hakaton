@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maxfiylik siyosati — Qabul AI</title>
+<style>
+  body { margin:0; background:#f4f5f7; color:#1b1f24; font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:780px; margin:0 auto; padding:32px 20px 60px; }
+  .card { background:#fff; border:1px solid #e3e6ea; border-radius:14px; padding:24px 28px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:26px 0 6px; color:#0f7b6c; }
+  .muted { color:#67707a; font-size:14px; } ul { padding-left:22px; } li { margin:4px 0; }
+</style>
+</head>
+<body><main><div class="card">
+<h1>Maxfiylik siyosati</h1>
+<p class="muted">Qabul AI: klinika paneli, «Qabul AI — AI-kotib» brauzer kengaytmasi, desktop dasturi va 103 mobil ilovasi.
+  Oxirgi yangilanish: {{ updated }}.</p>
+
+<h2>Kim foydalanadi</h2>
+<p>Xizmatdan faqat Qabul AI'ga ulangan klinikalarning shifokorlari va xodimlari foydalanadi. Kirish klinika paneli bergan
+  shaxsiy kalit yoki login/parol bilan bo'ladi.</p>
+
+<h2>Qanday ma'lumot ishlanadi</h2>
+<ul>
+  <li><b>Qabul audiosi</b> — shifokor «Yozish» tugmasini bosgandan to to'xtatguncha. Mikrofon boshqa vaqtda ishlamaydi.</li>
+  <li><b>Tibbiy yozuv</b> — audiodan tuzilgan matn: shikoyat, anamnez, ko'rik, shifokor aytgan tashxis, tavsiyalar va bemor
+    ma'lumotlari (agar qabulda aytilgan bo'lsa). Pasport va JSHSHIR bazada shifrlangan holda saqlanadi.</li>
+  <li><b>Ochiq formadagi maydonlar nomlari</b> (masalan, «Жалобы», «Tashxis») — qaysi qiymat qaysi maydonga yozilishini
+    aniqlash uchun. Kengaytma faqat shifokor «Yozish» tugmasini bosgan sahifani o'qiydi; boshqa saytlar, brauzer tarixi,
+    parollar va cookie'lar o'qilmaydi.</li>
+  <li><b>Kirish tokeni</b> — brauzerda (kengaytma xotirasi) yoki telefonda saqlanadi, 30 kun amal qiladi.</li>
+</ul>
+
+<h2>Ma'lumot qayerga ketadi</h2>
+<ul>
+  <li>Faqat Qabul AI serveriga. Audio va matnni tahlil qilish uchun sun'iy intellekt xizmati (hozir Google Gemini API)
+    ishlatiladi; ma'lumot unga faqat shu tahlil uchun yuboriladi.</li>
+  <li>Kengaytma formani shifokor kompyuterida to'ldiradi va <b>hech qachon «Saqlash» yoki boshqa tugmani o'zi bosmaydi</b>,
+    hech qanday tizimga (DMED va boshqalar) o'zi hech narsa yubormaydi.</li>
+  <li>Ma'lumot sotilmaydi, reklama uchun ishlatilmaydi va uchinchi shaxslarga berilmaydi (qonun talab qilgan hollardan tashqari).</li>
+</ul>
+
+<h2>Saqlash muddati</h2>
+<ul>
+  <li>Tibbiy yozuvlar klinika bazasida klinika o'chirguncha saqlanadi; ularni faqat shu klinika xodimlari ko'radi.</li>
+  <li>Audio yozuvlar standart bo'yicha <b>saqlanmaydi</b>. Klinika bemordan yozma rozilik olishini tasdiqlab, sozlamani
+    yoqqan bo'lsagina audio shifrlangan holda modelni yaxshilash uchun saqlanadi.</li>
+</ul>
+
+<h2>Xavfsizlik</h2>
+<p>Barcha aloqa HTTPS orqali. Tokenlar bazada faqat xesh ko'rinishida. Kirish kalitlari bir martalik va qisqa muddatli.</p>
+
+<h2>Sizning huquqlaringiz</h2>
+<p>Yozuvni ko'rish, tuzatish yoki o'chirish uchun klinika administratoriga murojaat qiling. Kengaytmani o'chirsangiz, uning
+  brauzerdagi xotirasi (token) ham o'chadi.</p>
+
+<h2>Aloqa</h2>
+<p>{% if contact %}{{ contact }}{% else %}Klinikangiz administratori yoki Qabul AI platforma administratori.{% endif %}</p>
+</div></main></body>
+</html>

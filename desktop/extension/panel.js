@@ -40,6 +40,7 @@ async function init() {
   server = (st.server || DEFAULT_SERVER).replace(/\/+$/, "");
   token = st.token || "";
   $("server").value = server;
+  $("privacy").href = server + "/maxfiylik/";
   show("login");
   api("/api/desktop/config").then((c) => { $("btnDemo").hidden = !c.demo; }).catch(() => {});
   if (token) {

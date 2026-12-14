@@ -227,9 +227,9 @@ def report(request):
 
 def manifest(request):
     return JsonResponse({
-        "name": "Qabul AI — 103", "short_name": "103 AI", "start_url": "/103/", "scope": "/103/",
+        "id": "/103/", "name": "Qabul AI — 103", "short_name": "103 AI", "start_url": "/103/", "scope": "/",
         "display": "standalone", "orientation": "portrait", "background_color": "#b3261e", "theme_color": "#b3261e",
-        "icons": [{"src": "/103/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+        "icons": [{"src": "/ilova-ikonka/103-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "/ilova-ikonka/103-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "/ilova-ikonka/103-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     }, content_type="application/manifest+json")
 
 

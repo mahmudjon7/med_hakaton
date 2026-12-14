@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#b3261e">
 <link rel="manifest" href="{% url 'ambulance:manifest' %}">
 <link rel="icon" href="{% url 'ambulance:icon' %}" type="image/svg+xml">
-<link rel="apple-touch-icon" href="{% url 'ambulance:icon' %}">
+<link rel="apple-touch-icon" href="/ilova-ikonka/103-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}103{% endblock %} — Qabul AI</title>
 <style>
   :root { --red:#b3261e; --red2:#8f1d17; --ink:#1b1f24; --muted:#67707a; --line:#e3e6ea; --bg:#f4f5f7; --ok:#1a7f37; --soft:#fdecea; }
+  [hidden] { display:none !important; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
          padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
@@ -60,5 +61,6 @@
 </nav>
 {% endwith %}
 {% endif %}
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
 </body>
 </html>

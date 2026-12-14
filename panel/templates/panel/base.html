@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f7b6c">
 <link rel="manifest" href="/panel/manifest.webmanifest">
 <link rel="icon" href="/panel/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/panel/icon.svg">
+<link rel="apple-touch-icon" href="/ilova-ikonka/panel-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block title %}Klinika paneli{% endblock %} — Qabul AI</title>
 <style>
@@ -15,6 +15,7 @@
     --accent:#0f7b6c; --accent-soft:#e3f2ef; --warn:#a45a00; --warn-soft:#fff4e2;
     --danger:#b3261e; --danger-soft:#fdecea; --info-soft:#eaf1fb;
   }
+  [hidden] { display:none !important; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   a { color:var(--accent); text-decoration:none; }
@@ -141,6 +142,7 @@
     <a href="{% url 'panel:daily' %}" class="{% if 'daily' in u %}on{% endif %}">🤖 Kunlik hisobot</a>
     <a href="{% url 'panel:report' %}" class="{% if u == 'report' %}on{% endif %}">📊 Oylik hisobot</a>
     <a href="{% url 'panel:extension' %}" class="{% if 'extension' in u %}on{% endif %}">🧩 Kengaytma</a>
+    <a href="{% url 'panel:phone' %}" class="{% if 'phone' in u %}on{% endif %}">📱 Telefonga o'rnatish</a>
     {% if request.clinic.kind == 'ambulance' %}<a href="{% url 'ambulance:home' %}">🚑 103 ilova</a>{% endif %}
     {% endwith %}
     {% endblock %}
@@ -170,5 +172,6 @@
   {% block content %}{% endblock %}
 </main>
 {% block live %}{% endblock %}
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
 </body>
 </html>

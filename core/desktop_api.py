@@ -91,7 +91,8 @@ def login(request):
     elif data.get("key") is not None:
         # Paneldan olingan kengaytma kaliti ("shaxsiy parol"): kalitdan shifokor taniladi, kalit ishlatiladi
         code = ExtensionKey.normalize(data.get("key"))
-        key = ExtensionKey.objects.filter(code=code).select_related("doctor").first() if code else None
+        key = (ExtensionKey.objects.filter(code=code, purpose=ExtensionKey.EXT).select_related("doctor").first()
+               if code else None)
         if key is None or not key.valid:
             return _error("Kalit noto'g'ri yoki muddati o'tgan. Paneldan yangi kalit oling.", 401)
         staff = ClinicStaff.objects.filter(doctor=key.doctor).select_related("user").first()

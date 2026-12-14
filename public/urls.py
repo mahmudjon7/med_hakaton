@@ -7,6 +7,7 @@ app_name = "public"
 urlpatterns = [
     path("", views.home, name="home"),
     path("ai/", views.ai_chat, name="ai"),
+    path("maxfiylik/", views.privacy, name="privacy"),
     path("k/<slug:slug>/", views.clinic_page, name="clinic"),
     # ochiq API (bemorlar sayti)
     path("api/public/csrf", api.api_csrf, name="api_csrf"),

@@ -18,7 +18,7 @@ namespace QabulDesktop
 
     public class Api
     {
-        public const string DefaultServer = "https://77.216.146.43.sslip.io";
+        public const string DefaultServer = BuildConfig.Server;   // build.cmd: markaziy backend (BACKEND_URL)
         public string BaseUrl = DefaultServer;
         public string Token;
         static readonly JavaScriptSerializer Js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };

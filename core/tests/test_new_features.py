@@ -62,8 +62,9 @@ def test_panel_extension_key_for_doctor_without_account(client, env):  # noqa: F
     assert r.status_code == 200 and r.json()["doctor"] == doc.full_name
 
 
-def test_extension_zip_has_server_url(client, env):  # noqa: F811
+def test_extension_zip_has_server_url(client, env, settings):  # noqa: F811
     import zipfile
+    settings.BACKEND_URL = ""                       # markaziy manzil berilmagan: panel ochilgan manzil
     _doctor_login(client, env["doc"])
     r = client.get("/panel/kengaytma/qabul-ai-kengaytma.zip")
     assert r.status_code == 200
@@ -166,3 +167,79 @@ def test_ambulance_flow(client, env, monkeypatch):  # noqa: F811
     monkeypatch.setattr("core.services.text_ai.get_writer", lambda: Writer("103 hisobot."))
     assert "103 hisobot." in client.get("/103/hisobot/").content.decode()
     assert client.get("/103/manifest.webmanifest").json()["start_url"] == "/103/"
+
+
+def test_phone_qr_login_and_install(client, env):  # noqa: F811
+    admin = get_user_model().objects.create_user("adm2", password="Parol-12345")
+    ClinicStaff.objects.create(user=admin, clinic=env["ca"], role=ClinicStaff.ADMIN)
+    client.force_login(admin)
+    doc = env["doc"]
+    assert client.get("/panel/telefon/").status_code == 200
+    client.post(f"/panel/telefon/{doc.pk}/qr/")
+    key = ExtensionKey.objects.get(doctor=doc, purpose=ExtensionKey.MOBILE)
+    page = client.get("/panel/telefon/").content.decode()
+    assert "<svg" in page and f"/m/{key.code}/" in page
+    # QR kalit kengaytmaga yaramaydi (faqat telefon uchun)
+    r = client.post("/api/desktop/login", json.dumps({"key": key.code}), content_type="application/json")
+    assert r.status_code == 401
+    phone = type(client)()
+    r = phone.get(f"/m/{key.code}/")
+    assert r.status_code == 302 and r["Location"] == "/m/"
+    page = phone.get("/m/").content.decode()
+    assert "Ilovani o'rnatish" in page and "/panel/manifest.webmanifest" in page
+    assert phone.get("/panel/").status_code == 200                       # telefonda panelga kirdi
+    assert type(client)().get(f"/m/{key.code}/").status_code == 410       # ikkinchi marta ishlamaydi
+
+
+def test_phone_qr_ambulance_goes_to_103(client, env):  # noqa: F811
+    env["ca"].kind = Clinic.AMBULANCE
+    env["ca"].save()
+    _doctor_login(client, env["doc"], "brig2")
+    client.post(f"/panel/telefon/{env['doc'].pk}/qr/")
+    key = ExtensionKey.objects.get(purpose=ExtensionKey.MOBILE)
+    phone = type(client)()
+    phone.get(f"/m/{key.code}/")
+    page = phone.get("/m/").content.decode()
+    assert "/103/manifest.webmanifest" in page and 'href="/103/"' in page
+
+
+def test_icons_sw_privacy(client, db):
+    r = client.get("/ilova-ikonka/103-192.png")
+    assert r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert client.get("/ilova-ikonka/x-192.png").status_code == 404
+    assert "fetch" in client.get("/sw.js").content.decode()
+    assert "Maxfiylik siyosati" in client.get("/maxfiylik/").content.decode()
+    icons = client.get("/panel/manifest.webmanifest").json()["icons"]
+    assert {i["sizes"] for i in icons} >= {"192x192", "512x512"}
+
+
+def test_store_zip(tmp_path):
+    import importlib.util
+    import zipfile
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("bs", Path(__file__).resolve().parents[2] / "desktop/store/build_store.py")
+    bs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bs)
+    out, _ = bs.build("https://qabul.example.uz", out=tmp_path / "s.zip")
+    z = zipfile.ZipFile(out)
+    assert "manifest.json" in z.namelist()                              # zip ildizida
+    assert 'const DEFAULT_SERVER = "https://qabul.example.uz";' in z.read("panel.js").decode()
+    assert "tabs" not in json.loads(z.read("manifest.json"))["permissions"]
+    try:
+        bs.build("http://1.2.3.4", out=tmp_path / "x.zip")
+        assert False
+    except SystemExit:
+        pass
+
+
+def test_everything_points_to_central_backend(client, env, settings):  # noqa: F811
+    """Shifoxona qaysi manzildan kirmasin, kengaytma va telefon faqat markaziy backendga ulanadi."""
+    import zipfile
+    settings.BACKEND_URL = "https://qabul.markaz.uz"
+    _doctor_login(client, env["doc"], "dr_c")
+    z = zipfile.ZipFile(io.BytesIO(client.get("/panel/kengaytma/qabul-ai-kengaytma.zip").content))
+    assert 'const DEFAULT_SERVER = "https://qabul.markaz.uz";' in z.read("qabul-ai-kengaytma/panel.js").decode()
+    assert "https://qabul.markaz.uz" in client.get("/panel/kengaytma/").content.decode()
+    client.post(f"/panel/telefon/{env['doc'].pk}/qr/")
+    key = ExtensionKey.objects.get(purpose=ExtensionKey.MOBILE)
+    assert f"https://qabul.markaz.uz/m/{key.code}/" in client.get("/panel/telefon/").content.decode()

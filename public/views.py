@@ -37,3 +37,11 @@ def clinic_page(request, slug):
         return render(request, "public/clinic.html", {"clinic": clinic, "catalog": catalog})
     # Klinika sahifasi = faqat AI chat (bosh sahifa bilan bir xil dizayn), AI faqat shu klinikaga yozadi
     return render(request, "public/home.html", {"clinic": clinic})
+
+
+@require_GET
+def privacy(request):
+    """Maxfiylik siyosati: Chrome Web Store (kengaytma) va mobil ilova uchun ochiq sahifa."""
+    import os
+    return render(request, "public/maxfiylik.html", {
+        "contact": os.getenv("PRIVACY_CONTACT", "").strip(), "updated": "14.12.2026"})

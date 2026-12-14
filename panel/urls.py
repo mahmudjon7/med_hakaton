@@ -3,7 +3,7 @@ from django.urls import path
 
 from core.demo import DemoLoginView
 
-from . import ai_views, views
+from . import ai_views, mobile_views, views
 
 app_name = "panel"
 
@@ -14,6 +14,8 @@ urlpatterns = [
     path("kengaytma/", ai_views.extension, name="extension"),
     path("kengaytma/<int:pk>/kalit/", ai_views.extension_key, name="extension_key"),
     path("kengaytma/qabul-ai-kengaytma.zip", ai_views.extension_zip, name="extension_zip"),
+    path("telefon/", mobile_views.phone, name="phone"),
+    path("telefon/<int:pk>/qr/", mobile_views.phone_qr, name="phone_qr"),
     path("kunlik/", ai_views.daily, name="daily"),
     path("kunlik/savol/", ai_views.daily_ask, name="daily_ask"),
     path("manifest.webmanifest", ai_views.manifest, name="manifest"),
