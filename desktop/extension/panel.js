@@ -147,7 +147,7 @@ function downsample(chunks, from, to) {
 
 async function startRec() {
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) {
     if (e && e.name === "NotAllowedError") {
       // Yon panel ruxsat oynasini ko'rsata olmaydi: bir marta alohida sahifada ruxsat beriladi

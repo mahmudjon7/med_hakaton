@@ -111,3 +111,36 @@ def test_demo_login_only_when_open(client, db, settings):
     assert client.get("/api/desktop/config").json()["demo"] is True
     r = client.post("/api/desktop/login", json.dumps({"demo": True}), content_type="application/json")
     assert r.status_code == 200 and r.json()["token"].startswith("qd_")
+
+
+def test_quiet_wav_is_normalized(client, env, monkeypatch):  # noqa: F811
+    import io
+    import math
+    import wave
+    from array import array
+
+    from core.services.audio_level import normalize_wav
+    seen = {}
+
+    def fake_scribe(audio_bytes=None, mime_type=None, **kw):
+        seen["audio"] = audio_bytes
+        return env["fake"].scribe(audio_bytes=audio_bytes, mime_type=mime_type, **kw)
+    monkeypatch.setattr("core.desktop_api.get_service",
+                        lambda: type("S", (), {"llm": type("L", (), {"scribe": staticmethod(fake_scribe)})}))
+    # 1 soniya, juda past (-35 dBFS, №8 yozuvdagidek) ovoz
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes(array("h", (int(600 * math.sin(i / 8)) for i in range(16000))).tobytes())
+    quiet = buf.getvalue()
+    loud, gain = normalize_wav(quiet)
+    assert gain > 30 and max(abs(x) for x in array("h", loud[44:])) > 20000
+    assert normalize_wav(b"OggS-not-wav") == (b"OggS-not-wav", 1.0)
+
+    _account(env["doc"], "dr_q")
+    token = _login(client, "dr_q").json()["token"]
+    r = client.post("/api/desktop/scribe", {"audio": SimpleUploadedFile("q.wav", quiet, content_type="audio/wav")},
+                    **_bearer(token))
+    assert r.status_code == 200
+    assert seen["audio"] != quiet                                     # AI'ga kuchaytirilgani ketdi
+    assert "Mikrofon juda past" in r.json()["checks"][0]

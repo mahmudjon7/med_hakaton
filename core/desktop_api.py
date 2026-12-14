@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.bot_api import AUDIO_MAX_BYTES, TG_AUDIO
 from core.models import ClinicStaff, DesktopToken, VisitNote
+from core.services.audio_level import QUIET_GAIN, normalize_wav
 from core.services.audio_store import save_audio
 from core.services.field_map import build_plan
 from core.services.llm import LLMError
@@ -150,7 +151,8 @@ def scribe(request):
         style = style_examples(doctor)
         kw = {"style": style} if style else {}
         audio_bytes = audio.read()
-        result = get_service().llm.scribe(audio_bytes=audio_bytes, mime_type=mime, **kw)
+        loud, gain = normalize_wav(audio_bytes) if mime == "audio/wav" else (audio_bytes, 1.0)   # past mikrofon
+        result = get_service().llm.scribe(audio_bytes=loud, mime_type=mime, **kw)
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta urining.", 503)
     transcript_raw = result.pop("transcript_raw", "")
@@ -162,8 +164,12 @@ def scribe(request):
         if hasattr(note, key) and key not in ("source", "status"):
             setattr(note, key, value)
     note.save()
-    rec = save_audio(clinic, doctor, audio_bytes, mime, transcript_raw, note=note)
-    return JsonResponse({"ok": True, "note_id": note.pk, "note": note.as_dict(), "checks": checks(note),
+    rec = save_audio(clinic, doctor, audio_bytes, mime, transcript_raw, note=note)   # o'qitish uchun asl yozuv
+    warn = checks(note)
+    if gain >= QUIET_GAIN:
+        warn.insert(0, "Mikrofon juda past yozdi — matnda xato bo'lishi mumkin. Mikrofonga yaqinroq gapiring "
+                       "yoki Windows'da mikrofon balandligini oshiring.")
+    return JsonResponse({"ok": True, "note_id": note.pk, "note": note.as_dict(), "checks": warn,
                          "audio_saved": rec is not None})
 
 
