@@ -1,0 +1,24 @@
+{% extends "ambulance/base.html" %}
+{% block title %}Kunlik hisobot{% endblock %}
+{% block head %}🤖 Kunlik hisobot{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="muted small">{{ facts.kun|capfirst }} · {% if by_ai %}AI aytadi, raqamlar bazadan{% else %}AI javob bermadi — bazadagi raqamlar{% endif %}</div>
+  <p id="t" style="font-size:17.5px; line-height:1.6; margin:10px 0 14px">{{ text }}</p>
+  <button class="btn red" id="say" type="button">🔊 Eshitish</button>
+</div>
+<div class="grid2">
+  <div class="card"><div style="font-size:28px; font-weight:700">{{ facts.chaqiruvlar }}</div><div class="muted small">chaqiruv</div></div>
+  <div class="card"><div style="font-size:28px; font-weight:700">{{ facts.shifoxonaga_olib_ketilgan }}</div><div class="muted small">shifoxonaga</div></div>
+  <div class="card"><div style="font-size:28px; font-weight:700">{{ facts.yopilmagan_chaqiruvlar }}</div><div class="muted small">yopilmagan</div></div>
+  <div class="card"><div style="font-size:28px; font-weight:700">{{ facts.ortacha_davomiylik_daqiqa|default:"—" }}</div><div class="muted small">o'rtacha, daqiqa</div></div>
+</div>
+<script>
+document.getElementById("say").onclick = function () {
+  const s = window.speechSynthesis; if (!s) return;
+  s.cancel(); const u = new SpeechSynthesisUtterance(document.getElementById("t").textContent);
+  const v = s.getVoices().find(x => /^uz/i.test(x.lang)) || s.getVoices().find(x => /^tr/i.test(x.lang));
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "uz-UZ"; u.rate = .95; s.speak(u);
+};
+</script>
+{% endblock %}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="{% url 'ambulance:manifest' %}">
+<link rel="icon" href="{% url 'ambulance:icon' %}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{% url 'ambulance:icon' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{% block title %}103{% endblock %} — Qabul AI</title>
+<style>
+  :root { --red:#b3261e; --red2:#8f1d17; --ink:#1b1f24; --muted:#67707a; --line:#e3e6ea; --bg:#f4f5f7; --ok:#1a7f37; --soft:#fdecea; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+  header.top { position:sticky; top:0; z-index:5; background:var(--red); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+               display:flex; align-items:center; gap:10px; }
+  header.top h1 { font-size:18px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header.top a { color:#fff; text-decoration:none; font-size:22px; }
+  main { padding:14px; max-width:640px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; border-radius:12px; padding:14px;
+         font:600 17px system-ui,sans-serif; cursor:pointer; text-decoration:none; color:var(--ink); background:#fff; border:1px solid var(--line); }
+  .btn.red { background:var(--red); color:#fff; border-color:var(--red); }
+  .btn.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .btn.big { padding:20px; font-size:20px; }
+  .btn:disabled { opacity:.55; }
+  label { display:block; font-weight:600; font-size:13.5px; margin:12px 0 4px; color:#39424b; }
+  input, textarea, select { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  textarea { min-height:70px; resize:vertical; }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--red); outline-offset:-1px; }
+  .muted { color:var(--muted); } .small { font-size:13.5px; }
+  .err { background:var(--soft); color:var(--red); padding:10px 12px; border-radius:10px; margin-bottom:12px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:700; }
+  .pill.u { background:var(--soft); color:var(--red); } .pill.n { background:#eef1f4; color:var(--muted); }
+  .pill.ok { background:#e3f4e8; color:var(--ok); }
+  .call { display:block; text-decoration:none; color:inherit; }
+  .call b { font-size:16.5px; }
+  nav.tabs { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); display:flex;
+             padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:6; }
+  nav.tabs a, nav.tabs button { flex:1; text-align:center; text-decoration:none; color:var(--muted); font:600 12px system-ui,sans-serif;
+             padding:6px 0; background:none; border:0; }
+  nav.tabs a span, nav.tabs button span { display:block; font-size:22px; line-height:1.2; }
+  nav.tabs .on { color:var(--red); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  @media (min-width:900px) { body { padding-bottom:0; } nav.tabs { position:static; max-width:640px; margin:0 auto; border:1px solid var(--line); border-radius:14px; } }
+</style>
+</head>
+<body>
+<header class="top">{% block back %}{% endblock %}<h1>{% block head %}🚑 103 · Qabul AI{% endblock %}</h1></header>
+<main>{% block content %}{% endblock %}</main>
+{% if request.staff %}
+{% with u=request.resolver_match.url_name %}
+<nav class="tabs">
+  <a href="{% url 'ambulance:home' %}" class="{% if u == 'home' or u == 'detail' %}on{% endif %}"><span>📋</span>Chaqiruvlar</a>
+  {% if request.doctor %}<a href="{% url 'ambulance:new' %}" class="{% if u == 'new' %}on{% endif %}"><span>➕</span>Yangi</a>{% endif %}
+  <a href="{% url 'ambulance:report' %}" class="{% if u == 'report' %}on{% endif %}"><span>🤖</span>Hisobot</a>
+  <form method="post" action="{% url 'ambulance:logout' %}" style="flex:1; display:flex">{% csrf_token %}<button style="flex:1"><span>🚪</span>Chiqish</button></form>
+</nav>
+{% endwith %}
+{% endif %}
+</body>
+</html>

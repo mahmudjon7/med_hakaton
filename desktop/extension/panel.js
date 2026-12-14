@@ -26,7 +26,7 @@ const postJson = (path, body) => api(path, { method: "POST", headers: { "Content
 function msg(el, text, kind) { el.textContent = text || ""; el.className = "msg " + (kind || "info"); }
 function setBusy(b) { busy = b; refresh(); }
 function refresh() {
-  $("btnLogin").disabled = busy; $("btnDemo").disabled = busy;
+  $("btnLogin").disabled = busy; $("btnDemo").disabled = busy; $("btnPw").disabled = busy;
   $("btnRec").disabled = busy && !rec;
   $("btnScan").disabled = busy || !!rec || !noteId;
   $("notes").disabled = busy || !!rec; $("btnNotes").disabled = busy || !!rec;
@@ -55,16 +55,19 @@ async function login(demo) {
   const s = $("server").value.trim().replace(/\/+$/, "");
   if (/^https?:\/\//.test(s) && s !== server) { server = s; await chrome.storage.local.set({ server }); }
   const body = { client: "extension" };
-  if (demo) body.demo = true;
-  else {
+  if (demo === true) body.demo = true;
+  else if (demo === "pw") {
     body.username = $("user").value.trim(); body.password = $("pass").value;
     if (!body.username || !body.password) return msg($("loginMsg"), "Login va parolni kiriting.", "err");
+  } else {
+    body.key = $("key").value.trim();
+    if (!body.key) return msg($("loginMsg"), "Paneldan olingan kalitni kiriting (QK-XXXX-XXXX).", "err");
   }
   setBusy(true); msg($("loginMsg"), "Kirilmoqda…");
   try {
     const r = await postJson("/api/desktop/login", body);
     token = r.token; await chrome.storage.local.set({ token });
-    $("pass").value = ""; msg($("loginMsg"), "");
+    $("pass").value = ""; $("key").value = ""; msg($("loginMsg"), "");
     showWork(r);
   } catch (e) { msg($("loginMsg"), e.message, "err"); }
   finally { setBusy(false); }
@@ -300,7 +303,9 @@ async function fillPage() {
 // ---------- hodisalar ----------
 $("btnLogin").addEventListener("click", () => login(false));
 $("btnDemo").addEventListener("click", () => login(true));
-$("pass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(false); });
+$("btnPw").addEventListener("click", () => login("pw"));
+$("pass").addEventListener("keydown", (e) => { if (e.key === "Enter") login("pw"); });
+$("key").addEventListener("keydown", (e) => { if (e.key === "Enter") login(false); });
 $("logout").addEventListener("click", (e) => { e.preventDefault(); logout(true); });
 $("btnRec").addEventListener("click", () => { if (rec) stopRec(); else if (!busy) startRec(); });
 $("file").addEventListener("change", function () {

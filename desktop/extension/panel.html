@@ -10,11 +10,18 @@
   <section id="login" hidden>
     <h1>Qabul AI</h1>
     <p class="muted">AI-kotib: qabul suhbatini yozadi va ochiq sahifadagi formani (DMED va boshqalar) o'zi to'ldiradi. «Saqlash»ni faqat siz bosasiz.</p>
-    <label for="user">Login (panelga kiradigan)</label>
-    <input id="user" autocomplete="username">
-    <label for="pass">Parol</label>
-    <input id="pass" type="password" autocomplete="current-password">
+    <label for="key">Kirish kaliti (paneldan olinadi)</label>
+    <input id="key" placeholder="QK-XXXX-XXXX" autocomplete="off" spellcheck="false" class="keyin">
     <button id="btnLogin" class="primary">Kirish</button>
+    <p class="muted small">Kalitni panelda oling: <b>«🧩 Kengaytma»</b> bo'limi → «Kalit olish». Kalit bir martalik, 24 soat amal qiladi.</p>
+    <details class="server" id="pwBox">
+      <summary>Login va parol bilan kirish</summary>
+      <label for="user">Login (panelga kiradigan)</label>
+      <input id="user" autocomplete="username">
+      <label for="pass">Parol</label>
+      <input id="pass" type="password" autocomplete="current-password">
+      <button id="btnPw" class="ghost">Login va parol bilan kirish</button>
+    </details>
     <button id="btnDemo" class="ghost" hidden>Demo shifokor sifatida kirish (parolsiz)</button>
     <p id="loginMsg" class="msg"></p>
     <details class="server">

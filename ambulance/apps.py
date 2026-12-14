@@ -1,0 +1,7 @@
+from django.apps import AppConfig
+
+
+class AmbulanceConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "ambulance"
+    verbose_name = "103 mobil ilova"

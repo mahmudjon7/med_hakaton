@@ -11,7 +11,8 @@ Og'ir ish serverda: ovoz → matn → tuzilgan yozuv (`/api/desktop/scribe`), "q
 
 1. `QabulAI.exe` ni oching. Birinchi ochilishda o'zi o'rnatiladi: ish stolida «Qabul AI» yorlig'i paydo bo'ladi
    (admin huquqi kerak emas). Windows «himoya qildi» desa: «Подробнее / More info» → «Выполнить / Run anyway».
-2. Panel login va parolingiz bilan kiring (hakamlar: «Demo shifokor sifatida kirish»).
+2. Paneldagi «🧩 Kengaytma» bo'limidan olingan **kirish kalitini** (QK-XXXX-XXXX) «Login» maydoniga yozing, parolni bo'sh
+   qoldiring → «Kirish». (Panel login va paroli bilan ham kirish mumkin.)
 3. **● Yozishni boshlash** → bemor bilan odatdagidek gaplashing → **■ Tugatish**. AI 10–60 soniyada yozuv tuzadi.
 4. DMED'da kerakli oynani (yangi ko'rik) oching, Qabul AI'da shu oynani tanlang → **Maydonlarni topish**.
 5. Ro'yxatni tekshiring (qiymatni ikki marta bosib o'zgartirish mumkin) → **Belgilanganlarni to'ldirish**.
@@ -19,7 +20,8 @@ Og'ir ish serverda: ovoz → matn → tuzilgan yozuv (`/api/desktop/scribe`), "q
 
 ## Brauzer kengaytmasi (desktopsiz ham ishlaydi)
 
-Edge yoki Chrome yon paneli — xuddi shu ish, faqat brauzer ichida. O'rnatish (hozircha do'konga chiqarilmagan):
+Edge yoki Chrome yon paneli — xuddi shu ish, faqat brauzer ichida. Eng oson yo'l: panel → «🧩 Kengaytma» → zip'ni yuklab
+olish (server manzili ichiga qo'yilgan) → kalit olish → kengaytmaga kalitni kiritish. Qo'lda o'rnatish:
 `edge://extensions` (yoki `chrome://extensions`) → «Developer mode» → «Load unpacked» → `extension` papkasi
 (desktop dastur uni `%LOCALAPPDATA%\Programs\QabulAI\kengaytma` ga o'zi chiqaradi; dasturdagi «Brauzer kengaytmasi»
 havolasi ham shu qadamlarni ko'rsatadi). Mikrofonga birinchi marta alohida sahifada ruxsat so'raladi.

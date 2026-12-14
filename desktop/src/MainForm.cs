@@ -130,10 +130,11 @@ namespace QabulDesktop
             AddLabel(loginPanel, "Qabul AI", y, 20f, FontStyle.Bold, Blue); y += S(46);
             AddLabel(loginPanel, "AI-kotib: qabul suhbatini yozadi va ochiq formani (DMED va boshqalar) o'zi to'ldiradi. " +
                                  "«Saqlash»ni faqat siz bosasiz.", y, 10f, FontStyle.Regular, Gray, S(48)); y += S(62);
-            AddLabel(loginPanel, "Login (panelga kiradigan)", y, 9.5f, FontStyle.Bold); y += S(22);
+            AddLabel(loginPanel, "Kirish kaliti (QK-…) yoki panel logini", y, 9.5f, FontStyle.Bold); y += S(22);
             tbUser = AddInput(loginPanel, y); y += S(38);
-            AddLabel(loginPanel, "Parol", y, 9.5f, FontStyle.Bold); y += S(22);
+            AddLabel(loginPanel, "Parol (kalit bilan kirsangiz — bo'sh qoldiring)", y, 9.5f, FontStyle.Bold); y += S(22);
             tbPass = AddInput(loginPanel, y, true); y += S(44);
+            tbUser.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && tbPass.Text.Length == 0 && IsKey(tbUser.Text)) { e.SuppressKeyPress = true; DoLogin(false); } };
             tbPass.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; DoLogin(false); } };
             btnLogin = AddButton(loginPanel, "Kirish", y, Blue, 42); y += S(54);
             btnLogin.Click += delegate { DoLogin(false); };
@@ -155,9 +156,11 @@ namespace QabulDesktop
             if (server.Length > 0 && server.StartsWith("http")) { api.BaseUrl = server.TrimEnd('/'); Settings.SaveServer(api.BaseUrl); }
             var body = new Dictionary<string, object> { { "client", "desktop " + Environment.MachineName } };
             if (demo) body["demo"] = true;
+            else if (tbPass.Text.Length == 0 && IsKey(tbUser.Text))
+                body["key"] = tbUser.Text.Trim();   // paneldagi «🧩 Kengaytma» bo'limidan olingan kalit
             else
             {
-                if (tbUser.Text.Trim().Length == 0 || tbPass.Text.Length == 0) { lblLoginStatus.Text = "Login va parolni kiriting."; return; }
+                if (tbUser.Text.Trim().Length == 0 || tbPass.Text.Length == 0) { lblLoginStatus.Text = "Kalitni yoki login va parolni kiriting."; return; }
                 body["username"] = tbUser.Text.Trim();
                 body["password"] = tbPass.Text;
             }
@@ -175,6 +178,14 @@ namespace QabulDesktop
                 tbPass.Text = "";
                 ShowWork(r);
             }, err => { lblLoginStatus.ForeColor = Red; lblLoginStatus.Text = err; });
+        }
+
+        static bool IsKey(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in (text ?? "").ToUpperInvariant()) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+            string t = sb.ToString();
+            return t.StartsWith("QK") && t.Length == 10;
         }
 
         void Startup()

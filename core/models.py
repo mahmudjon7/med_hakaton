@@ -10,8 +10,13 @@ from core.services.secure import EncryptedTextField
 class Clinic(models.Model):
     """Platforma mijozi — klinika. Har klinikaning o'z shifokorlari, boti, admini va obunasi bor."""
 
+    CLINIC, AMBULANCE = "clinic", "ambulance"
+    KIND_CHOICES = [(CLINIC, "klinika / shifoxona"), (AMBULANCE, "103 — tez tibbiy yordam stansiyasi")]
+
     name = models.CharField("nomi", max_length=150)
     slug = models.SlugField("qisqa nom (havola uchun)", max_length=50, unique=True)
+    # 103 stansiyasi: shifokorlari (brigadalar) telefondagi /103/ ilovasida chaqiruv kartasini ovozdan to'ldiradi
+    kind = models.CharField("turi", max_length=12, choices=KIND_CHOICES, default=CLINIC)
     address = models.CharField("manzil", max_length=250, blank=True)
     # Bosh sahifadagi AI bemorni eng yaqin klinikaga yo'naltiradi: masofa koordinata bo'yicha kodda hisoblanadi
     district = models.CharField("hudud (shahar, tuman)", max_length=120, blank=True)
@@ -204,6 +209,51 @@ class DoctorBotKey(models.Model):
         return self.used_at is None and self.expires_at > timezone.now()
 
 
+class ExtensionKey(models.Model):
+    """Brauzer kengaytmasi / desktop dasturga kirish kaliti («shaxsiy parol»).
+
+    Shifokor o'zi yoki klinika admini paneldan oladi va kengaytmaga kiritadi: kengaytma shu kalitdan shifokorni
+    taniydi va 30 kunlik token oladi. Kalit bir martalik va 24 soat amal qiladi (yangi kompyuter — yangi kalit).
+    """
+
+    TTL_HOURS = 24
+    ALPHABET = DoctorBotKey.ALPHABET
+
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="extension_keys")
+    code = models.CharField(max_length=20, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "kengaytma kaliti"
+        verbose_name_plural = "kengaytma kalitlari"
+
+    @staticmethod
+    def normalize(raw):
+        """Foydalanuvchi qanday yozsa ham (kichik harf, probel, tiresiz): "qk abcd efgh" -> "QK-ABCD-EFGH"."""
+        s = "".join(ch for ch in str(raw or "").upper() if ch.isalnum())
+        if s.startswith("QK"):
+            s = s[2:]
+        return f"QK-{s[:4]}-{s[4:8]}" if len(s) == 8 else ""
+
+    @classmethod
+    def issue(cls, doctor):
+        import secrets
+        cls.objects.filter(doctor=doctor, used_at__isnull=True).delete()  # eskisi bekor
+        while True:
+            body = "".join(secrets.choice(cls.ALPHABET) for _ in range(8))
+            code = f"QK-{body[:4]}-{body[4:]}"
+            if not cls.objects.filter(code=code).exists():
+                break
+        return cls.objects.create(doctor=doctor, code=code,
+                                  expires_at=timezone.now() + dt.timedelta(hours=cls.TTL_HOURS))
+
+    @property
+    def valid(self):
+        return self.used_at is None and self.expires_at > timezone.now()
+
+
 class DesktopToken(models.Model):
     """Desktop dastur yoki brauzer kengaytmasi uchun shifokor kirish tokeni (bazada faqat sha256 xeshi)."""
 
@@ -341,7 +391,7 @@ class VisitNote(models.Model):
     DRAFT, FINAL = "draft", "final"
     STATUS_CHOICES = [(DRAFT, "qoralama"), (FINAL, "tasdiqlangan")]
     SOURCE_CHOICES = [("audio", "ovoz"), ("text", "matn"), ("telegram", "Telegram bot (ovoz)"),
-                      ("desktop", "Desktop / brauzer kengaytmasi (ovoz)")]
+                      ("desktop", "Desktop / brauzer kengaytmasi (ovoz)"), ("103", "103 mobil ilova (ovoz)")]
     FIELDS = [
         ("complaint", "Shikoyatlar"),
         ("history", "Kasallik tarixi (anamnez)"),
@@ -492,3 +542,41 @@ class ScribeAudio(models.Model):
 
     def __str__(self):
         return f"Audio #{self.pk} ({self.clinic.slug})"
+
+
+class EmergencyCall(models.Model):
+    """103 chaqiruv kartasi: brigada shifokori telefonda ovoz yozadi -> AI tibbiy qismini to'ldiradi (VisitNote).
+
+    Natija (olib ketildi / joyida yordam ...) va manzilni shifokor tanlaydi; AI faqat taklif qiladi.
+    """
+
+    ON_SITE, HOSPITAL, REFUSED, FALSE_CALL, DIED = "on_site", "hospital", "refused", "false", "died"
+    OUTCOME_CHOICES = [(ON_SITE, "Joyida yordam ko'rsatildi"), (HOSPITAL, "Shifoxonaga olib ketildi"),
+                       (REFUSED, "Bemor rad etdi"), (FALSE_CALL, "Yolg'on / bekor chaqiruv"),
+                       (DIED, "Brigada kelguncha vafot etgan")]
+    URGENT, NORMAL = "urgent", "normal"
+    PRIORITY_CHOICES = [(URGENT, "shoshilinch"), (NORMAL, "kechiktirib bo'lmaydigan")]
+
+    doctor = models.ForeignKey(Doctor, on_delete=models.PROTECT, related_name="calls", verbose_name="brigada shifokori")
+    note = models.OneToOneField(VisitNote, on_delete=models.SET_NULL, null=True, blank=True, related_name="call",
+                                verbose_name="tibbiy qism (AI-kotib)")
+    address = models.CharField("chaqiruv manzili", max_length=300, blank=True)
+    reason = models.CharField("chaqiruv sababi", max_length=300, blank=True)
+    priority = models.CharField("shoshilinchlik", max_length=10, choices=PRIORITY_CHOICES, default=URGENT)
+    outcome = models.CharField("natija", max_length=12, choices=OUTCOME_CHOICES, blank=True)
+    hospital = models.CharField("qaysi shifoxonaga", max_length=200, blank=True)
+    received_at = models.DateTimeField("qabul qilindi", default=timezone.now)
+    closed_at = models.DateTimeField("yopildi", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "103 chaqiruvi"
+        verbose_name_plural = "103 chaqiruvlari"
+        ordering = ["-received_at"]
+
+    def __str__(self):
+        return f"Chaqiruv #{self.pk} — {self.address or 'manzilsiz'}"
+
+    @property
+    def closed(self):
+        return self.closed_at is not None

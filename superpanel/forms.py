@@ -53,7 +53,7 @@ class ClinicForm(forms.ModelForm):
 
     class Meta:
         model = Clinic
-        fields = ["name", "slug", "address", "district", "landmark", "phone", "monthly_price", "paid_until", "active",
+        fields = ["name", "slug", "kind", "address", "district", "landmark", "phone", "monthly_price", "paid_until", "active",
                   "telegram_bot_token", "store_audio", "notes"]
         widgets = {
             "paid_until": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -73,6 +73,10 @@ class ClinicForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk and self.instance.latitude is not None and not self.is_bound:
             self.initial["location"] = f"{self.instance.latitude:.6f}, {self.instance.longitude:.6f}"
+        self.fields["kind"].required = False   # yuborilmasa — oldingi qiymat (yangi bo'lsa oddiy klinika)
+
+    def clean_kind(self):
+        return self.cleaned_data.get("kind") or self.instance.kind or Clinic.CLINIC
 
     def clean_slug(self):
         from core.middleware import RESERVED_SUBDOMAINS

@@ -1,0 +1,25 @@
+{% extends "ambulance/base.html" %}
+{% block title %}Kirish{% endblock %}
+{% block content %}
+<div class="card" style="margin-top:10px">
+  <h2 style="margin:0 0 4px; font-size:21px">103 brigada ilovasi</h2>
+  <p class="muted small" style="margin:0 0 6px">Chaqiruvda gapiring — AI chaqiruv kartasining tibbiy qismini to'ldiradi. Natija va yopishni o'zingiz tanlaysiz.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    <label for="key">Kirish kaliti (paneldan)</label>
+    <input id="key" name="key" placeholder="QK-XXXX-XXXX" autocomplete="off" autocapitalize="characters"
+           style="font:700 20px ui-monospace,monospace; letter-spacing:.06em; text-align:center; text-transform:uppercase">
+    <div style="height:12px"></div>
+    <button class="btn red">Kirish</button>
+  </form>
+  <details style="margin-top:14px">
+    <summary class="muted small">Login va parol bilan kirish</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+      <label>Login</label><input name="username" autocomplete="username" autocapitalize="none">
+      <label>Parol</label><input name="password" type="password" autocomplete="current-password">
+      <div style="height:12px"></div><button class="btn">Kirish</button>
+    </form>
+  </details>
+</div>
+<p class="muted small" style="text-align:center">Telefonda: brauzer menyusi → «Bosh ekranga qo'shish» — ilova kabi ochiladi.</p>
+{% endblock %}

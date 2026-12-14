@@ -43,3 +43,4 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .notes-row .ghost { width: auto; padding: 6px 10px; background: #fff; border: 1px solid var(--line); border-radius: 6px; color: #1f2328; cursor: pointer; font-size: 12.5px; }
 h2 .state { float: right; font-size: 12px; font-weight: 700; color: var(--gray); }
 h2 .state.ok { color: var(--green); }
+.keyin { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; text-align: center; }

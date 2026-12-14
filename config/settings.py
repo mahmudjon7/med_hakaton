@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "core",
     "panel",
+    "ambulance",
     "superpanel",
     "public",
 ]

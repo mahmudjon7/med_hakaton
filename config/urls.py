@@ -12,6 +12,7 @@ urlpatterns = [
     path("admin/", admin_entry, name="admin_entry"),
     path("admin/<path:rest>", admin_entry),
     path("panel/", include("panel.urls")),
+    path("103/", include("ambulance.urls")),
     path("super/", include("superpanel.urls")),
     path("", include("core.urls")),
     path("", include("public.urls")),

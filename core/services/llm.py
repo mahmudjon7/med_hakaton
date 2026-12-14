@@ -214,6 +214,15 @@ class GeminiLLM:
         _, client, model = attempts[-1]
         return self._generate_one(client, model, contents, config, last=True)
 
+    def write(self, system, prompt, temperature=0.4):
+        """Oddiy matn (kunlik hisobot va h.k.): tool'larsiz bitta javob."""
+        config = types.GenerateContentConfig(system_instruction=system, temperature=temperature)
+        resp = self._with_fallback([prompt], config)
+        text = (resp.text or "").strip()
+        if not text:
+            raise LLMError("AI bo'sh javob qaytardi")
+        return text
+
     def scribe(self, audio_bytes=None, mime_type="audio/wav", transcript=None, style=""):
         """AI-kotib: qabul suhbati (audio yoki matn) -> {"transcript", "complaint", ..., "next_visit"}.
 

@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from core.bot_api import AUDIO_MAX_BYTES, TG_AUDIO
-from core.models import ClinicStaff, DesktopToken, VisitNote
+from core.models import ClinicStaff, DesktopToken, ExtensionKey, VisitNote
 from core.services.audio_level import QUIET_GAIN, normalize_wav
 from core.services.audio_store import save_audio
 from core.services.field_map import build_plan
@@ -88,6 +88,18 @@ def login(request):
         if not demo_healthy("shifokor"):
             call_command("prepare_demo", owner=True, stdout=io.StringIO())
         user = get_user_model().objects.filter(username=DEMO_USERS["shifokor"], is_active=True).first()
+    elif data.get("key") is not None:
+        # Paneldan olingan kengaytma kaliti ("shaxsiy parol"): kalitdan shifokor taniladi, kalit ishlatiladi
+        code = ExtensionKey.normalize(data.get("key"))
+        key = ExtensionKey.objects.filter(code=code).select_related("doctor").first() if code else None
+        if key is None or not key.valid:
+            return _error("Kalit noto'g'ri yoki muddati o'tgan. Paneldan yangi kalit oling.", 401)
+        staff = ClinicStaff.objects.filter(doctor=key.doctor).select_related("user").first()
+        if staff is None or not staff.user.is_active:
+            return _error("Bu shifokorga panel akkaunti ochilmagan. Klinika admini «Kirish» bo'limida ochadi.", 403)
+        key.used_at = timezone.now()
+        key.save(update_fields=["used_at"])
+        user = staff.user
     else:
         username = str(data.get("username") or "").strip()[:150]
         password = str(data.get("password") or "")[:200]
@@ -230,7 +242,7 @@ def note_save(request, pk):
     return JsonResponse({"ok": True, "note_id": note.pk})
 
 
-SOURCE_SHORT = {"telegram": "Telegram", "desktop": "Dastur", "audio": "Panel", "text": "Panel"}
+SOURCE_SHORT = {"telegram": "Telegram", "desktop": "Dastur", "audio": "Panel", "text": "Panel", "103": "103"}
 
 
 @require_GET

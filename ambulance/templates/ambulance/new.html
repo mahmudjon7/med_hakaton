@@ -1,0 +1,17 @@
+{% extends "ambulance/base.html" %}
+{% block title %}Yangi chaqiruv{% endblock %}
+{% block back %}<a href="{% url 'ambulance:home' %}">←</a>{% endblock %}
+{% block head %}Yangi chaqiruv{% endblock %}
+{% block content %}
+<form class="card" method="post">{% csrf_token %}
+  <label for="address">Manzil</label>
+  <input id="address" name="address" placeholder="Tuman, ko'cha, uy, xonadon" autocomplete="street-address">
+  <label for="reason">Chaqiruv sababi (dispetcherdan)</label>
+  <input id="reason" name="reason" placeholder="Masalan: ko'krakda og'riq, 58 yosh">
+  <label>Shoshilinchlik</label>
+  <select name="priority">{% for v, l in priorities %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+  <div style="height:16px"></div>
+  <button class="btn red big">Boshlash →</button>
+  <p class="muted small" style="margin:10px 0 0">Bo'sh qoldirsangiz ham bo'ladi — keyin ovozdan yoki qo'lda to'ldirasiz.</p>
+</form>
+{% endblock %}

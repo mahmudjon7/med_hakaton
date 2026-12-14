@@ -144,3 +144,21 @@ def test_quiet_wav_is_normalized(client, env, monkeypatch):  # noqa: F811
     assert r.status_code == 200
     assert seen["audio"] != quiet                                     # AI'ga kuchaytirilgani ketdi
     assert "Mikrofon juda past" in r.json()["checks"][0]
+
+
+def test_extension_key_login(client, env):  # noqa: F811
+    from core.models import ExtensionKey
+    _account(env["doc"], "dr_k")
+    key = ExtensionKey.issue(env["doc"])
+    assert key.code.startswith("QK-") and len(key.code) == 12
+    bad = client.post("/api/desktop/login", json.dumps({"key": "QK-AAAA-AAAA"}), content_type="application/json")
+    assert bad.status_code == 401
+    # foydalanuvchi kichik harf va tiresiz yozsa ham taniladi
+    typed = key.code.lower().replace("-", " ")
+    r = client.post("/api/desktop/login", json.dumps({"key": typed, "client": "chrome"}),
+                    content_type="application/json")
+    assert r.status_code == 200 and r.json()["doctor"] == env["doc"].full_name
+    assert client.get("/api/desktop/me", **_bearer(r.json()["token"])).status_code == 200
+    again = client.post("/api/desktop/login", json.dumps({"key": key.code}), content_type="application/json")
+    assert again.status_code == 401                                   # bir martalik
+    assert ExtensionKey.normalize("qk-abcd-efgh") == "QK-ABCD-EFGH" and ExtensionKey.normalize("123") == ""

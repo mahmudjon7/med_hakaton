@@ -1,0 +1,69 @@
+{% extends "panel/base.html" %}
+{% block title %}Brauzer kengaytmasi{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>🧩 DMED uchun Chrome kengaytmasi</h1>
+    <p class="sub">Shifokor qabulni yozadi — AI ochiq DMED ko'rik sahifasidagi maydonlarni to'ldiradi. «Saqlash»ni faqat shifokor bosadi.</p>
+  </div>
+</div>
+
+{% if shown %}
+<div class="card" id="kalit" style="border-color:#9fd3c7; background:var(--accent-soft); margin-bottom:16px">
+  <div class="muted" style="font-size:13px">{{ shown.name }} — kirish kaliti ({{ shown.expires }} gacha, bir martalik):</div>
+  <div class="row" style="margin:6px 0 4px">
+    <code id="code" style="font-size:30px; font-weight:800; letter-spacing:.08em">{{ shown.code }}</code>
+    <button class="btn sm" type="button" onclick="navigator.clipboard.writeText('{{ shown.code }}'); this.textContent='✓ Nusxalandi'">Nusxalash</button>
+  </div>
+  <p class="muted" style="margin:0; font-size:13.5px">Kengaytmani oching → «Kirish kaliti» maydoniga shu kalitni yozing → «Kirish». Kalit faqat bir marta ko'rsatiladi.</p>
+</div>
+{% endif %}
+
+<div class="ext-grid">
+  <div class="card">
+    <h2 class="h2">1. O'rnatish (bir marta, 1 daqiqa)</h2>
+    <ol class="steps">
+      <li><a class="btn primary" href="{% url 'panel:extension_zip' %}">⬇ Kengaytmani yuklab olish (.zip)</a></li>
+      <li>Zip faylni oching (o'ng tugma → «Извлечь все / Extract all»).</li>
+      <li>Chrome manzil satriga <code>chrome://extensions</code> yozing → o'ng tepada <b>«Developer mode»</b> ni yoqing.</li>
+      <li><b>«Load unpacked»</b> → ochilgan <code>qabul-ai-kengaytma</code> papkasini tanlang.</li>
+      <li>Chrome'dagi 🧩 belgisidan «Qabul AI» ni mahkamlang (📌) — bosilganda yon panel ochiladi.</li>
+    </ol>
+    <p class="muted small-n">Server manzili zip ichiga qo'yilgan: <code>{{ server }}</code> — hech narsa sozlash shart emas.</p>
+  </div>
+
+  <div class="card">
+    <h2 class="h2">2. Kirish kaliti</h2>
+    <p class="muted small-n">Kengaytma shifokorni shu kalitdan taniydi. Kalit {{ ttl }} soat amal qiladi va bir marta ishlatiladi;
+      kengaytma keyin 30 kun eslab qoladi. Boshqa kompyuter — yangi kalit.</p>
+    {% if request.doctor %}
+      <form method="post" action="{% url 'panel:extension_key' request.doctor.pk %}">{% csrf_token %}
+        <button class="btn primary">🔑 Kalit olish</button></form>
+    {% else %}
+      {% if doctors %}
+      <table>
+        {% for d in doctors %}
+        <tr><td>{{ d.full_name }}<br><span class="muted" style="font-size:13px">{{ d.specialty.name }}</span></td>
+          <td style="text-align:right"><form class="inline" method="post" action="{% url 'panel:extension_key' d.pk %}">{% csrf_token %}
+            <button class="btn sm primary">🔑 Kalit olish</button></form></td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<div class="empty">Faol shifokor yo'q.</div>{% endif %}
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="h2">Chrome yo'qmi? Desktop dastur</h2>
+    <p class="muted small-n">Kengaytma faqat Chrome (va Edge) da ishlaydi. Boshqa brauzer yoki DMED'ning kompyuter dasturi uchun
+      <b>Qabul AI desktop</b> dasturi bor: u ochiq oynadagi maydonlarni o'zi topadi va to'ldiradi. Kirish — xuddi shu kalit bilan
+      (yoki panel login/paroli). Dasturni klinika administratori o'rnatadi.</p>
+  </div>
+</div>
+<style>
+  .ext-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .h2 { font-size:17px; margin:0 0 10px; }
+  .steps { margin:0; padding-left:20px; display:grid; gap:8px; }
+  .small-n { font-size:13.5px; margin:10px 0; }
+  .ext-grid td { padding:8px 4px; }
+</style>
+{% endblock %}

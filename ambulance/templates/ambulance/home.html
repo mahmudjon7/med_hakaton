@@ -1,0 +1,28 @@
+{% extends "ambulance/base.html" %}
+{% block title %}Chaqiruvlar{% endblock %}
+{% block content %}
+{% if request.doctor %}
+<a class="btn red big" href="{% url 'ambulance:new' %}">➕ Yangi chaqiruv</a>
+<p class="muted small" style="margin:8px 2px 14px">{{ request.doctor.full_name }} · bugun {{ today_count }} ta chaqiruv</p>
+{% else %}
+<p class="muted small" style="margin:0 2px 14px">{{ request.staff.clinic.name }} — stansiya admini (faqat ko'rish) · bugun {{ today_count }} ta</p>
+{% endif %}
+
+<h3 style="margin:6px 2px 8px; font-size:15px">Ochiq ({{ open_calls|length }})</h3>
+{% for c in open_calls %}
+<a class="card call" href="{% url 'ambulance:detail' c.pk %}">
+  <div style="display:flex; justify-content:space-between; gap:8px"><b>{{ c.address|default:"Manzil yozilmagan" }}</b>
+    <span class="pill {% if c.priority == 'urgent' %}u{% else %}n{% endif %}">{{ c.get_priority_display }}</span></div>
+  <div class="muted small">{{ c.received_at|date:"H:i" }} · {{ c.reason|default:"sababi yozilmagan"|truncatechars:70 }}{% if not request.doctor %} · {{ c.doctor.full_name }}{% endif %}</div>
+  <div class="small" style="margin-top:4px">{% if c.note_id %}✓ AI karta tuzdi — tekshiring va yoping{% else %}🎙 Hali ovoz yozilmagan{% endif %}</div>
+</a>
+{% empty %}<div class="card muted small" style="text-align:center">Ochiq chaqiruv yo'q.</div>{% endfor %}
+
+<h3 style="margin:16px 2px 8px; font-size:15px">Yopilgan (bugun va kecha)</h3>
+{% for c in done %}
+<a class="card call" href="{% url 'ambulance:detail' c.pk %}">
+  <div style="display:flex; justify-content:space-between; gap:8px"><b>{{ c.address|default:"Manzil yozilmagan" }}</b><span class="pill ok">{{ c.closed_at|date:"H:i" }}</span></div>
+  <div class="muted small">{{ c.get_outcome_display }}{% if c.hospital %} → {{ c.hospital }}{% endif %}{% if not request.doctor %} · {{ c.doctor.full_name }}{% endif %}</div>
+</a>
+{% empty %}<div class="card muted small" style="text-align:center">Hali yo'q.</div>{% endfor %}
+{% endblock %}

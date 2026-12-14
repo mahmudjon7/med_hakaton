@@ -1,0 +1,90 @@
+{% extends "panel/base.html" %}
+{% block title %}AI kunlik hisobot{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>🤖 Kunlik hisobot</h1>
+    <p class="sub">{% if request.doctor %}{{ request.doctor.full_name }}{% else %}{{ request.clinic.name }} — butun klinika{% endif %} · {{ facts.kun }}</p>
+  </div>
+  <form class="row" method="get">
+    <a class="btn sm" href="?kun={{ prev|date:'Y-m-d' }}">← {{ prev|date:"d.m" }}</a>
+    <input type="date" name="kun" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" onchange="this.form.submit()">
+    {% if next %}<a class="btn sm" href="?kun={{ next|date:'Y-m-d' }}">{{ next|date:"d.m" }} →</a>{% endif %}
+  </form>
+</div>
+
+<div class="card daily-say">
+  <div class="row" style="justify-content:space-between; margin-bottom:8px">
+    <span class="muted" style="font-size:13px">{% if by_ai %}AI aytadi ({{ provider }}) · raqamlar bazadan{% else %}AI hozir javob bermadi — hisobot bazadagi raqamlardan{% endif %}</span>
+    <div class="row">
+      <button class="btn primary" type="button" id="say">🔊 Ovoz chiqarib o'qish</button>
+      <button class="btn" type="button" id="stop" hidden>■ To'xtatish</button>
+    </div>
+  </div>
+  <p id="text" class="say-text">{{ text }}</p>
+</div>
+
+<div class="stats" style="margin-top:16px">
+  {% if facts.chaqiruvlar is not None %}
+  <div class="card stat"><div class="n">{{ facts.chaqiruvlar }}</div><div class="l">chaqiruv</div></div>
+  <div class="card stat"><div class="n">{{ facts.shifoxonaga_olib_ketilgan }}</div><div class="l">shifoxonaga olib ketildi</div></div>
+  <div class="card stat"><div class="n">{{ facts.yopilmagan_chaqiruvlar }}</div><div class="l">yopilmagan</div></div>
+  {% else %}
+  <div class="card stat"><div class="n">{{ facts.qabulga_yozilganlar }}</div><div class="l">qabulga yozilgan</div></div>
+  <div class="card stat"><div class="n">{{ facts.yozuvi_tuzilgan_qabullar }}</div><div class="l">yozuvi tuzilgan qabul</div></div>
+  <div class="card stat"><div class="n">{{ facts.ertaga_yozilganlar }}</div><div class="l">ertaga yozilgan</div></div>
+  {% endif %}
+  <div class="card stat"><div class="n">{{ facts.ai_kotib_yozuvlari }}</div><div class="l">AI-kotib yozuvi</div></div>
+  <div class="card stat"><div class="n">{{ facts.tasdiqlanmagan_qoralama|add:facts.oldingi_kunlardan_qolgan_qoralama }}</div><div class="l">tekshirilmagan qoralama</div></div>
+</div>
+
+<div class="card" style="margin-top:4px">
+  <h2 style="font-size:16px; margin:0 0 8px">AI'dan so'rang</h2>
+  <form id="ask" class="row" style="flex-wrap:nowrap">
+    {% csrf_token %}<input type="hidden" name="kun" value="{{ day|date:'Y-m-d' }}">
+    <input name="q" id="q" maxlength="300" placeholder="Masalan: nechta qoralama qoldi?" style="flex:1; min-width:0; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px">
+    <button class="btn primary">So'rash</button>
+  </form>
+  <p id="answer" class="say-text" style="margin:10px 0 0" hidden></p>
+  <p class="muted" style="font-size:12.5px; margin:10px 0 0">AI faqat shu kunning raqamlaridan javob beradi: tashxis qo'ymaydi, davolash bo'yicha maslahat bermaydi.</p>
+</div>
+<style>
+  .say-text { font-size:17px; line-height:1.6; margin:0; white-space:pre-wrap; }
+  .daily-say { border-color:#9fd3c7; background:linear-gradient(#fff,#f5fbf9); }
+  @media (max-width:700px) { .say-text { font-size:16px; } .daily-say .row { width:100%; } .daily-say .btn { flex:1; justify-content:center; } }
+</style>
+<script>
+(function () {
+  const synth = window.speechSynthesis, say = document.getElementById("say"), stop = document.getElementById("stop");
+  if (!synth) { say.hidden = true; return; }
+  function voice() {
+    const vs = synth.getVoices();
+    return vs.find(v => /^uz/i.test(v.lang)) || vs.find(v => /^tr/i.test(v.lang)) || null;
+  }
+  function speak(text) {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "uz-UZ"; }
+    u.rate = 0.95;
+    u.onend = u.onerror = () => { stop.hidden = true; say.hidden = false; };
+    stop.hidden = false; say.hidden = true;
+    synth.speak(u);
+  }
+  say.onclick = () => speak(document.getElementById("text").textContent);
+  stop.onclick = () => { synth.cancel(); stop.hidden = true; say.hidden = false; };
+  const form = document.getElementById("ask"), ans = document.getElementById("answer");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button"); btn.disabled = true;
+    ans.hidden = false; ans.textContent = "AI o'ylamoqda…";
+    try {
+      const r = await fetch("{% url 'panel:daily_ask' %}", { method: "POST", body: new FormData(form) });
+      const d = await r.json();
+      ans.textContent = d.answer || d.error || "Xato";
+      if (d.answer) speak(d.answer);
+    } catch (err) { ans.textContent = "Server bilan aloqa yo'q."; }
+    finally { btn.disabled = false; }
+  };
+})();
+</script>
+{% endblock %}
