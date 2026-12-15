@@ -158,13 +158,13 @@ const r5 = [h5,
 s.addTable(r5, { x: 0.6, y: 3.05, w: 12.1, colW: [3.7, 2.8, 2.8, 2.8], fontSize: 16, color: C.text1, rowH: 0.5, valign: "middle",
   border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "clinic table" });
 card(s, 0.6, 4.75, 12.1, 1.35, "share", C.accent1);
-T(s, "Qabul AI tushumi (bitta shifoxonadan)", { x: 0.9, y: 4.9, w: 4.6, h: 1.0, fontSize: 18, bold: true, color: C.background1, valign: "middle" });
-[["844,8 mln so'm", "yiliga"], ["70,4 mln so'm", "oyiga"], ["7,04 mln so'm", "1 shifokordan / oy"]].forEach(([v, l], i) => {
+T(s, "Qabul AI obunasi (bitta shifoxonadan)", { x: 0.9, y: 4.9, w: 4.6, h: 1.0, fontSize: 18, bold: true, color: C.background1, valign: "middle" });
+[["30 mln so'm", "yiliga"], ["2,5 mln so'm", "oyiga"], ["250 000 so'm", "1 shifokordan / oy"]].forEach(([v, l], i) => {
   const x = 5.6 + i * 2.35;
   T(s, v, { x, y: 4.9, w: 2.3, h: 0.6, fontSize: 22, bold: true, color: C.background1, fontFace: "Cambria" });
   T(s, l, { x, y: 5.5, w: 2.3, h: 0.4, fontSize: 13, color: C.accent6 });
 });
-T(s, "Hisob: 20 bemor × 40 000 so'm × 22 kun × 12 oy. Raqamlar faraz, sinov oyida tekshiriladi.",
+T(s, "Shifoxona tushumi: 20 bemor × 40 000 so'm × 22 kun × 12 oy. Obuna: 10 shifokor × 250 000 so'm × 12 oy — tushumning ≈ 1,4 % i. Raqamlar faraz, sinov oyida tekshiriladi.",
   { x: 0.6, y: 6.25, w: 12.1, h: 0.35, fontSize: 12, color: C.accent5 });
 T(s, "Manba: jamoa hisobi; shifoxonadagi o'rtacha shifokor soni — stat.uz (≈ 10 shifokor / muassasa)", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
