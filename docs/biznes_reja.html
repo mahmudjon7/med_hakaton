@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>Qabul AI — biznes reja</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #1b1f24; font-size: 10.5pt; line-height: 1.45; }
+h1 { font-size: 21pt; margin: 0 0 2px; color: #0b5cad; }
+.sub { color: #5b6470; margin: 0 0 14px; }
+h2 { font-size: 13pt; color: #0b5cad; border-bottom: 2px solid #dbe7f5; padding-bottom: 3px; margin: 18px 0 8px; page-break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; page-break-inside: avoid; }
+th, td { border: 1px solid #d5dbe3; padding: 5px 7px; text-align: left; vertical-align: top; }
+th { background: #eef4fb; font-weight: 600; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.note { background: #fff8e6; border-left: 4px solid #e0a100; padding: 7px 10px; margin: 8px 0; }
+.ok { background: #eaf7ef; border-left: 4px solid #1f8a4c; padding: 7px 10px; margin: 8px 0; }
+.tag { font-size: 8.5pt; color: #fff; background: #8a94a3; border-radius: 3px; padding: 0 4px; }
+.tag.m { background: #1f8a4c; } .tag.t { background: #c07a00; } .tag.q { background: #0b5cad; }
+ul { margin: 4px 0 6px 18px; padding: 0; } li { margin: 2px 0; }
+.src { font-size: 8.5pt; color: #5b6470; } .src a { color: #0b5cad; }
+.kpi { display: flex; gap: 8px; margin: 8px 0; } .kpi div { flex: 1; border: 1px solid #d5dbe3; border-radius: 6px; padding: 7px; }
+.kpi b { display: block; font-size: 14pt; color: #0b5cad; }
+</style></head><body>
+
+<h1>Qabul AI — biznes reja</h1>
+<p class="sub">Shifokorning AI-kotibi: qabul suhbatini eshitadi va DMED formasini to'ldiradi · ByteForce Team · 2026-yil dekabr</p>
+
+<p><span class="tag m">MANBA</span> — tashqi manbadan olingan raqam (oxirida ro'yxat).
+<span class="tag t">TAXMIN</span> — bizning hisob-kitobimiz; birinchi qabullardan keyin super paneldagi «Biznes» sahifasida o'lchanadi.
+<span class="tag q">QAROR</span> — biz tanlagan qiymat.</p>
+
+<h2>1. Muammo va yechim</h2>
+<ul>
+  <li><b>Muammo:</b> shifokor qabul vaqtining katta qismini DMED formasini qo'lda to'ldirishga sarflaydi.</li>
+  <li><b>Yechim:</b> AI suhbatni yozib oladi, formani to'ldiradi; shifokor faqat tekshiradi va «Saqlash»ni o'zi bosadi.
+    Suhbatda aytilmagan narsa yozilmaydi, doza suhbatdagi raqam bilan solishtiriladi.</li>
+  <li><b>Isbot:</b> 4 ta klinika vakili bilan suhbat o'tkazildi — sinovga ham, oylik to'lovga ham tayyor.</li>
+</ul>
+
+<h2>2. Mahsulot</h2>
+<table>
+<tr><th>Qism</th><th>Kim uchun</th><th>Texnologiya</th></tr>
+<tr><td>Chrome kengaytmasi (DMED ustida)</td><td>Kompyuterdagi shifokor</td><td>JavaScript</td></tr>
+<tr><td>Windows dasturi <code>QabulAI.exe</code></td><td>Chrome'siz kompyuterlar</td><td>C# (.NET)</td></tr>
+<tr><td>Mobil ilova (panel QR kodi orqali o'rnatiladi)</td><td>Telefondagi shifokor</td><td>PWA (HTML/CSS/JS)</td></tr>
+<tr><td>103 ilovasi</td><td>Tez yordam brigadasi</td><td>PWA</td></tr>
+<tr><td>Shifokor / admin paneli, AI kunlik hisobot</td><td>Shifokor, klinika admini</td><td>Python — Django</td></tr>
+<tr><td>Markaziy backend va baza, super panel</td><td>Biz (hamma klinika bitta serverda)</td><td>Python — Django</td></tr>
+<tr><td>AI</td><td>—</td><td>Google Gemini API → keyin o'z modelimiz</td></tr>
+</table>
+
+<h2>3. Biznes model</h2>
+<ul>
+  <li><b>Mijoz va to'lovchi:</b> xususiy klinikalar va poliklinikalar, keyin 103 stansiyalari.</li>
+  <li><b>Model:</b> SaaS — <b>1 oy bepul sinov</b>, keyin <b>oylik obuna, shifokor boshiga</b> <span class="tag q">QAROR</span>.</li>
+  <li><b>Taklif narxi:</b> 250 000 so'm / shifokor / oy <span class="tag q">QAROR</span> (yakuniy narx o'lchangan xarajatdan keyin tasdiqlanadi).</li>
+</ul>
+
+<h2>4. Xarajat: AI (Gemini 3.5 Flash-Lite, pullik API)</h2>
+<table>
+<tr><th>Ko'rsatkich</th><th class="n">Qiymat</th><th></th></tr>
+<tr><td>Kirish narxi (matn va audio), 1 mln token</td><td class="n">$0.30</td><td><span class="tag m">MANBA</span> [1][2]</td></tr>
+<tr><td>Chiqish narxi, 1 mln token</td><td class="n">$2.50</td><td><span class="tag m">MANBA</span> [3]</td></tr>
+<tr><td>1 qabul davomiyligi</td><td class="n">11 daqiqa</td><td><span class="tag t">TAXMIN</span> jamoa o'lchovi</td></tr>
+<tr><td>1 qabul AI narxi</td><td class="n">≈ $0.018</td><td><span class="tag t">TAXMIN</span></td></tr>
+</table>
+<table>
+<tr><th>Shifokorlar</th><th class="n">Kuniga qabul</th><th class="n">Oyiga qabul (24 kun)</th><th class="n">AI xarajati / oy</th></tr>
+<tr><td>10</td><td class="n">20</td><td class="n">4 800</td><td class="n">≈ $86</td></tr>
+<tr><td>10</td><td class="n">30</td><td class="n">7 200</td><td class="n">≈ $130</td></tr>
+<tr><td>20</td><td class="n">20</td><td class="n">9 600</td><td class="n">≈ $173</td></tr>
+<tr><td>20</td><td class="n">30</td><td class="n">14 400</td><td class="n">≈ $259</td></tr>
+</table>
+<p>1 shifokorga AI xarajati: <b>≈ $9–13 / oy</b> <span class="tag t">TAXMIN</span>.
+Jim joylar AI'ga yuborilmaydi (dasturda qilingan), shuning uchun haqiqiy xarajat bundan past chiqishi mumkin.
+To'liq transkripsiyani AI'dan qaytarmasak — taxminan yarmiga tushadi.</p>
+<div class="note"><b>Gemini Plus</b> (ilova obunasi) API'ga yaramaydi. <b>Bepul API</b>da Google ma'lumotdan foydalanishi mumkin —
+bemor ma'lumoti uchun faqat pullik API. Bepul tarif limiti: Flash-Lite uchun kuniga 500 so'rov [4].</div>
+
+<h2>5. Birlik iqtisodiyoti (1 shifokor, oyiga)</h2>
+<div class="kpi">
+  <div>Tushum<b>250 000 so'm</b><span class="tag q">QAROR</span></div>
+  <div>AI xarajati<b>≈ 113–164 ming</b><span class="tag t">TAXMIN</span> ($9–13 × 12 600)</div>
+  <div>Yalpi foyda<b>≈ 86–137 ming</b>≈ 35–55 %</div>
+</div>
+<p>Misol: 10 shifokorli klinika → 2,5 mln so'm/oy tushum. 1 oy bepul sinov bizga ≈ $86–130 turadi.
+Dollar kursi 12 600 so'm deb olingan <span class="tag t">TAXMIN</span>.</p>
+
+<h2>6. O'z modelimiz: qancha audio kerak va shungacha qancha sarflaymiz</h2>
+<p><b>Nima o'qitiladi:</b> Whisper (ovoz → matn). Noldan emas: o'zbek tilida <b>753 soat</b> inson yozgan nutqda o'qitilgan
+ochiq Whisper-medium modeli bor (WER 7–14 % turli testlarda) [5]. Biz unga faqat <b>tibbiy qabul</b> nutqini o'rgatamiz.</p>
+<table>
+<tr><th>Ma'lum natijalar</th><th>Audio</th><th>Natija</th><th></th></tr>
+<tr><td>Whisper-small, tibbiy nutqqa moslash</td><td class="n">8,5 soat</td><td>xato (WER) 63 % → 32 %</td><td><span class="tag m">MANBA</span> [6]</td></tr>
+<tr><td>Whisper-small, o'zbek tili (USC)</td><td class="n">25 soat</td><td>WER 33,9 %</td><td><span class="tag m">MANBA</span> [7]</td></tr>
+<tr><td>Whisper-medium, o'zbek tili</td><td class="n">753 soat</td><td>WER 7,4–14,1 %</td><td><span class="tag m">MANBA</span> [5]</td></tr>
+<tr><td>Whisper large-v3-turbo, koreys tibbiy</td><td class="n">≈ 1 300 soat</td><td>bemor nutqi: 22,9 % → 22,4 % (kichik foyda)</td><td><span class="tag m">MANBA</span> [8]</td></tr>
+</table>
+<p>Xulosa: katta foyda birinchi <b>o'nlab soatlarda</b>, 1 000+ soatda foyda kichrayadi [6][8].</p>
+
+<table>
+<tr><th>Bosqich <span class="tag q">QAROR</span></th><th class="n">Audio</th><th class="n">Qabullar (11 daq)</th><th class="n">10 shifokorda (200 qabul/kun)</th><th class="n">Gemini sarfi shungacha</th></tr>
+<tr><td>1. Birinchi sinov o'qitish</td><td class="n">10 soat</td><td class="n">55</td><td class="n">&lt; 1 kun</td><td class="n">≈ $1</td></tr>
+<tr><td>2. Ishchi model</td><td class="n">50 soat</td><td class="n">273</td><td class="n">≈ 1,5 kun</td><td class="n">≈ $5</td></tr>
+<tr><td>3. Mustahkam model</td><td class="n">100 soat</td><td class="n">546</td><td class="n">≈ 3 kun</td><td class="n">≈ $10</td></tr>
+<tr><td>4. Mavjud o'zbek modeli hajmi</td><td class="n">753 soat</td><td class="n">4 108</td><td class="n">≈ 21 kun (1 oy)</td><td class="n">≈ $74</td></tr>
+</table>
+<div class="note"><b>Asosiy shart — audio emas, to'g'ri matn.</b> O'qitish uchun har bir audioning tekshirilgan matni kerak.
+Audio faqat klinika roziligi bilan saqlanadi (dasturda bor, shifrlangan). Shifokor tuzatgan transkripsiya
+(«transcript_fixed») — o'qitish uchun eng ishonchli ma'lumot. Qancha qabul tuzatiladi — sinov oyida o'lchanadi.</div>
+
+<table>
+<tr><th>O'qitish va ishlatish xarajati</th><th class="n">Qiymat</th><th></th></tr>
+<tr><td>GPU ijarasi (A100 80 GB, RunPod)</td><td class="n">$1,19–1,59 / soat</td><td><span class="tag m">MANBA</span> [9]</td></tr>
+<tr><td>Bir o'qitish (10–20 GPU-soat)</td><td class="n">≈ $12–32</td><td><span class="tag t">TAXMIN</span></td></tr>
+<tr><td>Doimiy ishlatish uchun GPU server (24 GB)</td><td class="n">≈ $200–400 / oy</td><td><span class="tag t">TAXMIN</span></td></tr>
+</table>
+<div class="ok"><b>Jami: 100 soatgacha yetish uchun ≈ $10 Gemini + ≈ $12–32 o'qitish.</b>
+Ammo doimiy GPU server ($200–400/oy) 10–20 shifokorda Gemini'dan ($86–259/oy) qimmat.
+Shuning uchun: ma'lumotni hozirdan yig'amiz va modelni tayyorlab qo'yamiz; <b>o'tish — 50+ shifokorda</b> yoki o'z GPU bilan.
+O'tish kodni o'zgartirmaydi: <code>.env</code> da <code>AI_PROVIDER=local</code>.</div>
+
+<h2>7. Reja</h2>
+<table>
+<tr><th>Bosqich</th><th>Nima</th><th>Natija</th></tr>
+<tr><td>1-oy</td><td>4 klinikada bepul sinov, Gemini</td><td>haqiqiy xarajat va vaqt tejash o'lchanadi; 100+ soat audio</td></tr>
+<tr><td>2-oy</td><td>To'lovga o'tish, birinchi Whisper o'qitish</td><td>birinchi tushum; o'z modeli Gemini bilan solishtiriladi</td></tr>
+<tr><td>3–6-oy</td><td>Yangi klinikalar, 103 stansiyalari</td><td>50+ shifokor → o'z modelga o'tish hisobi</td></tr>
+</table>
+
+<h2>8. Xavflar</h2>
+<ul>
+  <li><b>Doza xatosi</b> — shifokor har doim tekshiradi; suhbatda yo'q raqam qizil bilan belgilanadi; dastur o'zi saqlamaydi.</li>
+  <li><b>Bemor ma'lumoti</b> — faqat pullik API; pasport va JSHSHIR shifrlab saqlanadi; audio faqat rozilik bilan.</li>
+  <li><b>Narx o'zgarishi</b> — Gemini narxi o'zgarishi mumkin; o'z modelimiz bu xavfni kamaytiradi.</li>
+  <li><b>Raqamlar</b> — 4–6-bo'limlardagi TAXMIN raqamlari birinchi oyda o'lchanib, yangilanadi.</li>
+</ul>
+
+<h2>Manbalar</h2>
+<p class="src">
+[1] Google, Gemini API pricing — <a href="https://ai.google.dev/gemini-api/docs/pricing">ai.google.dev/gemini-api/docs/pricing</a><br>
+[2] OpenRouter, Gemini 3.5 Flash-Lite — <a href="https://openrouter.ai/google/gemini-3.5-flash-lite">openrouter.ai/google/gemini-3.5-flash-lite</a><br>
+[3] Google DeepMind, Gemini 3.5 Flash-Lite — <a href="https://deepmind.google/models/gemini/flash-lite/">deepmind.google/models/gemini/flash-lite</a><br>
+[4] Gemini API rate limits — <a href="https://ai.google.dev/gemini-api/docs/rate-limits">ai.google.dev/gemini-api/docs/rate-limits</a>; <a href="https://www.scriptbyai.com/gemini-api-rate-limits/">scriptbyai.com</a><br>
+[5] Mannon/whisper-medium-uzbek — <a href="https://huggingface.co/Mannon/whisper-medium-uzbek">huggingface.co/Mannon/whisper-medium-uzbek</a><br>
+[6] Fine-Tuning Whisper-Small for Domain-Specific Medical Speech Recognition — <a href="https://www.researchgate.net/publication/401022706_Fine-Tuning_OpenAI_Whisper-Small_for_Domain-Specific_Medical_Speech_Recognition_within_a_Microservice_Architecture">researchgate.net</a><br>
+[7] akifkulll/whisper-small-uzbek-usc25h — <a href="https://huggingface.co/akifkulll/whisper-small-uzbek-usc25h">huggingface.co/akifkulll/whisper-small-uzbek-usc25h</a><br>
+[8] Optimizing Whisper for Korean telemedicine — <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13091973/">pmc.ncbi.nlm.nih.gov/articles/PMC13091973</a><br>
+[9] Cloud GPU pricing 2026 — <a href="https://www.hostinger.com/my/tutorials/cloud-gpu-pricing/">hostinger.com</a>; <a href="https://www.amcompute.com/gpu-cloud-prices/a100-80gb">amcompute.com</a>
+</p>
+</body></html>
