@@ -52,7 +52,7 @@ T(s, "BUGUNGI YECHIM", { x: 5.3, y: 1.45, w: 7.4, h: 0.4, fontSize: 14, bold: tr
 const sol = [
   ["Chrome kengaytmasi", "DMED ustida ovozdan formani to'ldiradi"],
   ["Windows dasturi", "Chrome'siz kompyuterlar uchun"],
-  ["Telefon va 103", "QR orqali o'rnatiladi; tez yordam ilovasi"],
+  ["Telefon", "kompyuterdagi QR → telefonga ilova"],
   ["Kalit bilan kirish", "admin paneldan bir martalik kalit"],
   ["Doza himoyasi", "aytilmagan doza qizil; AI o'zidan qo'shmaydi"],
   ["Jimlik kesiladi", "jim joylar AI'ga ketmaydi — tejash"],
@@ -69,7 +69,7 @@ s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
 s.addText("Kim oladi: avval shifokor, keyin boshqa sohalar", { placeholder: "title" });
 const stages = [
   ["1-BOSQICH · HOZIR", "Shifokorlar", ["xususiy klinika va xususiy amaliyot", "1 oy bepul, keyin 250 000 so'm / oy", "4 ta shifokor sinovga va to'lovga tayyor", "bozor: 112,4 ming shifokor"], C.accent1, true],
-  ["2-BOSQICH · KEYIN", "Davlat tibbiyoti", ["davlat poliklinikalari (DMED)", "103 tez yordam stansiyalari", "tender orqali, sekinroq"], C.background2, false],
+  ["2-BOSQICH · KEYIN", "Davlat tibbiyoti", ["davlat poliklinikalari (DMED)", "shifoxonalar", "tender orqali, sekinroq"], C.background2, false],
   ["3-BOSQICH · MODEL TAYYOR BO'LGACH", "Boshqa sohalar", ["35 ta bank: anketa, kredit arizasi", "sug'urta, davlat xizmatlari, call-markaz", "xodim boshiga oylik obuna"], C.background2, false],
 ];
 stages.forEach(([tag, h, pts, fill, dark], i) => {

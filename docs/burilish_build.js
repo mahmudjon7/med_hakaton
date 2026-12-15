@@ -72,7 +72,7 @@ const steps = [
   ["27.11", "AI-registratura", "bot, veb-chat, klinika paneli"],
   ["30.11", "1-burilish", "bemordan shifokorga: suhbatdan tibbiy yozuv"],
   ["12.12", "2-burilish", "DMED ustida: Chrome kengaytmasi va Windows dasturi"],
-  ["14.12", "Hammasi bitta tizimda", "kalit bilan kirish, QR → telefon, 103 ilovasi, AI hisobot"],
+  ["14.12", "Hammasi bitta tizimda", "kalit bilan kirish, QR → telefon, AI kunlik hisobot"],
   ["15.12", "Sinov va biznes", "sinov stendi, hakamlar test-kartasi, biznes panel"],
 ];
 s.addShape(pres.shapes.LINE, { x: 1.0, y: 2.55, w: 11.3, h: 0, line: { color: "9FD8CB", width: 3 }, objectName: "timeline line" });
@@ -160,7 +160,7 @@ const items = [
   ["DMED'ga yozish", "Chrome kengaytmasi; Chrome'siz kompyuterga Windows dasturi"],
   ["Kalit bilan kirish", "admin paneldan bir martalik kalit — parol kerak emas"],
   ["Telefon", "kompyuterdagi QR → telefonga ilova, shifokor o'zi kiradi"],
-  ["103 ilovasi", "brigada ovoz yozadi, AI chaqiruv kartasini to'ldiradi"],
+  ["Sinov stendi", "5 ta qabulda vaqt va doza xatolarini o'lchaydi"],
   ["AI kunlik hisobot", "raqamlar bazadan, AI faqat gapirib beradi"],
   ["Doza xavfsizligi", "suhbatda yo'q raqam qizil; «odatiy doza» qo'yilmaydi"],
   ["Tejash", "jim joylar AI'ga ketmaydi; 1,5 daqiqa jimlikda to'xtaydi"],
