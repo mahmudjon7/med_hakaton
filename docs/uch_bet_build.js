@@ -99,25 +99,27 @@ SRC(s, "Manba: bizning hisob (10 shifokor × 20 qabul × 10 daqiqa × 22 kun); m
 
 // 3. Pul
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
-s.addText("Pul hisobi: Gemini va o'z serverimiz", { placeholder: "title" });
-[["≈ 157 000 so'm", "1 shifokorning Gemini xarajati / oy", false], ["250 000 so'm", "1 shifokor to'laydi / oy", true], ["4-oy", "bepul oy xarajati qoplanadi (10 shifokor)", false]].forEach(([v, l, on], i) => {
+s.addText("Bir oyda qancha tushadi, qancha ketadi", { placeholder: "title" });
+[["250 000 so'm", "bitta shifokor bizga to'laydi", false], ["− 157 000 so'm", "shundan Google AI'ga ketadi", false], ["= 93 000 so'm", "bitta shifokordan bizda qoladi", true]].forEach(([v, l, on], i) => {
   const x = 0.6 + i * 4.1;
-  card(s, x, 1.4, 3.9, 1.4, "kpi " + (i + 1), on ? C.accent1 : C.background2);
-  T(s, v, { x: x + 0.25, y: 1.52, w: 3.5, h: 0.65, fontSize: 28, bold: true, color: on ? C.background1 : C.accent1, fontFace: "Cambria" });
-  T(s, l, { x: x + 0.25, y: 2.22, w: 3.5, h: 0.45, fontSize: 14, color: on ? C.background1 : C.accent5 });
+  card(s, x, 1.4, 3.9, 1.35, "kpi " + (i + 1), on ? C.accent1 : C.background2);
+  T(s, v, { x: x + 0.25, y: 1.5, w: 3.5, h: 0.6, fontSize: 28, bold: true, color: on ? C.background1 : C.accent1, fontFace: "Cambria" });
+  T(s, l, { x: x + 0.25, y: 2.17, w: 3.5, h: 0.45, fontSize: 15, color: on ? C.background1 : C.accent5 });
 });
-s.addTable([hd(["Bir oyda, mln so'm", "10 shifokor, Gemini", "30 shifokor, Gemini", "30 shifokor, GPU ijara", "30 shifokor, o'z GPU"]),
-  ["Obuna tushadi", "2,5", "7,5", "7,5", "7,5"],
-  ["Google'ga AI uchun", "1,57", "4,72", G("0"), G("0")],
-  ["GPU server", "—", "—", "3,87", "0,38 (elektr)"],
-  ["Sayt va baza serveri", "0,25", "0,25", "0,25", "0,25"],
-  [{ text: "Bizda qoladi", options: { bold: true } }, G("0,68"), G("2,53"), G("3,38"), G("6,87")],
-  ["Bir martalik xarajat", "—", "—", "o'qitish 0,15–0,4", "GPU 25,2 + o'qitish"],
-], { x: 0.6, y: 3.05, w: 12.1, colW: [2.9, 2.2, 2.2, 2.4, 2.4], fontSize: 15, color: C.text1, rowH: 0.4, valign: "middle",
+const W = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: "028090" } } });
+s.addTable([hd(["", "Hozir: Google AI\n10 shifokor", "Keyin: Google AI\n30 shifokor", "Keyin: o'z AI'miz\n30 shifokor, server ijara", "Keyin: o'z AI'miz\n30 shifokor, o'z serverimiz"]),
+  ["Shifokorlar bizga to'laydi", "2,5 mln so'm", "7,5 mln so'm", "7,5 mln so'm", "7,5 mln so'm"],
+  ["Google AI'ga to'laymiz", "1,57 mln so'm", "4,72 mln so'm", G("0 so'm"), G("0 so'm")],
+  ["AI serveriga to'laymiz", "0 so'm", "0 so'm", "3,87 mln so'm", "0,38 mln so'm (tok)"],
+  ["Sayt serveriga to'laymiz", "0,25 mln so'm", "0,25 mln so'm", "0,25 mln so'm", "0,25 mln so'm"],
+  [W("Bizda qoladi"), W("0,68 mln so'm"), W("2,53 mln so'm"), W("3,38 mln so'm"), W("6,87 mln so'm")],
+], { x: 0.6, y: 2.95, w: 12.1, colW: [2.7, 2.1, 2.1, 2.5, 2.7], fontSize: 15, color: C.text1, rowH: [0.65, 0.39, 0.39, 0.39, 0.39, 0.42], valign: "middle",
   border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "money table" });
-T(s, "Gemini xarajati sinovdagi tokenlardan hisoblandi: 10 daqiqalik qabul ≈ $0,028. Taxmin: 1 GPU 30 shifokorga yetadi, kurs 12 600 so'm. Maosh va soliq kirmagan.",
-  { x: 0.6, y: 5.98, w: 12.1, h: 0.55, fontSize: 13, color: C.accent5 });
-SRC(s, "Manba: ai.google.dev/pricing (Gemini), gpu-mart.com (GPU server ijarasi), hostinger.com va amcompute.com (o'qitish); qolgani — bizning hisob");
+T(s, "Bir marta to'lanadi: AI'ni o'qitish 0,15–0,4 mln so'm; o'z serverimizni sotib olish 25,2 mln so'm.",
+  { x: 0.6, y: 5.75, w: 12.1, h: 0.32, fontSize: 15, bold: true, color: C.text2 });
+T(s, "Hisob: kuniga 20 ta 10 daqiqalik qabul, 22 ish kuni; Google narxi sinovda o'lchandi. 1 server 30 shifokorga yetadi deb olindi (taxmin). Maosh va soliq kirmagan.",
+  { x: 0.6, y: 6.12, w: 12.1, h: 0.45, fontSize: 12, color: C.accent5 });
+SRC(s, "Manba: ai.google.dev/pricing (Google AI narxi), gpu-mart.com (server ijarasi), hostinger.com va amcompute.com (o'qitish); qolgani — bizning hisob");
 
 (async () => {
   await pres.writeFile({ fileName: "Qabul_AI_3_bet.pptx" });
