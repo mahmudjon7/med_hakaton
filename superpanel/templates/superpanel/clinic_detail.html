@@ -25,6 +25,8 @@
     <form class="inline" method="post" action="{% url 'super:clinic_enter' clinic.id %}">{% csrf_token %}<button class="btn">Panelga kirish</button></form>
     <form class="inline" method="post" action="{% url 'super:clinic_extend' clinic.id %}">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}"><button class="btn primary">+1 oy to'landi</button></form>
+    <form class="inline" method="post" action="{% url 'super:clinic_trial' clinic.id %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}"><button class="btn" title="Bugundan 1 oy bepul">🎁 1 oy bepul sinov</button></form>
     <form class="inline" method="post" action="{% url 'super:clinic_toggle' clinic.id %}"
           onsubmit="return confirm('{% if clinic.active %}Klinikani to\'xtatasizmi? Bot bemorlarni yozmay qo\'yadi.{% else %}Klinikani yoqasizmi?{% endif %}')">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">

@@ -156,6 +156,19 @@ def clean_structured(data):
     }
 
 
+def usage_of(resp, model):
+    """Gemini javobidagi haqiqiy sarf: kirish/chiqish tokenlari va audio tokenlari (1 soniya audio = 32 token)."""
+    um = getattr(resp, "usage_metadata", None)
+    if um is None:
+        return {"model": model, "in": 0, "out": 0, "audio_tokens": 0}
+    audio = 0
+    for d in getattr(um, "prompt_tokens_details", None) or []:
+        if "AUDIO" in str(getattr(d, "modality", "")).upper():
+            audio += getattr(d, "token_count", 0) or 0
+    out = (getattr(um, "candidates_token_count", 0) or 0) + (getattr(um, "thoughts_token_count", 0) or 0)
+    return {"model": model, "in": getattr(um, "prompt_token_count", 0) or 0, "out": out, "audio_tokens": audio}
+
+
 class GeminiLLM:
     def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep, fallback_models=None, clients=None):
         self.model = model or settings.GEMINI_MODEL
@@ -260,13 +273,16 @@ class GeminiLLM:
         # To'liq matn faqat shifrlangan o'quv yozuviga (chaqiruvchi olib qo'yadi); ko'rinadigan matnda raqamlar yashirin
         result["transcript_raw"] = result["transcript"]
         result["transcript"] = mask_ids_in_text(result["transcript"])
+        result["usage"] = usage_of(resp, getattr(self, "last_model", self.model))
         return result
 
     def _generate_one(self, client, model, contents, config, last):
         """Bitta kalit+model. last=False: 429/401/403/5xx/tarmoqda _QuotaError (keyingisiga o'tish uchun)."""
         for attempt in range(2):
             try:
-                return client.models.generate_content(model=model, contents=contents, config=config)
+                resp = client.models.generate_content(model=model, contents=contents, config=config)
+                self.last_model = model  # xarajat hisobi uchun: qaysi model javob berdi
+                return resp
             except errors.APIError as e:
                 if e.code == 429 and not last:
                     raise _QuotaError("429") from e

@@ -46,6 +46,11 @@ BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").strip().lower().strip(".")
 # Markaziy backend: barcha shifoxonalarning kengaytmasi, desktop dasturi va telefon ilovasi FAQAT shu manzilga ulanadi
 # (masalan https://qabul.byteforce-team.uz). Bo'sh bo'lsa — panel ochilgan manzil (lokal ishlash uchun).
 BACKEND_URL = os.getenv("BACKEND_URL", "").strip().rstrip("/")
+# AI narxi (biznes panel uchun): $ / 1 mln token. Google AI Studio narxlar sahifasidan; bo'sh — xarajat hisoblanmaydi
+AI_PRICE_IN = os.getenv("AI_PRICE_IN", "")
+AI_PRICE_AUDIO_IN = os.getenv("AI_PRICE_AUDIO_IN", "")
+AI_PRICE_OUT = os.getenv("AI_PRICE_OUT", "")
+USD_UZS = os.getenv("USD_UZS", "")
 # Hakamlar uchun: landingda parolsiz demo kirish tugmalari (core/demo.py). Haqiqiy ishda 0.
 DEMO_OPEN = os.getenv("DEMO_OPEN", "0") == "1"
 # Django texnik admini (/django-admin/): standart o'chiq — internetga ochilmaydi

@@ -36,6 +36,8 @@
             <button class="btn sm" title="Shu klinika panelini ochish">Panelga kirish</button></form>
           <form class="inline" method="post" action="{% url 'super:clinic_extend' c.id %}">{% csrf_token %}
             <button class="btn sm" title="To'langan sanani 1 oyga uzaytirish">+1 oy</button></form>
+          {% if c.plan != 'sinov' and not c.paid_until %}<form class="inline" method="post" action="{% url 'super:clinic_trial' c.id %}">{% csrf_token %}
+            <button class="btn sm" title="Bugundan 1 oy bepul sinov">🎁 Sinov</button></form>{% endif %}
           <a class="btn sm" href="{% url 'super:clinic_detail' c.id %}">Sozlash</a>
         </div></td>
       </tr>

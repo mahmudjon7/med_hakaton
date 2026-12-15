@@ -16,7 +16,8 @@ from django.views.decorators.http import require_POST
 
 from core.demo import MAIN_DEMO_SLUG, is_readonly_demo, lock_secrets
 
-from core.models import Booking, Clinic, ClinicStaff, Doctor, OtherHospital
+from core.models import AIUsage, Booking, Clinic, ClinicStaff, Doctor, OtherHospital, ScribeAudio, VisitNote
+from core.services.usage import cost_usd, prices
 from panel.views import SESSION_CLINIC
 
 from .forms import ClinicAdminForm, ClinicForm, OtherHospitalForm
@@ -75,7 +76,7 @@ def clinics(request):
         "clinics": len(items),
         "working": len(working),
         "expiring": sum(1 for c in working if c.days_left is not None and c.days_left <= 7),
-        "revenue": sum(c.monthly_price or 0 for c in working if c.paid_until),
+        "revenue": sum(c.monthly_price or 0 for c in working if c.paid_until and c.plan == Clinic.PAID),
         "bookings_month": sum(month_counts.values()),
     }
     return render(request, "superpanel/clinics.html", {"clinics": items, "stats": stats, "today": today})
@@ -128,7 +129,8 @@ def clinic_extend(request, pk):
     clinic = get_object_or_404(Clinic, pk=pk)
     base = max(clinic.paid_until or timezone.localdate(), timezone.localdate())
     clinic.paid_until = _add_month(base)
-    clinic.save(update_fields=["paid_until"])
+    clinic.plan = Clinic.PAID  # to'lov keldi: sinovdan oylik obunaga o'tdi
+    clinic.save(update_fields=["paid_until", "plan"])
     messages.success(request, f"«{clinic.name}» obunasi {clinic.paid_until:%d.%m.%Y} gacha uzaytirildi.")
     nxt = request.POST.get("next") or ""
     return redirect(nxt if nxt.startswith("/super/") else "super:clinics")
@@ -221,3 +223,89 @@ def other_delete(request, pk):
     obj.delete()
     messages.success(request, f"«{name}» ro'yxatdan o'chirildi.")
     return redirect("super:others")
+
+
+@superuser_required
+@require_POST
+def clinic_trial(request, pk):
+    """1 oy bepul sinov: klinika yoqiladi, muddati bugundan 1 oy (keyin «+1 oy to'landi» bilan obunaga o'tadi)."""
+    clinic = get_object_or_404(Clinic, pk=pk)
+    clinic.plan = Clinic.TRIAL
+    clinic.paid_until = _add_month(timezone.localdate())
+    clinic.active = True
+    clinic.save(update_fields=["plan", "paid_until", "active"])
+    messages.success(request, f"«{clinic.name}»ga {clinic.paid_until:%d.%m.%Y} gacha bepul sinov berildi.")
+    nxt = request.POST.get("next") or ""
+    return redirect(nxt if nxt.startswith("/super/") else "super:clinics")
+
+
+def _num(request, name, default, lo, hi):
+    try:
+        return min(max(float(request.GET.get(name, default)), lo), hi)
+    except (TypeError, ValueError):
+        return default
+
+
+@superuser_required
+def biznes(request):
+    """Biznes panel: sinov -> obuna, oylik tushum, AI xarajati (haqiqiy tokenlar), klinika bo'yicha foyda va
+    o'z modelimizni o'qitish uchun yig'ilgan ma'lumot."""
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    p = prices()
+    clinics = list(Clinic.objects.order_by("name"))
+    working = [c for c in clinics if c.service_ok]
+    trial = [c for c in working if c.plan == Clinic.TRIAL]
+    paid = [c for c in working if c.plan == Clinic.PAID and c.paid_until]
+    mrr = sum(c.monthly_price or 0 for c in paid)
+
+    month = AIUsage.objects.filter(created_at__date__gte=month_start)
+    per = {}
+    for u in month.values("clinic_id", "input_tokens", "output_tokens", "audio_seconds"):
+        d = per.setdefault(u["clinic_id"], {"n": 0, "in": 0, "out": 0, "sec": 0})
+        d["n"] += 1; d["in"] += u["input_tokens"]; d["out"] += u["output_tokens"]; d["sec"] += u["audio_seconds"]
+    tot = {"n": 0, "in": 0, "out": 0, "sec": 0}
+    for d in per.values():
+        for k in tot:
+            tot[k] += d[k]
+    rate = p["rate"] if p else 0
+
+    def som(usd):
+        return round(usd * rate) if usd is not None and rate else None
+
+    rows = []
+    for c in clinics:
+        d = per.get(c.id, {"n": 0, "in": 0, "out": 0, "sec": 0})
+        usd = cost_usd(d["in"], d["out"], d["sec"], p)
+        cost = som(usd)
+        price = c.monthly_price if c.plan == Clinic.PAID else 0
+        rows.append({"c": c, "n": d["n"], "min": round(d["sec"] / 60, 1), "usd": usd, "cost": cost,
+                     "margin": (price or 0) - cost if cost is not None else None})
+    rows.sort(key=lambda r: (-r["n"], r["c"].name))
+    total_usd = cost_usd(tot["in"], tot["out"], tot["sec"], p)
+    minutes = tot["sec"] / 60
+    usd_per_min = total_usd / minutes if total_usd is not None and minutes >= 1 else None
+
+    # Prognoz: shifokor soni x kunlik qabul x qabul davomiyligi -> oylik AI xarajati (o'lchangan 1 daqiqa narxidan)
+    f = {"doctors": _num(request, "doctors", 5, 1, 500), "visits": _num(request, "visits", 20, 1, 200),
+         "minutes": _num(request, "minutes", 11, 1, 60), "days": _num(request, "days", 24, 1, 31)}
+    f_min = f["doctors"] * f["visits"] * f["minutes"] * f["days"]
+    f_usd = f_min * usd_per_min if usd_per_min is not None else None
+    forecast = {"minutes": round(f_min), "visits": round(f["doctors"] * f["visits"] * f["days"]),
+                "usd": f_usd, "som": som(f_usd)}
+
+    audios = list(ScribeAudio.objects.all())
+    data = {
+        "audios": len(audios),
+        "fixed": sum(1 for a in audios if (a.transcript_fixed or "").strip()),
+        "hours": round(sum(AIUsage.objects.values_list("audio_seconds", flat=True)) / 3600, 1),  # AI eshitgan jami audio
+        "pairs": VisitNote.objects.filter(status=VisitNote.FINAL).exclude(ai_draft={}).count(),
+        "consent_clinics": sum(1 for c in clinics if c.store_audio),
+    }
+    return render(request, "superpanel/biznes.html", {
+        "today": today, "p": p, "trial": trial, "paid": paid, "mrr": mrr, "rows": rows, "tot": tot,
+        "minutes": round(minutes, 1), "total_usd": total_usd, "total_som": som(total_usd), "usd_per_min": usd_per_min,
+        "som_per_min": som(usd_per_min), "per_request_som": som(total_usd / tot["n"]) if total_usd is not None and tot["n"] else None,
+        "f": f, "forecast": forecast, "data": data,
+        "ending": sorted([c for c in trial if c.days_left is not None and c.days_left <= 7], key=lambda c: c.days_left),
+    })

@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from core.services.usage import record as record_usage
 from core.bot_api import AUDIO_MAX_BYTES, TG_AUDIO
 from core.models import ClinicStaff, DesktopToken, ExtensionKey, VisitNote
 from core.services.audio_level import QUIET_GAIN, normalize_wav
@@ -169,6 +170,7 @@ def scribe(request):
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta urining.", 503)
     transcript_raw = result.pop("transcript_raw", "")
+    record_usage(clinic, doctor, "desktop", result)
     if not (result.get("transcript") or "").strip():
         return _error("Audioda nutq topilmadi. Mikrofonni yaqinroq qo'yib qayta yozing.", 422)
     note = VisitNote(doctor=doctor, source="desktop", status=VisitNote.DRAFT, ai_draft=draft_snapshot(result),

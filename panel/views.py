@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.services.usage import record as record_usage
 from core.exports import bookings_csv_response, notes_xlsx_response
 from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, ScribeAudio, Slot, Specialty, VisitNote
 from core.services.audio_store import save_audio
@@ -521,6 +522,7 @@ def _process(request, note, doctor=None):
     except LLMError:
         return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urinib ko'ring."}, status=503)
     transcript_raw = result.pop("transcript_raw", "")  # to'liq matn brauzerga chiqmaydi
+    record_usage(request.clinic, doctor, "panel", result)
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
     result["checks"] = checks(result)

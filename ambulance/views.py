@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.services.usage import record as record_usage
 from core.bot_api import AUDIO_MAX_BYTES
 from core.models import Clinic, ClinicStaff, EmergencyCall, ExtensionKey, VisitNote
 from core.services import daily_report
@@ -195,6 +196,7 @@ def call_audio(request, pk):
     except LLMError:
         return JsonResponse({"error": "AI hozir javob bermadi. Bir daqiqadan keyin qayta urining."}, status=503)
     transcript_raw = result.pop("transcript_raw", "")
+    record_usage(request.staff.clinic, request.doctor, "103", result)
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Telefonni yaqinroq tuting."}, status=422)
     note = call.note or VisitNote(doctor=request.doctor, source="103", created_by=request.user)

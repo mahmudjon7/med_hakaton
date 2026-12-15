@@ -27,6 +27,9 @@ class Clinic(models.Model):
     active = models.BooleanField("faol", default=True)
     paid_until = models.DateField("to'langan sana (shu kungacha)", null=True, blank=True)
     monthly_price = models.PositiveIntegerField("oylik narx (so'm)", null=True, blank=True)
+    TRIAL, PAID = "sinov", "pullik"
+    PLAN_CHOICES = [(TRIAL, "Bepul sinov"), (PAID, "Oylik obuna")]
+    plan = models.CharField("tarif", max_length=8, choices=PLAN_CHOICES, default=PAID)
     notes = models.TextField("izoh (faqat platforma uchun)", blank=True)
     telegram_bot_token = models.CharField("Telegram bot tokeni", max_length=100, blank=True)
     telegram_bot_username = models.CharField("Telegram bot", max_length=64, blank=True)
@@ -608,3 +611,19 @@ class SinovNatija(models.Model):
 
     def __str__(self):
         return f"{self.scenario}-ssenariy, {self.get_mode_display()}: {self.seconds:.0f} s"
+
+
+class AIUsage(models.Model):
+    """Har bir AI-kotib so'rovining haqiqiy sarfi (Gemini qaytargan tokenlar) — biznes panel xarajatni shundan hisoblaydi."""
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="ai_usage")
+    doctor = models.ForeignKey("Doctor", on_delete=models.SET_NULL, null=True, blank=True, related_name="ai_usage")
+    source = models.CharField("qayerdan", max_length=12)  # panel, kengaytma/desktop, telegram, 103
+    model = models.CharField(max_length=60, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    audio_seconds = models.PositiveIntegerField("audio (soniya)", default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "AI sarfi"
+        verbose_name_plural = "AI sarfi"

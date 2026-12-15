@@ -1,0 +1,88 @@
+{% extends "superpanel/base.html" %}
+{% load humanize %}
+{% block title %}Biznes{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>📈 Biznes</h1>
+    <p class="sub">Bepul sinov → oylik obuna, tushum, AI xarajati (Gemini qaytargan haqiqiy tokenlardan) va o'z modelimiz uchun yig'ilgan ma'lumot. {{ today|date:"F Y" }}.</p>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="card stat"><div class="n">{{ paid|length }}</div><div class="l">oylik obunada</div></div>
+  <div class="card stat"><div class="n">{{ trial|length }}</div><div class="l">bepul sinovda</div></div>
+  <div class="card stat"><div class="n">{{ mrr|intcomma }}</div><div class="l">oylik tushum, so'm (MRR)</div></div>
+  <div class="card stat"><div class="n">{% if total_som is not None %}{{ total_som|intcomma }}{% else %}—{% endif %}</div><div class="l">bu oy AI xarajati, so'm</div></div>
+</div>
+
+{% if not p %}
+<div class="card" style="border-left:4px solid #d97706">
+  <b>AI narxi kiritilmagan</b> — xarajat hisoblanmayapti, faqat so'rovlar, daqiqalar va tokenlar ko'rinadi.
+  <code>.env</code> ga Google AI Studio narxlar sahifasidagi qiymatlarni yozing (1 mln token uchun $):
+  <pre style="margin:8px 0 0">AI_PRICE_IN=...        # matn kirishi
+AI_PRICE_AUDIO_IN=...  # audio kirishi
+AI_PRICE_OUT=...       # chiqish
+USD_UZS=...            # dollar kursi</pre>
+</div>
+{% endif %}
+
+{% if ending %}
+<div class="card" style="border-left:4px solid #2563eb">
+  <b>Sinovi tugayotganlar — to'lovga o'tkazish vaqti:</b>
+  {% for c in ending %}<a href="{% url 'super:clinic_detail' c.id %}">{{ c.name }}</a> ({{ c.days_left }} kun){% if not forloop.last %}, {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+<h2 style="margin:22px 0 8px">AI sarfi — bu oy</h2>
+<div class="stats">
+  <div class="card stat"><div class="n">{{ tot.n }}</div><div class="l">AI-kotib so'rovlari</div></div>
+  <div class="card stat"><div class="n">{{ minutes }}</div><div class="l">eshitilgan audio, daqiqa</div></div>
+  <div class="card stat"><div class="n">{% if som_per_min is not None %}{{ som_per_min|intcomma }}{% else %}—{% endif %}</div><div class="l">1 daqiqa audio narxi, so'm</div></div>
+  <div class="card stat"><div class="n">{% if per_request_som is not None %}{{ per_request_som|intcomma }}{% else %}—{% endif %}</div><div class="l">1 qabul o'rtacha, so'm</div></div>
+</div>
+<p class="muted" style="margin:-4px 0 0">Tokenlar: kirish {{ tot.in|intcomma }}, chiqish {{ tot.out|intcomma }}.</p>
+
+<div class="card" style="padding:0; overflow-x:auto; margin-top:14px">
+  <table>
+    <thead><tr><th>Klinika</th><th>Tarif</th><th class="num">Oylik narx</th><th class="num">So'rov</th><th class="num">Audio, daq</th><th class="num">AI xarajati, so'm</th><th class="num">Foyda, so'm</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="{% url 'super:clinic_detail' r.c.id %}">{{ r.c.name }}</a></td>
+        <td>{% with c=r.c %}{% include "superpanel/_status.html" %}{% endwith %}</td>
+        <td class="num">{% if r.c.plan == 'pullik' and r.c.monthly_price %}{{ r.c.monthly_price|intcomma }}{% elif r.c.plan == 'sinov' %}<span class="muted">bepul</span>{% else %}—{% endif %}</td>
+        <td class="num">{{ r.n }}</td>
+        <td class="num">{{ r.min }}</td>
+        <td class="num">{% if r.cost is not None %}{{ r.cost|intcomma }}{% else %}—{% endif %}</td>
+        <td class="num">{% if r.margin is not None %}<b style="color:{% if r.margin < 0 %}#b42318{% else %}#067647{% endif %}">{{ r.margin|intcomma }}</b>{% else %}—{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="empty">Klinika yo'q.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 style="margin:22px 0 8px">Prognoz: bitta klinikaga oyiga AI qancha turadi</h2>
+<form class="card row" method="get" style="flex-wrap:wrap; gap:12px; align-items:flex-end">
+  <label>Shifokorlar<br><input type="number" name="doctors" value="{{ f.doctors|floatformat:0 }}" min="1" style="width:90px"></label>
+  <label>Kuniga qabul (1 shifokor)<br><input type="number" name="visits" value="{{ f.visits|floatformat:0 }}" min="1" style="width:90px"></label>
+  <label>1 qabul, daqiqa<br><input type="number" name="minutes" value="{{ f.minutes|floatformat:0 }}" min="1" style="width:90px"></label>
+  <label>Ish kunlari<br><input type="number" name="days" value="{{ f.days|floatformat:0 }}" min="1" max="31" style="width:90px"></label>
+  <button class="btn primary">Hisoblash</button>
+  <div style="flex-basis:100%">
+    Oyiga <b>{{ forecast.visits|intcomma }}</b> qabul, <b>{{ forecast.minutes|intcomma }}</b> daqiqa audio →
+    {% if forecast.som is not None %}AI xarajati taxminan <b>{{ forecast.som|intcomma }} so'm</b> (${{ forecast.usd|floatformat:2 }}).
+    {% else %}<span class="muted">xarajatni hisoblash uchun narx kiritilishi va kamida 1 daqiqa haqiqiy audio o'lchangan bo'lishi kerak.</span>{% endif %}
+  </div>
+</form>
+
+<h2 style="margin:22px 0 8px">O'z modelimiz uchun ma'lumot</h2>
+<div class="stats">
+  <div class="card stat"><div class="n">{{ data.audios }}</div><div class="l">saqlangan audio (rozilik bilan, shifrlangan)</div></div>
+  <div class="card stat"><div class="n">{{ data.fixed }}</div><div class="l">shifokor tuzatgan transkripsiya</div></div>
+  <div class="card stat"><div class="n">{{ data.pairs }}</div><div class="l">«AI qoralama → tasdiqlangan yozuv» juftligi</div></div>
+  <div class="card stat"><div class="n">{{ data.hours }}</div><div class="l">AI eshitgan audio, soat (jami)</div></div>
+</div>
+<p class="muted">Audio faqat «audio saqlash» roziligi yoqilgan klinikalardan yig'iladi ({{ data.consent_clinics }} ta). Shu juftliklar lokal modelni o'qitishga ketadi; tayyor bo'lgach <code>AI_PROVIDER=local</code> — Gemini xarajati yo'qoladi.</p>
+{% endblock %}

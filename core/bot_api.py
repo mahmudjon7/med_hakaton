@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from core.services.usage import record as record_usage
 from core.exports import notes_xlsx_response
 from core.models import Clinic, Doctor, DoctorBotKey, VisitNote
 from core.services.audio_store import save_audio
@@ -123,6 +124,7 @@ def bot_scribe(request):
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta yuboring.", 503)
     transcript_raw = result.pop("transcript_raw", "")
+    record_usage(clinic, doctor, "telegram", result)
     if not (result.get("transcript") or "").strip():
         return _error("Audioda nutq topilmadi. Telefonni yaqinroq tutib qayta yozing.", 422)
     note = VisitNote(doctor=doctor, source="telegram", status=VisitNote.DRAFT, ai_draft=draft_snapshot(result))
