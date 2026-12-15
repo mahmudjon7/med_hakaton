@@ -140,6 +140,7 @@
     {% endif %}
     <a href="{% url 'panel:notes' %}" class="{% if 'note' in u %}on{% endif %}">{% if request.doctor %}🎙 AI-kotib · Yozuvlar{% else %}Yozuvlar{% endif %}</a>
     <a href="{% url 'panel:daily' %}" class="{% if 'daily' in u %}on{% endif %}">🤖 Kunlik hisobot</a>
+    <a href="{% url 'panel:sinov' %}" class="{% if 'sinov' in u %}on{% endif %}">⏱ Sinov stendi</a>
     <a href="{% url 'panel:report' %}" class="{% if u == 'report' %}on{% endif %}">📊 Oylik hisobot</a>
     <a href="{% url 'panel:extension' %}" class="{% if 'extension' in u %}on{% endif %}">🧩 Kengaytma</a>
     <a href="{% url 'panel:phone' %}" class="{% if 'phone' in u %}on{% endif %}">📱 Telefonga o'rnatish</a>

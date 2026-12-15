@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from core.exports import bookings_csv_response, notes_xlsx_response
 from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, ScribeAudio, Slot, Specialty, VisitNote
 from core.services.audio_store import save_audio
+from core.services.dose_check import ungrounded_doses
 from core.services.llm import LLMError
 from core.services import scheduling
 from core.services.scribe_style import checks, draft_snapshot, style_examples
@@ -474,6 +475,10 @@ def _process(request, note, doctor=None):
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
     result["checks"] = checks(result)
+    # Dozalar suhbatdan olinganmi: aytilmagan raqam bo'lsa — qizil belgi va ogohlantirish
+    result["dose_flags"] = ungrounded_doses(result.get("medications"), transcript_raw or result.get("transcript") or transcript)
+    result["checks"] = [f"«{f['name']}» dozasi «{f['dose']}» — bu raqam suhbatda aytilmagan, tekshiring"
+                        for f in result["dose_flags"]] + result["checks"]
     if audio is not None:
         # Klinika rozi bo'lsa: shifrlab saqlanadi, yozuv saqlanganda unga bog'lanadi (audio_id formada qaytadi)
         rec = save_audio(request.clinic, doctor, audio_bytes, mime, transcript_raw)

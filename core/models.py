@@ -584,3 +584,27 @@ class EmergencyCall(models.Model):
     @property
     def closed(self):
         return self.closed_at is not None
+
+
+class SinovNatija(models.Model):
+    """Gipoteza sinovi natijasi: bitta qabul, bitta usul (qo'lda yoki SI yozuvini tekshirish)."""
+    QOLDA, SI = "qolda", "si"
+    MODE_CHOICES = [(QOLDA, "Qo'lda to'ldirish"), (SI, "SI yozuvini tekshirish")]
+
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name="sinov_natijalari")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    scenario = models.PositiveSmallIntegerField("ssenariy")
+    mode = models.CharField("usul", max_length=8, choices=MODE_CHOICES)
+    seconds = models.FloatField("vaqt, soniya")
+    ai_seconds = models.FloatField("AI ishlash vaqti, soniya", null=True, blank=True)
+    dose_errors = models.PositiveSmallIntegerField("doza xatolari", default=0)
+    details = models.JSONField("izohlar", default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "sinov natijasi"
+        verbose_name_plural = "sinov natijalari"
+
+    def __str__(self):
+        return f"{self.scenario}-ssenariy, {self.get_mode_display()}: {self.seconds:.0f} s"

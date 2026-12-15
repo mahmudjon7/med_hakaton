@@ -1,0 +1,294 @@
+{% extends "panel/base.html" %}
+{% block title %}Sinov stendi{% endblock %}
+{% block content %}
+<style>
+  .sv-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; }
+  .sv-tabs a { padding:6px 12px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:var(--card); }
+  .sv-tabs a.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .sv-tabs a .ok { color:var(--accent); font-weight:700; }
+  .sv-tabs a.on .ok { color:#fff; }
+  .sv-grid { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:16px; align-items:start; }
+  @media (max-width:900px) { .sv-grid { grid-template-columns:1fr; } }
+  .script p { margin:0 0 8px; line-height:1.5; }
+  .script b { color:var(--accent); }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button { flex:1; padding:10px; border:2px solid var(--line); border-radius:10px; background:var(--card); font:inherit; font-weight:600; cursor:pointer; }
+  .modes button.on { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .timer { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .timer.run { color:var(--accent); }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .dm label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  .dm input, .dm textarea { width:100%; font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .dm textarea { min-height:52px; resize:vertical; }
+  .dm .vit { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .dm table input { padding:6px 8px; }
+  .dm td { padding:3px 4px 3px 0; }
+  .dm fieldset { border:0; padding:0; margin:0; }
+  .dm fieldset:disabled { opacity:.55; }
+  .dose-ai { background:#fff8db !important; border-color:#e8c547 !important; }
+  .dose-bad { background:#fde8e6 !important; border-color:#d9483b !important; }
+  .msg { padding:10px 12px; border-radius:8px; margin-top:10px; }
+  .msg.err { background:#fde8e6; color:#9b2c22; }
+  .msg.ok { background:var(--accent-soft); color:var(--accent); }
+  .msg.warn { background:var(--warn-soft); color:var(--warn); }
+  .verdict { font-size:18px; font-weight:700; }
+  .res td, .res th { padding:7px 8px; border-bottom:1px solid var(--line); text-align:left; font-variant-numeric:tabular-nums; }
+  .rec-on { background:#d9483b !important; border-color:#d9483b !important; color:#fff !important; }
+</style>
+
+<div class="head">
+  <div>
+    <h1>⏱ Sinov stendi — gipoteza</h1>
+    <p class="sub">«Shifokor SI yozuvini tekshirishga qo'lda to'ldirishdan kamroq vaqt sarflaydi». Mezon: vaqt kamida 50% tejaladi, dozalarda birorta xato yo'q.</p>
+  </div>
+</div>
+
+<div class="sv-tabs">
+  {% for row in rows %}
+  <a href="?s={{ row.s.id }}" class="{% if row.s.id == current.id %}on{% endif %}">{{ row.s.id }}. {{ row.s.title }} {% if row.a and row.b %}<span class="ok">✓</span>{% endif %}</a>
+  {% endfor %}
+</div>
+
+<div class="sv-grid">
+  <div class="card script">
+    <h3 style="margin-top:0">{{ current.id }}-qabul ssenariysi</h3>
+    <p class="muted" style="font-size:13px">Mentor shifokor rolini, ikkinchi kishi bemor rolini o'ynaydi. O'z so'zingiz bilan, odatdagi tezlikda gapiring.</p>
+    {% for who, text in current.lines %}<p><b>{{ who }}:</b> {{ text }}</p>{% endfor %}
+    <details style="margin-top:10px">
+      <summary class="muted">Kutilgan dorilar (hakam uchun)</summary>
+      <ul>{% for m in current.meds %}<li>{{ m.name }} — {{ m.dose }}, {{ m.how }}{% if m.duration %}, {{ m.duration }}{% endif %}</li>{% endfor %}</ul>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="modes">
+      <button type="button" id="modeA" class="on">A · Qo'lda to'ldirish</button>
+      <button type="button" id="modeB">B · SI yozuvini tekshirish</button>
+    </div>
+    <div class="bar">
+      <span class="timer" id="timer">0:00.0</span>
+      <span id="controls"></span>
+    </div>
+    <p class="muted" id="hint" style="font-size:13px;margin:-4px 0 8px"></p>
+    <div id="msg"></div>
+
+    <form class="dm" id="dm" autocomplete="off" onsubmit="return false">
+      <fieldset id="fs" disabled>
+        <label>Shikoyatlar</label><textarea name="complaint"></textarea>
+        <label>Kasallik tarixi (anamnez)</label><textarea name="history"></textarea>
+        <label>Ko'rik natijalari</label><textarea name="examination"></textarea>
+        <div class="vit">
+          <div><label>Qon bosimi</label><input name="bp"></div>
+          <div><label>Puls</label><input name="pulse"></div>
+          <div><label>Harorat</label><input name="temp"></div>
+        </div>
+        <label>Tashxis</label><input name="diagnosis">
+        <label>Dorilar</label>
+        <table><tbody id="meds"></tbody></table>
+        <button type="button" class="btn sm" id="addMed" style="margin-top:6px">+ dori</button>
+        <label>Tavsiya va davolash rejasi</label><textarea name="plan"></textarea>
+        <label>Keyingi qabul</label><input name="next_visit">
+      </fieldset>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="bar" style="justify-content:space-between">
+    <h3 style="margin:0">Natijalar ({{ done }} / 5 qabul)</h3>
+    <div class="row">
+      <a class="btn sm" href="{% url 'panel:sinov_csv' %}">⬇ CSV (slayd uchun)</a>
+      <form method="post" action="{% url 'panel:sinov_reset' %}" onsubmit="return confirm('Barcha sinov natijalari o\'chirilsinmi?')" style="display:inline">{% csrf_token %}<button class="btn sm danger">Tozalash</button></form>
+    </div>
+  </div>
+  <table class="res">
+    <tr><th>Qabul</th><th>Qo'lda (A)</th><th>SI tekshirish (B)</th><th>AI ishlashi</th><th>Tejalgan</th><th>Doza xatosi (B)</th><th>Doza xatosi (A)</th></tr>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.s.id }}. {{ row.s.title }}</td>
+      <td>{% if row.a %}{{ row.a.seconds|floatformat:0 }} s{% else %}—{% endif %}</td>
+      <td>{% if row.b %}{{ row.b.seconds|floatformat:0 }} s{% else %}—{% endif %}</td>
+      <td>{% if row.b and row.b.ai_seconds %}{{ row.b.ai_seconds|floatformat:0 }} s{% else %}—{% endif %}</td>
+      <td>{% if row.saved is not None %}<b>{{ row.saved }}%</b>{% else %}—{% endif %}</td>
+      <td>{% if row.b %}{{ row.b.dose_errors }}{% if row.b.details %} <span class="muted" title="{{ row.b.details|join:'; ' }}">ⓘ</span>{% endif %}{% else %}—{% endif %}</td>
+      <td>{% if row.a %}{{ row.a.dose_errors }}{% if row.a.details %} <span class="muted" title="{{ row.a.details|join:'; ' }}">ⓘ</span>{% endif %}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <th>O'rtacha</th>
+      <th>{% if avg_a %}{{ avg_a|floatformat:0 }} s{% else %}—{% endif %}</th>
+      <th>{% if avg_b %}{{ avg_b|floatformat:0 }} s{% else %}—{% endif %}</th>
+      <th></th>
+      <th>{% if avg_saved is not None %}{{ avg_saved }}%{% else %}—{% endif %}</th>
+      <th>{{ dose_total }}</th><th></th>
+    </tr>
+  </table>
+  <p class="verdict" style="margin:14px 0 0">
+    {% if confirmed is None %}<span class="muted">Natija: 5 ta qabul tugagach chiqadi.</span>
+    {% elif confirmed %}✅ Gipoteza tasdiqlandi: vaqt {{ avg_saved }}% tejaldi, dozalarda xato yo'q.
+    {% else %}❌ Gipoteza tasdiqlanmadi: tejalgan vaqt {{ avg_saved }}%{% if dose_total %}, doza xatolari: {{ dose_total }}{% endif %}.{% endif %}
+  </p>
+  <p class="muted" style="font-size:13px">Jadvalda har bir qabulning oxirgi urinishi. Barcha urinishlar CSV faylda. AI ishlash vaqti (ovozni matnga aylantirish) shifokor vaqtiga qo'shilmaydi — u tekshirish vaqtidan alohida ko'rsatiladi.</p>
+</div>
+
+{{ current.id|json_script:"sv-scenario" }}
+{{ script|json_script:"sv-script" }}
+<script>
+(function () {
+  var SCENARIO = JSON.parse(document.getElementById("sv-scenario").textContent);
+  var SCRIPT = JSON.parse(document.getElementById("sv-script").textContent);
+  var PROCESS = "{% url 'panel:sinov_process' %}", SAVE = "{% url 'panel:sinov_save' %}";
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("dm"), fs = $("fs"), mode = "qolda", t0 = null, tick = null, aiSeconds = null, rec = null, busy = false;
+  function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
+  function msg(text, kind) { $("msg").innerHTML = text ? '<div class="msg ' + (kind || "ok") + '">' + text + "</div>" : ""; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function fmt(ms) { var s = ms / 1000; return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "." + Math.floor((ms % 1000) / 100); }
+
+  function medRow(m) {
+    m = m || {};
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td style="width:30%"><input placeholder="Dori" data-k="name"></td><td style="width:18%"><input placeholder="Doza" data-k="dose"></td>' +
+      '<td><input placeholder="Qanday qabul qilinadi" data-k="how"></td><td style="width:18%"><input placeholder="Muddati" data-k="duration"></td>';
+    tr.querySelectorAll("input").forEach(function (i) { i.value = m[i.dataset.k] || ""; });
+    $("meds").appendChild(tr);
+    return tr;
+  }
+  function clearForm() {
+    form.reset(); $("meds").innerHTML = ""; medRow(); medRow();
+  }
+  function meds() {
+    return Array.prototype.map.call($("meds").querySelectorAll("tr"), function (tr) {
+      var o = {}; tr.querySelectorAll("input").forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o;
+    }).filter(function (m) { return m.name || m.dose; });
+  }
+  $("addMed").addEventListener("click", function () { medRow().querySelector("input").focus(); });
+
+  function startTimer() {
+    t0 = performance.now(); $("timer").classList.add("run");
+    tick = setInterval(function () { $("timer").textContent = fmt(performance.now() - t0); }, 100);
+  }
+  function stopTimer() {
+    clearInterval(tick); tick = null; $("timer").classList.remove("run");
+    var ms = performance.now() - t0; t0 = null; $("timer").textContent = fmt(ms); return ms / 1000;
+  }
+
+  function controls(html, hint) { $("controls").innerHTML = html; $("hint").textContent = hint || ""; }
+
+  function setMode(m) {
+    if (t0 || rec || busy) return;
+    mode = m; $("modeA").classList.toggle("on", m === "qolda"); $("modeB").classList.toggle("on", m === "si");
+    clearForm(); fs.disabled = true; $("timer").textContent = "0:00.0"; msg("");
+    if (m === "qolda") {
+      controls('<button class="btn primary" id="go">▶ Boshlash</button>',
+        "Suhbat tugagach «Boshlash»ni bosing va formani qo'lda to'ldiring. Tugatgach «Tayyor».");
+      $("go").onclick = function () {
+        fs.disabled = false; startTimer(); form.querySelector("textarea").focus();
+        controls('<button class="btn primary" id="done">✓ Tayyor</button>', "Vaqt ketyapti — formani to'ldiring.");
+        $("done").onclick = function () { save(stopTimer()); };
+      };
+    } else {
+      controls('<button class="btn primary" id="mic">🎙 Suhbatni yozish</button> <button class="btn" id="fromText">Mikrofonsiz: ssenariy matnidan</button>',
+        "Suhbatni yozing. SI formani to'ldiradi, so'ng vaqt boshlanadi: yozuvni tekshiring, kerak bo'lsa tuzating va «Tasdiqlash»ni bosing.");
+      $("mic").onclick = function () { rec ? stopRec() : startRec(); };
+      $("fromText").onclick = function () { var fd = new FormData(); fd.append("transcript", SCRIPT); send(fd); };
+    }
+  }
+  $("modeA").onclick = function () { setMode("qolda"); };
+  $("modeB").onclick = function () { setMode("si"); };
+
+  async function send(fd) {
+    if (busy) return; busy = true; msg("SI yozuvni tayyorlayapti…", "warn");
+    var a0 = performance.now();
+    try {
+      var r = await fetch(PROCESS, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-CSRFToken": csrf() } });
+      var d = await r.json();
+      if (!r.ok) { msg(esc(d.error || "Xatolik"), "err"); return; }
+      aiSeconds = (performance.now() - a0) / 1000;
+      fill(d);
+      fs.disabled = false; startTimer();
+      controls('<button class="btn primary" id="ok">✓ Tasdiqlash</button>', "Vaqt ketyapti — yozuvni tekshiring. Sariq — dozalar, qizil — suhbatda aytilmagan raqam.");
+      $("ok").onclick = function () { save(stopTimer()); };
+      var warn = (d.checks || []).map(esc).join("<br>");
+      msg("SI " + aiSeconds.toFixed(1) + " soniyada tayyorladi." + (warn ? "<br>" + warn : ""), warn ? "warn" : "ok");
+    } catch (e) { msg("Server bilan aloqa yo'q. Qayta urinib ko'ring.", "err"); }
+    finally { busy = false; }
+  }
+  function fill(d) {
+    clearForm(); $("meds").innerHTML = "";
+    ["complaint", "history", "examination", "diagnosis", "plan", "next_visit"].forEach(function (k) { form.elements[k].value = d[k] || ""; });
+    var v = d.vitals || {}; ["bp", "pulse", "temp"].forEach(function (k) { form.elements[k].value = v[k] || ""; });
+    var bad = {}; (d.dose_flags || []).forEach(function (f) { bad[f.index] = true; });
+    (d.medications || []).forEach(function (m, i) {
+      var dose = medRow(m).querySelector('[data-k="dose"]');
+      dose.classList.add(bad[i] ? "dose-bad" : "dose-ai");
+    });
+    if (!(d.medications || []).length) medRow();
+  }
+  async function save(seconds) {
+    fs.disabled = true;
+    var body = { scenario: SCENARIO, mode: mode, seconds: seconds, medications: meds(), ai_seconds: mode === "si" ? aiSeconds : null };
+    try {
+      var r = await fetch(SAVE, { method: "POST", body: JSON.stringify(body), credentials: "same-origin",
+        headers: { "X-CSRFToken": csrf(), "Content-Type": "application/json" } });
+      var d = await r.json();
+      if (!r.ok) { msg(esc(d.error || "Saqlanmadi"), "err"); return; }
+      msg("Saqlandi: " + seconds.toFixed(1) + " soniya. Doza xatolari: " + d.dose_errors +
+        (d.notes.length ? "<br>" + d.notes.map(esc).join("<br>") : "") + '<br><a href="?s=' + SCENARIO + '">Jadvalni yangilash →</a>',
+        d.dose_errors ? "err" : "ok");
+      controls('<a class="btn primary" href="?s=' + SCENARIO + '">Davom etish</a>', "");
+    } catch (e) { msg("Saqlanmadi: server bilan aloqa yo'q.", "err"); }
+  }
+
+  // --- WAV yozish (16 kHz, mono) — AI-kotib sahifasidagi bilan bir xil ---
+  function encodeWav(samples, rate) {
+    var buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data");
+    v.setUint32(40, samples.length * 2, true);
+    for (var i = 0, o = 44; i < samples.length; i++, o += 2) {
+      var s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function downsample(chunks, from, to) {
+    var len = chunks.reduce(function (n, c) { return n + c.length; }, 0), all = new Float32Array(len), off = 0;
+    chunks.forEach(function (c) { all.set(c, off); off += c.length; });
+    if (from === to) return all;
+    var ratio = from / to, out = new Float32Array(Math.floor(len / ratio));
+    for (var i = 0; i < out.length; i++) {
+      var a = Math.floor(i * ratio), b = Math.min(len, Math.floor((i + 1) * ratio)), sum = 0;
+      for (var j = a; j < b; j++) sum += all[j];
+      out[i] = sum / Math.max(1, b - a);
+    }
+    return out;
+  }
+  async function startRec() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg("Bu brauzerda mikrofon ishlamaydi (HTTPS kerak). «Mikrofonsiz» tugmasini ishlating.", "err"); return; }
+    var stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { msg("Mikrofonga ruxsat berilmadi yoki mikrofon topilmadi.", "err"); return; }
+    var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+    proc.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    src.connect(proc); proc.connect(ctx.destination);
+    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, t0: Date.now() };
+    $("mic").classList.add("rec-on"); $("mic").textContent = "■ Yozishni tugatish"; msg("Yozilmoqda… Suhbat tugagach tugmani bosing.", "warn");
+  }
+  function stopRec() {
+    var st = rec; rec = null;
+    try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
+    st.stream.getTracks().forEach(function (t) { t.stop(); });
+    var rate = st.ctx.sampleRate; st.ctx.close();
+    $("mic").classList.remove("rec-on"); $("mic").textContent = "🎙 Suhbatni yozish";
+    if (Date.now() - st.t0 < 3000) { msg("Juda qisqa yozuv. Qayta yozing.", "err"); return; }
+    var fd = new FormData(); fd.append("audio", encodeWav(downsample(st.chunks, rate, 16000), 16000), "sinov.wav");
+    send(fd);
+  }
+  window.addEventListener("beforeunload", function (e) { if (t0 || rec) { e.preventDefault(); e.returnValue = ""; } });
+  setMode("qolda");
+})();
+</script>
+{% endblock %}
