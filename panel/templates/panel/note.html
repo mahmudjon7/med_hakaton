@@ -66,7 +66,7 @@
       {% if note %}<span class="pill {% if note.status == 'final' %}final-pill{% else %}draft-pill{% endif %}">{{ note.get_status_display }}</span>{% endif %}</h1>
     <div class="visit">
       <span>Shifokor: <b>{{ hdr.doctor }}</b> ({{ hdr.specialty }})</span>
-      <span>{% if hdr.bot %}Telegram bot orqali{% else %}Qabul{% endif %}: <b>{{ hdr.date|date:"d.m.Y" }} {{ hdr.time }}</b></span>
+      <span>{% if hdr.new %}Yangi yozuv{% elif hdr.bot %}Telegram bot orqali{% else %}Qabul{% endif %}: <b>{{ hdr.date|date:"d.m.Y" }} {{ hdr.time }}</b></span>
       {% if hdr.phone %}<span>Telefon: <b>{{ hdr.phone }}</b></span>{% endif %}
     </div>
   </div>

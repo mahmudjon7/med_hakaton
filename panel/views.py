@@ -404,7 +404,13 @@ def _scribe_llm():
 
 def _note_page(request, note, booking):
     """AI-kotib sahifasi: qabulga bog'langan yozuv (booking) yoki botdan kelgan qabulsiz yozuv (note)."""
-    if booking is not None:
+    if booking is None and note is None:  # yangi qabulsiz yozuv (telefon/panel): saqlangach yozuvga aylanadi
+        d = request.doctor
+        now = timezone.localtime()
+        hdr = {"name": "Yangi bemor", "date": now.date(), "time": now.strftime("%H:%M"), "phone": "", "new": True}
+        save_url = reverse("panel:note_new_save")
+        process_url = reverse("panel:note_new_process")
+    elif booking is not None:
         d = booking.slot.doctor
         hdr = {"name": booking.patient_name, "date": booking.slot.date, "time": booking.slot.start_time.strftime("%H:%M"),
                "phone": booking.phone}
@@ -430,6 +436,49 @@ def _note_page(request, note, booking):
 def note_page(request, booking_pk):
     booking = get_object_or_404(_bookings(request).select_related("slot__doctor__specialty"), pk=booking_pk)
     return _note_page(request, VisitNote.objects.filter(booking=booking).first(), booking)
+
+
+def _doctor_required(view):
+    """Qabulsiz yangi yozuv faqat shifokor akkauntidan (yozuv kimning nomidan ekani aniq bo'lishi uchun)."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if request.doctor is None:
+            messages.error(request, "Yangi yozuvni shifokor akkaunti ochadi (klinika admini — «Qabullar» orqali).")
+            return redirect("panel:notes")
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+@clinic_required
+@_doctor_required
+def note_new(request):
+    """Qabulsiz yangi yozuv: telefonda ochib, suhbatni yozish (kengaytma uni DMED formasiga joylaydi)."""
+    return _note_page(request, None, None)
+
+
+@clinic_required
+@_doctor_required
+@require_POST
+def note_new_process(request):
+    return _process(request, None, request.doctor)
+
+
+@clinic_required
+@_doctor_required
+@require_POST
+def note_new_save(request):
+    note = VisitNote(doctor=request.doctor, created_by=request.user, source="audio" if request.POST.get("audio_id") else "text")
+    apply_note_post(note, request.POST)
+    if not any(getattr(note, key) for key, _ in VisitNote.FIELDS):
+        messages.error(request, "Yozuv bo'sh — avval suhbatni yozib oling yoki maydonlarni to'ldiring.")
+        return redirect("panel:note_new")
+    if request.POST.get("action") == "final":
+        note.status = VisitNote.FINAL
+        note.finalized_at = timezone.now()
+    note.save()
+    _link_audio(request, note)
+    messages.success(request, "Yozuv saqlandi. Kompyuterdagi kengaytmada «Qabul»ni tanlab DMED formasini to'ldiring.")
+    return redirect("panel:note_detail", pk=note.pk)
 
 
 @clinic_required

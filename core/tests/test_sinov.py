@@ -56,3 +56,21 @@ def test_sinov_results_are_per_clinic(client, env):  # noqa: F811
     SinovNatija.objects.create(clinic=env["cb"], scenario=1, mode="qolda", seconds=99)
     _doctor_login(client, env["doc"])
     assert "99 s" not in client.get("/panel/sinov/").content.decode()
+
+
+def test_new_note_without_booking_and_test_card(client, env):  # noqa: F811
+    """Telefonda qabulsiz yangi yozuv: sahifa, bo'sh saqlash rad etiladi, to'ldirilgani shifokor nomidan saqlanadi."""
+    from core.models import VisitNote
+    assert client.get("/test-karta/").status_code == 200  # hakamlar sahifasi ochiq
+    assert client.get("/panel/notes/new/").status_code == 302  # kirmagan — login
+    _doctor_login(client, env["doc"])
+    page = client.get("/panel/notes/new/").content.decode()
+    assert "Yangi yozuv" in page and "/panel/notes/new/save/" in page
+    before = VisitNote.objects.count()
+    assert client.post("/panel/notes/new/save/", {"action": "draft"}).status_code == 302
+    assert VisitNote.objects.count() == before  # bo'sh yozuv saqlanmaydi
+    r = client.post("/panel/notes/new/save/", {"action": "final", "complaint": "Bosh og'riq",
+                                               "diagnosis": "Gipertenziya", "patient_full_name": "Aliyev Vali"})
+    note = VisitNote.objects.latest("pk")
+    assert r.status_code == 302 and r["Location"] == f"/panel/notes/{note.pk}/"
+    assert note.doctor == env["doc"] and note.booking_id is None and note.status == VisitNote.FINAL

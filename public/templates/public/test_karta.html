@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ambulator ko'rik kartasi — hakamlar uchun test</title>
+<style>
+  :root { --ink:#1d2733; --muted:#66727f; --line:#d3dae1; --blue:#1f5fbf; --bg:#eef2f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  .test { background:#b42318; color:#fff; text-align:center; padding:8px 12px; font-weight:600; font-size:13px; }
+  header { background:#16365f; color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header b { font-size:16px; } header span { opacity:.8; font-size:13px; }
+  main { max-width:900px; margin:20px auto; padding:0 16px 40px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px 22px; margin-bottom:16px; }
+  h1 { font-size:18px; margin:0 0 2px; } h2 { font-size:14px; margin:0 0 6px; color:var(--blue); text-transform:uppercase; letter-spacing:.04em; }
+  p.n { margin:0; color:var(--muted); font-size:13px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; }
+  .row4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px 12px; }
+  @media (max-width:640px) { .row, .row4 { grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; margin:10px 0 4px; font-size:13px; }
+  input, textarea, select { width:100%; padding:7px 9px; border:1px solid #c3ccd5; border-radius:5px; font:inherit; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:2px solid #9cc1f5; border-color:var(--blue); }
+  textarea { min-height:64px; resize:vertical; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  button { padding:9px 20px; border-radius:5px; border:1px solid #c3ccd5; background:#fff; font:inherit; cursor:pointer; }
+  button.p { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .note { margin-top:12px; padding:10px 12px; border-radius:6px; background:#ecfdf3; color:#067647; display:none; }
+  .how { font-size:13px; color:var(--muted); } .how ol { margin:6px 0 0; padding-left:20px; }
+</style>
+</head>
+<body>
+<div class="test">⚠ HAKAMLAR UCHUN TEST SAHIFASI — haqiqiy tibbiy tizim emas. Ma'lumot hech qayerga yuborilmaydi va saqlanmaydi.</div>
+<header><b>Ambulator ko'rik kartasi</b><span>Qabul AI · sinov stendi (DMED formasiga o'xshash maydonlar)</span></header>
+<main>
+  <div class="card how">
+    <b>Qanday sinaladi</b>
+    <ol>
+      <li>Telefonda Qabul AI ilovasini oching (panel → «📱 Telefonga o'rnatish» QR kodi) → «Yozuvlar» → «🎙 Yangi yozuv» → suhbatni yozing va saqlang.</li>
+      <li>Shu sahifani Chrome'da ochib, «Qabul AI» kengaytmasini oching → yozuvni tanlang → «To'ldirish».</li>
+      <li>Kengaytma maydonlarni to'ldiradi. Tekshirib, «Saqlash»ni o'zingiz bosasiz.</li>
+    </ol>
+  </div>
+
+  <form id="karta" class="card" autocomplete="off">
+    <h1>Ambulator ko'rik varaqasi</h1>
+    <p class="n">Yorliqlar ataylab aralash (o'zbekcha, ruscha, qisqartmalar) — haqiqiy formalardagidek.</p>
+
+    <h2 style="margin-top:16px">Bemor</h2>
+    <div class="row">
+      <div><label for="fio">Familiya, ism, otasining ismi</label><input id="fio" name="fio"></div>
+      <div><label for="dob">Дата рождения</label><input id="dob" name="dob" placeholder="ДД.ММ.ГГГГ"></div>
+      <div><label for="sex">Jinsi</label><select id="sex" name="sex"><option></option><option>Erkak</option><option>Ayol</option></select></div>
+      <div><label for="pinfl">ПИНФЛ</label><input id="pinfl" name="pinfl" inputmode="numeric"></div>
+      <div><label for="pass">Pasport seriyasi va raqami</label><input id="pass" name="pass"></div>
+      <div><label for="addr">Yashash manzili</label><input id="addr" name="addr"></div>
+    </div>
+
+    <h2 style="margin-top:18px">Ko'rik</h2>
+    <label for="reason">Murojaat sababi</label><input id="reason" name="reason">
+    <label for="zhalob">Жалобы</label><textarea id="zhalob" name="zhalob"></textarea>
+    <label for="anam">Anamnez morbi</label><textarea id="anam" name="anam"></textarea>
+    <label for="osmotr">Объективный осмотр</label><textarea id="osmotr" name="osmotr"></textarea>
+    <div class="row4">
+      <div><label for="ad">АД (mm sim. ust.)</label><input id="ad" name="ad"></div>
+      <div><label for="ps">Ps</label><input id="ps" name="ps"></div>
+      <div><label for="t">T°</label><input id="t" name="t"></div>
+      <div><label for="ves">Vazn, kg</label><input id="ves" name="ves"></div>
+    </div>
+
+    <h2 style="margin-top:18px">Tashxis va davolash</h2>
+    <div class="row">
+      <div><label for="dx">Asosiy tashxis</label><input id="dx" name="dx"></div>
+      <div><label for="mkb">МКБ-10</label><input id="mkb" name="mkb"></div>
+    </div>
+    <label for="naz">Назначения (dori vositalari)</label><textarea id="naz" name="naz"></textarea>
+    <label for="lab">Tahlil va tekshiruvlarga yo'llanma</label><textarea id="lab" name="lab"></textarea>
+    <label for="rec">Tavsiyalar</label><textarea id="rec" name="rec"></textarea>
+    <label for="next">Qayta ko'rik sanasi</label><input id="next" name="next">
+
+    <div class="btns" style="margin-top:18px">
+      <button type="submit" class="p">Saqlash</button>
+      <button type="reset">Tozalash</button>
+    </div>
+    <div class="note" id="saved">✓ Test: forma tekshirildi. Bu sinov sahifasi — ma'lumot hech qayerga yuborilmadi.</div>
+  </form>
+</main>
+<script>
+  document.getElementById("karta").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = document.getElementById("saved"); n.style.display = "block"; n.scrollIntoView({ block: "nearest" });
+  });
+  document.getElementById("karta").addEventListener("reset", function () { document.getElementById("saved").style.display = "none"; });
+</script>
+</body>
+</html>

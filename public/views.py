@@ -45,3 +45,8 @@ def privacy(request):
     import os
     return render(request, "public/maxfiylik.html", {
         "contact": os.getenv("PRIVACY_CONTACT", "").strip(), "updated": "14.12.2026"})
+
+
+def test_karta(request):
+    """Hakamlar uchun sinov: DMED formasiga o'xshash maydonlar (haqiqiy tizim emas, hech narsa yuborilmaydi)."""
+    return render(request, "public/test_karta.html")
