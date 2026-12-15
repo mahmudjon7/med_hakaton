@@ -98,16 +98,17 @@ kpi.forEach(([v, l], i) => {
 const head = ["", "Gemini (hozir)", "O'z modelimiz (keyin)"].map((t) => ({ text: t, options: { bold: true, fill: { color: "EEF6F6" } } }));
 const rows = [head,
   ["1 shifokor to'laydi / oy", "250 000 so'm", "250 000 so'm"],
-  ["AI xarajati / 1 shifokor / oy", "≈ 109 000 so'm", "≈ 48 000 so'm"],
+  ["Google'ga AI uchun to'lov", "har qabul uchun to'laymiz", { text: "0 so'm — faqat server puli", options: { bold: true, color: "028090" } }],
+  ["Xarajat / 1 shifokor / oy", "≈ 109 000 so'm", "≈ 48 000 so'm (30 shifokorda)"],
   ["Bizda qoladi (yalpi foyda)", { text: "≈ 56 %", options: { bold: true } }, { text: "≈ 81 %", options: { bold: true } }],
-  ["10 shifokor: AI sarfi / oy", "≈ 1,1–1,6 mln so'm", "GPU + elektr"],
-  ["Ma'lumot yig'ish (100 soat ovoz)", "≈ 7 kun, ≈ 126 000 so'm", "—"],
+  ["10 shifokor: xarajat / oy", "≈ 1,1–1,6 mln so'm", "o'z GPU: elektr ≈ 0,4 mln; ijara: ≈ 3,9 mln"],
+  ["10 shifokordan 100 soat ovoz", "≈ 3 kun, ≈ 126 000 so'm", "shu ovozda o'qitish: 0,15–0,4 mln, bir marta"],
 ];
-s.addTable(rows, { x: 0.6, y: 3.45, w: 12.1, colW: [4.3, 3.9, 3.9], fontSize: 15, color: C.text1, rowH: 0.45, valign: "middle",
+s.addTable(rows, { x: 0.6, y: 3.3, w: 12.1, colW: [3.7, 3.4, 5.0], fontSize: 15, color: C.text1, rowH: 0.41, valign: "middle",
   border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "money table" });
 T(s, "Raqamlar taxmin (1 qabul ≈ $0.018, kurs 12 600 so'm). Jamoa maoshi, reklama va soliq kirmagan. Sinov oyida o'lchanib, yangilanadi.",
   { x: 0.6, y: 6.25, w: 12.1, h: 0.35, fontSize: 12, color: C.accent5 });
-T(s, "Manba: ai.google.dev/pricing (Gemini narxi), hostinger.com va amcompute.com (GPU narxi); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
+T(s, "Manba: ai.google.dev/pricing (Gemini narxi), gpu-mart.com (GPU server ijarasi), hostinger.com va amcompute.com (o'qitish); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
 // 4. DMED'dagi davlat shifoxonalari va tushum
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
