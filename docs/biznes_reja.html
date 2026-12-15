@@ -32,7 +32,7 @@ ul { margin: 4px 0 6px 18px; padding: 0; } li { margin: 2px 0; }
   <li><b>Muammo:</b> shifokor qabul vaqtining katta qismini DMED formasini qo'lda to'ldirishga sarflaydi.</li>
   <li><b>Yechim:</b> AI suhbatni yozib oladi, formani to'ldiradi; shifokor faqat tekshiradi va «Saqlash»ni o'zi bosadi.
     Suhbatda aytilmagan narsa yozilmaydi, doza suhbatdagi raqam bilan solishtiriladi.</li>
-  <li><b>Isbot:</b> 4 ta klinika vakili bilan suhbat o'tkazildi — sinovga ham, oylik to'lovga ham tayyor.</li>
+  <li><b>Isbot:</b> 4 ta shifokor bilan suhbat o'tkazildi — sinovga ham, oylik to'lovga ham tayyor.</li>
 </ul>
 
 <h2>2. Mahsulot</h2>
@@ -43,13 +43,13 @@ ul { margin: 4px 0 6px 18px; padding: 0; } li { margin: 2px 0; }
 <tr><td>Mobil ilova (panel QR kodi orqali o'rnatiladi)</td><td>Telefondagi shifokor</td><td>PWA (HTML/CSS/JS)</td></tr>
 <tr><td>103 ilovasi</td><td>Tez yordam brigadasi</td><td>PWA</td></tr>
 <tr><td>Shifokor / admin paneli, AI kunlik hisobot</td><td>Shifokor, klinika admini</td><td>Python — Django</td></tr>
-<tr><td>Markaziy backend va baza, super panel</td><td>Biz (hamma klinika bitta serverda)</td><td>Python — Django</td></tr>
+<tr><td>Markaziy backend va baza, super panel</td><td>Biz (hamma shifokor bitta serverda)</td><td>Python — Django</td></tr>
 <tr><td>AI</td><td>—</td><td>Google Gemini API → keyin o'z modelimiz</td></tr>
 </table>
 
 <h2>3. Biznes model</h2>
 <ul>
-  <li><b>Mijoz va to'lovchi:</b> xususiy klinikalar va poliklinikalar, keyin 103 stansiyalari.</li>
+  <li><b>Mijoz va to'lovchi:</b> shifokor (poliklinika, shifoxona, xususiy amaliyot), keyin 103 stansiyalari.</li>
   <li><b>Model:</b> SaaS — <b>1 oy bepul sinov</b>, keyin <b>oylik obuna, shifokor boshiga</b> <span class="tag q">QAROR</span>.</li>
   <li><b>Taklif narxi:</b> 250 000 so'm / shifokor / oy <span class="tag q">QAROR</span> (yakuniy narx o'lchangan xarajatdan keyin tasdiqlanadi).</li>
 </ul>
@@ -81,7 +81,7 @@ bemor ma'lumoti uchun faqat pullik API. Bepul tarif limiti: Flash-Lite uchun kun
   <div>AI xarajati<b>≈ 113–164 ming</b><span class="tag t">TAXMIN</span> ($9–13 × 12 600)</div>
   <div>Yalpi foyda<b>≈ 86–137 ming</b>≈ 35–55 %</div>
 </div>
-<p>Misol: 10 shifokorli klinika → 2,5 mln so'm/oy tushum. 1 oy bepul sinov bizga ≈ $86–130 turadi.
+<p>Misol: 10 shifokor → 2,5 mln so'm/oy tushum. 1 oy bepul sinov bizga ≈ $86–130 turadi.
 Dollar kursi 12 600 so'm deb olingan <span class="tag t">TAXMIN</span>.</p>
 
 <h2>6. O'z modelimiz: qancha audio kerak va shungacha qancha sarflaymiz</h2>
@@ -104,7 +104,7 @@ ochiq Whisper-medium modeli bor (WER 7–14 % turli testlarda) [5]. Biz unga faq
 <tr><td>4. Mavjud o'zbek modeli hajmi</td><td class="n">753 soat</td><td class="n">4 108</td><td class="n">≈ 21 kun (1 oy)</td><td class="n">≈ $74</td></tr>
 </table>
 <div class="note"><b>Asosiy shart — audio emas, to'g'ri matn.</b> O'qitish uchun har bir audioning tekshirilgan matni kerak.
-Audio faqat klinika roziligi bilan saqlanadi (dasturda bor, shifrlangan). Shifokor tuzatgan transkripsiya
+Audio faqat rozilik bilan saqlanadi (dasturda bor, shifrlangan). Shifokor tuzatgan transkripsiya
 («transcript_fixed») — o'qitish uchun eng ishonchli ma'lumot. Qancha qabul tuzatiladi — sinov oyida o'lchanadi.</div>
 
 <table>
@@ -121,9 +121,9 @@ O'tish kodni o'zgartirmaydi: <code>.env</code> da <code>AI_PROVIDER=local</code>
 <h2>7. Reja</h2>
 <table>
 <tr><th>Bosqich</th><th>Nima</th><th>Natija</th></tr>
-<tr><td>1-oy</td><td>4 klinikada bepul sinov, Gemini</td><td>haqiqiy xarajat va vaqt tejash o'lchanadi; 100+ soat audio</td></tr>
+<tr><td>1-oy</td><td>4 shifokorda bepul sinov, Gemini</td><td>haqiqiy xarajat va vaqt tejash o'lchanadi; 100+ soat audio</td></tr>
 <tr><td>2-oy</td><td>To'lovga o'tish, birinchi Whisper o'qitish</td><td>birinchi tushum; o'z modeli Gemini bilan solishtiriladi</td></tr>
-<tr><td>3–6-oy</td><td>Yangi klinikalar, 103 stansiyalari</td><td>50+ shifokor → o'z modelga o'tish hisobi</td></tr>
+<tr><td>3–6-oy</td><td>Yangi shifokorlar, 103 stansiyalari</td><td>50+ shifokor → o'z modelga o'tish hisobi</td></tr>
 </table>
 
 <h2>8. Xavflar</h2>
