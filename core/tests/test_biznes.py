@@ -46,6 +46,9 @@ def test_trial_extend_and_biznes_page(client, env, settings):  # noqa: F811
     assert clinic.plan == Clinic.PAID
     page = client.get("/super/biznes/").content.decode()
     assert "500 000" in page.replace("\xa0", " ") and "114,05" in page  # MRR va prognoz $
+    # Shifokor foydasi (sukut): 2 soat / 11 daq = 10 bemor; 10 * 40 000 * 24 = 9 600 000; 20 shifokor sof = 187 000 000
+    t = page.replace("\xa0", " ")
+    assert "+10" in t and "9 600 000" in t and "9 350 000" in t and "187 000 000" in t
 
 
 def test_trim_silence_keeps_speech_drops_long_pauses():

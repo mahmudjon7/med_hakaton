@@ -296,6 +296,17 @@ def biznes(request):
     forecast = {"minutes": round(f_min), "visits": round(f["doctors"] * f["visits"] * f["days"]),
                 "usd": f_usd, "som": som(f_usd)}
 
+    # Shifokor foydasi: DMED'ga ketadigan vaqt bo'shasa, shifokor qo'shimcha bemor qabul qiladi
+    g = {"g_doctors": _num(request, "g_doctors", 20, 1, 1000), "g_hours": _num(request, "g_hours", 2, 0.25, 8),
+         "g_minutes": _num(request, "g_minutes", 11, 1, 60), "g_price": _num(request, "g_price", 40000, 0, 10**7),
+         "g_fee": _num(request, "g_fee", 250000, 0, 10**7), "g_days": _num(request, "g_days", 24, 1, 31)}
+    extra_day = int(g["g_hours"] * 60 // g["g_minutes"])  # bo'shagan vaqtga sig'adigan to'liq qabullar
+    per_doc_month = extra_day * g["g_price"] * g["g_days"]
+    gain = {"extra_day": extra_day, "per_doc_day": extra_day * g["g_price"], "per_doc_month": per_doc_month,
+            "per_doc_net": per_doc_month - g["g_fee"], "clinic_month": per_doc_month * g["g_doctors"],
+            "clinic_fee": g["g_fee"] * g["g_doctors"], "clinic_net": (per_doc_month - g["g_fee"]) * g["g_doctors"],
+            "ratio": round(per_doc_month / g["g_fee"], 1) if g["g_fee"] else None}
+
     audios = list(ScribeAudio.objects.all())
     data = {
         "audios": len(audios),
@@ -308,6 +319,6 @@ def biznes(request):
         "today": today, "p": p, "cur": "so'm" if rate else "$", "trial": trial, "paid": paid, "mrr": mrr, "rows": rows, "tot": tot,
         "minutes": round(minutes, 1), "total_usd": total_usd, "total_som": som(total_usd), "usd_per_min": usd_per_min,
         "som_per_min": som(usd_per_min), "per_request_som": som(total_usd / tot["n"]) if total_usd is not None and tot["n"] else None,
-        "f": f, "forecast": forecast, "data": data,
+        "f": f, "forecast": forecast, "data": data, "g": g, "gain": gain,
         "ending": sorted([c for c in trial if c.days_left is not None and c.days_left <= 7], key=lambda c: c.days_left),
     })

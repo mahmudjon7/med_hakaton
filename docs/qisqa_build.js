@@ -107,6 +107,36 @@ s.addTable(rows, { x: 0.6, y: 3.45, w: 12.1, colW: [4.3, 3.9, 3.9], fontSize: 15
 T(s, "Raqamlar taxmin (1 qabul ≈ $0.018, kurs 12 600 so'm). Jamoa maoshi, reklama va soliq kirmagan. Sinov oyida o'lchanib, yangilanadi.",
   { x: 0.6, y: 6.35, w: 12.1, h: 0.4, fontSize: 12, color: C.accent5 });
 
+// 4. Shifokor foydasi
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
+s.addText("Shifokorga foyda: DMED vaqti bemorga qaytadi", { placeholder: "title" });
+const flow = [["2 soat", "kuniga DMED'ga ketadi"], ["÷ 11 daqiqa", "1 bemorga"], ["+10 bemor", "kuniga qo'shimcha"], ["× 40 000", "so'm — 1 qabul narxi"]];
+flow.forEach(([v, l], i) => {
+  const x = 0.6 + i * 3.08;
+  card(s, x, 1.4, 2.85, 1.5, "flow " + (i + 1), i === 2 ? C.accent1 : C.background2);
+  T(s, v, { x: x + 0.2, y: 1.55, w: 2.45, h: 0.7, fontSize: 28, bold: true, color: i === 2 ? C.background1 : C.accent1, fontFace: "Cambria" });
+  T(s, l, { x: x + 0.2, y: 2.3, w: 2.45, h: 0.5, fontSize: 14, color: i === 2 ? C.background1 : C.accent5 });
+});
+const h2 = ["", "1 shifokor", "Klinika (20 shifokor)"].map((t) => ({ text: t, options: { bold: true, fill: { color: "EEF6F6" } } }));
+const r2 = [h2,
+  ["Qo'shimcha tushum / kun", "400 000 so'm", "8 mln so'm"],
+  ["Qo'shimcha tushum / oy (24 kun)", "9,6 mln so'm", "192 mln so'm"],
+  ["Bizga obuna / oy", "250 000 so'm", "5 mln so'm"],
+  [{ text: "Shifokorda qoladi / oy", options: { bold: true } }, { text: "9,35 mln so'm", options: { bold: true, color: "028090" } }, { text: "187 mln so'm", options: { bold: true, color: "028090" } }],
+];
+s.addTable(r2, { x: 0.6, y: 3.2, w: 8.1, colW: [3.5, 2.2, 2.4], fontSize: 15, color: C.text1, rowH: 0.47, valign: "middle",
+  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "gain table" });
+card(s, 9.0, 3.2, 3.7, 2.35, "market");
+T(s, [
+  { text: "Bozor (stat.uz)", options: { bold: true, breakLine: true } },
+  { text: "8 912 ambulatoriya-poliklinika", options: { bullet: true, breakLine: true } },
+  { text: "≈ 1 987 shifoxona", options: { bullet: true, breakLine: true } },
+  { text: "112,4 ming shifokor", options: { bullet: true, breakLine: true } },
+  { text: "o'rtacha ≈ 10 shifokor / muassasa", options: { bullet: true } },
+], { x: 9.2, y: 3.35, w: 3.4, h: 2.1, fontSize: 14, paraSpaceAfter: 4 });
+T(s, "Obuna qo'shimcha tushumdan 38 baravar kam. Faraz: bo'shagan 2 soatning hammasi bemorga ketadi va bemor oqimi yetarli. AI yozuvini tekshirish ham vaqt oladi — haqiqiy tejashni sinov stendi o'lchaydi.",
+  { x: 0.6, y: 5.8, w: 12.1, h: 0.8, fontSize: 13, color: C.accent5 });
+
 (async () => {
   await pres.writeFile({ fileName: "Qabul_AI_qisqa.pptx" });
   await applyTheme("Qabul_AI_qisqa.pptx", THEME);

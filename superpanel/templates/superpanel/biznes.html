@@ -77,6 +77,26 @@ USD_UZS=...            # dollar kursi</pre>
   </div>
 </form>
 
+<h2 style="margin:22px 0 8px">Shifokor foydasi: DMED vaqti bo'shasa</h2>
+<form class="card row" method="get" style="flex-wrap:wrap; gap:12px; align-items:flex-end">
+  {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v|floatformat:0 }}">{% endfor %}
+  <label>Shifokorlar (klinikada)<br><input type="number" name="g_doctors" value="{{ g.g_doctors|floatformat:0 }}" min="1" style="width:90px"></label>
+  <label>DMED'ga ketadigan vaqt, soat/kun<br><input type="number" name="g_hours" value="{{ g.g_hours|floatformat:"-2" }}" step="0.25" min="0.25" style="width:90px"></label>
+  <label>1 bemorga, daqiqa<br><input type="number" name="g_minutes" value="{{ g.g_minutes|floatformat:0 }}" min="1" style="width:90px"></label>
+  <label>1 qabul narxi, so'm<br><input type="number" name="g_price" value="{{ g.g_price|floatformat:0 }}" min="0" style="width:110px"></label>
+  <label>Bizning obuna, so'm/oy<br><input type="number" name="g_fee" value="{{ g.g_fee|floatformat:0 }}" min="0" style="width:110px"></label>
+  <label>Ish kunlari<br><input type="number" name="g_days" value="{{ g.g_days|floatformat:0 }}" min="1" max="31" style="width:90px"></label>
+  <button class="btn primary">Hisoblash</button>
+</form>
+<div class="stats">
+  <div class="card stat"><div class="n">+{{ gain.extra_day }}</div><div class="l">qo'shimcha bemor kuniga (1 shifokor)</div></div>
+  <div class="card stat"><div class="n">{{ gain.per_doc_month|floatformat:0|intcomma }}</div><div class="l">qo'shimcha tushum, so'm/oy (1 shifokor)</div></div>
+  <div class="card stat"><div class="n">{{ gain.per_doc_net|floatformat:0|intcomma }}</div><div class="l">obunadan keyin qoladi, so'm/oy (1 shifokor)</div></div>
+  <div class="card stat"><div class="n">{{ gain.clinic_net|floatformat:0|intcomma }}</div><div class="l">klinikaga sof foyda, so'm/oy ({{ g.g_doctors|floatformat:0 }} shifokor)</div></div>
+</div>
+<p class="muted">Obuna narxi qo'shimcha tushumdan {% if gain.ratio %}<b>{{ gain.ratio }} baravar</b> kam{% endif %}. Hisob bo'shagan vaqtning hammasi bemorga ketadi deb oladi;
+AI yozuvini tekshirish ham vaqt oladi va bemor oqimi yetarli bo'lishi kerak — haqiqiy tejashni sinov stendi o'lchaydi.</p>
+
 <h2 style="margin:22px 0 8px">O'z modelimiz uchun ma'lumot</h2>
 <div class="stats">
   <div class="card stat"><div class="n">{{ data.audios }}</div><div class="l">saqlangan audio (rozilik bilan, shifrlangan)</div></div>
