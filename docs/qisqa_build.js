@@ -82,7 +82,8 @@ stages.forEach(([tag, h, pts, fill, dark], i) => {
   if (i < 2) s.addText("→", { x: x + 3.82, y: 3.4, w: 0.32, h: 0.6, fontSize: 24, bold: true, color: C.accent1, align: "center", valign: "middle", margin: 0, isTextBox: true });
 });
 T(s, "Biz ma'lumotni emas, texnologiyani sotamiz: bemor ma'lumoti hech kimga sotilmaydi (qonun: sog'liq ma'lumoti — alohida toifa).",
-  { x: 0.6, y: 6.25, w: 12.1, h: 0.5, fontSize: 14, color: C.accent5 });
+  { x: 0.6, y: 6.15, w: 12.1, h: 0.45, fontSize: 14, color: C.accent5 });
+T(s, "Manba: stat.uz (shifokorlar soni), cbu.uz va uzdaily.uz (banklar soni), dlapiperdataprotection.com (ma'lumot qonuni)", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
 // 3. Pul
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
@@ -105,7 +106,8 @@ const rows = [head,
 s.addTable(rows, { x: 0.6, y: 3.45, w: 12.1, colW: [4.3, 3.9, 3.9], fontSize: 15, color: C.text1, rowH: 0.45, valign: "middle",
   border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "money table" });
 T(s, "Raqamlar taxmin (1 qabul ≈ $0.018, kurs 12 600 so'm). Jamoa maoshi, reklama va soliq kirmagan. Sinov oyida o'lchanib, yangilanadi.",
-  { x: 0.6, y: 6.35, w: 12.1, h: 0.4, fontSize: 12, color: C.accent5 });
+  { x: 0.6, y: 6.25, w: 12.1, h: 0.35, fontSize: 12, color: C.accent5 });
+T(s, "Manba: ai.google.dev/pricing (Gemini narxi), hostinger.com va amcompute.com (GPU narxi); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
 // 4. Shifokor foydasi
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
@@ -135,7 +137,8 @@ T(s, [
   { text: "o'rtacha ≈ 10 shifokor / muassasa", options: { bullet: true } },
 ], { x: 9.2, y: 3.35, w: 3.4, h: 2.1, fontSize: 14, paraSpaceAfter: 4 });
 T(s, "Obuna qo'shimcha tushumdan 38 baravar kam. Faraz: bo'shagan 2 soatning hammasi bemorga ketadi va bemor oqimi yetarli. AI yozuvini tekshirish ham vaqt oladi — haqiqiy tejashni sinov stendi o'lchaydi.",
-  { x: 0.6, y: 5.8, w: 12.1, h: 0.8, fontSize: 13, color: C.accent5 });
+  { x: 0.6, y: 5.75, w: 12.1, h: 0.75, fontSize: 13, color: C.accent5 });
+T(s, "Manba: stat.uz va siat.stat.uz (Milliy statistika qo'mitasi), daryo.uz; 2 soat, 11 daqiqa, 40 000 so'm — jamoa hisobi, sinovda tekshiriladi", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
 (async () => {
   await pres.writeFile({ fileName: "Qabul_AI_qisqa.pptx" });
