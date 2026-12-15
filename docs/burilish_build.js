@@ -39,8 +39,8 @@ const T = (s, text, o) => s.addText(text, Object.assign({ margin: 0, isTextBox: 
 // 1. Sarlavha
 pres.addSection({ title: "Burilish" });
 let s = pres.addSlide({ masterName: "DARK", sectionTitle: "Burilish" });
-s.addText("Burilish: bemorni yozuvchi botdan shifokorning AI-kotibiga", { placeholder: "title" });
-s.addText("Nima o'zgardi, nimani sinadik, natija", { placeholder: "body" });
+s.addText("Burilish: Telegram botdan DMED uchun Chrome kengaytmasiga", { placeholder: "title" });
+s.addText("Qaysi burilishlar bo'ldi, nimani sinadik, natija", { placeholder: "body" });
 
 // 2. Oldin -> keyin
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Burilish" });
@@ -57,12 +57,12 @@ T(s, [
 s.addText("→", { x: 6.3, y: 3.5, w: 0.7, h: 0.8, fontSize: 40, bold: true, color: C.accent1, align: "center", valign: "middle", margin: 0, isTextBox: true });
 card(s, 7.0, 1.5, 5.7, 4.9, "after", C.accent1);
 T(s, "KEYIN · 30 noyabrdan", { x: 7.3, y: 1.75, w: 5.1, h: 0.4, fontSize: 14, bold: true, color: C.accent6 });
-T(s, "Shifokorning AI-kotibi", { x: 7.3, y: 2.2, w: 5.1, h: 0.6, fontSize: 28, bold: true, color: C.background1, fontFace: "Cambria" });
+T(s, "Chrome kengaytmasi", { x: 7.3, y: 2.2, w: 5.1, h: 0.6, fontSize: 28, bold: true, color: C.background1, fontFace: "Cambria" });
 T(s, [
-  { text: "qabul suhbatini eshitadi", options: { bullet: true, breakLine: true } },
-  { text: "DMED formasini o'zi to'ldiradi", options: { bullet: true, breakLine: true } },
+  { text: "DMED sahifasi ustida ishlaydi", options: { bullet: true, breakLine: true } },
+  { text: "qabul suhbatini eshitib, formani o'zi to'ldiradi", options: { bullet: true, breakLine: true } },
   { text: "shifokor tekshiradi, «Saqlash»ni o'zi bosadi", options: { bullet: true, breakLine: true } },
-  { text: "foydalanuvchi — shifokor", options: { bullet: true } },
+  { text: "foydalanuvchi — shifokor; zaxira: Windows dasturi, telefon", options: { bullet: true } },
 ], { x: 7.3, y: 3.0, w: 5.1, h: 3.2, fontSize: 16, paraSpaceAfter: 10, color: C.background1 });
 
 // 3. Yo'l
@@ -70,8 +70,8 @@ s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Burilish" });
 s.addText("Qanday yo'l bosdik", { placeholder: "title" });
 const steps = [
   ["27.11", "AI-registratura", "bot, veb-chat, klinika paneli"],
-  ["30.11", "Burilish", "AI-kotib: suhbatdan tibbiy yozuv"],
-  ["12.12", "DMED'ga yozish", "Windows dasturi va Chrome kengaytmasi"],
+  ["30.11", "1-burilish", "bemordan shifokorga: suhbatdan tibbiy yozuv"],
+  ["12.12", "2-burilish", "DMED ustida: Chrome kengaytmasi va Windows dasturi"],
   ["14.12", "Hammasi bitta tizimda", "kalit bilan kirish, QR → telefon, 103 ilovasi, AI hisobot"],
   ["15.12", "Sinov va biznes", "sinov stendi, hakamlar test-kartasi, biznes panel"],
 ];
@@ -84,6 +84,27 @@ steps.forEach(([d, h, t], i) => {
   T(s, h, { x: x + 0.15, y: 3.35, w: 1.9, h: 0.9, fontSize: 17, bold: true, color: C.text2 });
   T(s, t, { x: x + 0.15, y: 4.3, w: 1.9, h: 1.6, fontSize: 14, color: C.accent5 });
 });
+
+// 3b. Barcha burilishlar
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Burilish" });
+s.addText("Burilishlar: oldin → hozir", { placeholder: "title" });
+const pivots = [
+  ["Kim uchun", "bemor (qabulga yozilish)", "shifokor (DMED'ni to'ldirish)"],
+  ["Qayerda ishlaydi", "Telegram bot, veb-chat", "Chrome kengaytmasi DMED ustida; Windows dasturi"],
+  ["Ishning o'zi", "bo'sh vaqtni topib band qilish", "suhbatni eshitib formani to'ldirish"],
+  ["Kirish", "login va parol", "admin paneldan bir martalik kalit"],
+  ["Telefon", "yo'q", "kompyuterdagi QR → telefonga ilova"],
+  ["Tizim", "har klinikaga alohida", "bitta markaziy backend, oylik obuna"],
+  ["AI", "faqat Gemini", "Gemini hozir → o'z modelimiz keyin"],
+];
+const prow = [[
+  { text: "", options: { fill: { color: "EEF6F6" } } },
+  { text: "Oldin", options: { bold: true, fill: { color: "EEF6F6" }, color: "5B6C77" } },
+  { text: "Hozir", options: { bold: true, fill: { color: "028090" }, color: "FFFFFF" } },
+]];
+pivots.forEach(([a, b, c]) => prow.push([{ text: a, options: { bold: true, color: "0E3B43" } }, { text: b, options: { color: "5B6C77" } }, { text: c, options: { bold: true, color: "13202B" } }]));
+s.addTable(prow, { x: 0.6, y: 1.4, w: 12.1, colW: [2.6, 4.2, 5.3], fontSize: 16, rowH: 0.62, valign: "middle",
+  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: "FFFFFF" }, objectName: "pivots table" });
 
 // 4. Gipoteza va sinov
 pres.addSection({ title: "Sinov" });
