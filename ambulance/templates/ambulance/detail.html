@@ -48,6 +48,7 @@
 {% endif %}
 </form>
 
+{% include "core/_vad.html" %}
 <script>
 (function () {
   const out = document.getElementById("outcome"), hb = document.getElementById("hospBox");
@@ -80,15 +81,16 @@
     catch (e) { m.textContent = "Mikrofonga ruxsat bering (brauzer manzil satridagi 🔒 belgisi)."; return; }
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-    proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    const gate = VadGate(ctx.sampleRate);  // jim bo'laklar AI'ga yuborilmaydi
+    proc.onaudioprocess = (e) => { for (const b of gate.push(new Float32Array(e.inputBuffer.getChannelData(0)))) chunks.push(b); };
     src.connect(proc); proc.connect(ctx.destination);
     const t0 = Date.now();
-    st = { stream, ctx, src, proc, chunks, t0, timer: setInterval(() => {
+    st = { stream, ctx, src, proc, chunks, gate, t0, timer: setInterval(() => {
       const s = Math.floor((Date.now() - t0) / 1000);
       btn.textContent = "■ Tugatish  " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-      if (s >= MAX) stop();
+      if (gate.speechSec() >= MAX || s >= 2400 || gate.silentSec() >= VAD_IDLE_SEC) stop();
     }, 250) };
-    btn.style.background = "#1b1f24"; hint.textContent = "Yozilmoqda… gapiravering."; m.textContent = "";
+    btn.style.background = "#1b1f24"; hint.textContent = "Yozilmoqda… jim joylar yuborilmaydi; 1,5 daqiqa jimlikda o'zi to'xtaydi."; m.textContent = "";
   }
   async function stop() {
     const s = st; if (!s) return; st = null; clearInterval(s.timer);
@@ -96,6 +98,7 @@
     s.stream.getTracks().forEach((t) => t.stop());
     const rate = s.ctx.sampleRate; s.ctx.close(); btn.style.background = "";
     if (Date.now() - s.t0 < 3000) { btn.textContent = "🎙 Ovoz yozish"; m.textContent = "Juda qisqa. Qayta yozing."; return; }
+    if (!s.gate.heard() || s.gate.speechSec() < 2) { btn.textContent = "🎙 Ovoz yozish"; m.textContent = "Ovoz eshitilmadi — qayta yozing."; return; }
     btn.disabled = true; btn.textContent = "AI kartani to'ldirmoqda…"; hint.textContent = "10–60 soniya.";
     const fd = new FormData(); fd.append("audio", wav(down(s.chunks, rate, 16000), 16000), "103.wav");
     fd.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);

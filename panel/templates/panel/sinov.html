@@ -133,6 +133,7 @@
 
 {{ current.id|json_script:"sv-scenario" }}
 {{ script|json_script:"sv-script" }}
+{% include "core/_vad.html" %}
 <script>
 (function () {
   var SCENARIO = JSON.parse(document.getElementById("sv-scenario").textContent);
@@ -272,18 +273,24 @@
     catch (e) { msg("Mikrofonga ruxsat berilmadi yoki mikrofon topilmadi.", "err"); return; }
     var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
     var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-    proc.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    var gate = VadGate(ctx.sampleRate);  // jim bo'laklar AI'ga yuborilmaydi
+    proc.onaudioprocess = function (e) { gate.push(new Float32Array(e.inputBuffer.getChannelData(0))).forEach(function (b) { chunks.push(b); }); };
     src.connect(proc); proc.connect(ctx.destination);
-    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, t0: Date.now() };
+    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, gate: gate, t0: Date.now() };
+    rec.timer = setInterval(function () {
+      if (!rec) return;
+      if (gate.speechSec() >= 420) stopRec(); else if (gate.silentSec() >= VAD_IDLE_SEC) stopRec();
+    }, 500);
     $("mic").classList.add("rec-on"); $("mic").textContent = "■ Yozishni tugatish"; msg("Yozilmoqda… Suhbat tugagach tugmani bosing.", "warn");
   }
   function stopRec() {
-    var st = rec; rec = null;
+    var st = rec; if (!st) return; rec = null; clearInterval(st.timer);
     try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
     st.stream.getTracks().forEach(function (t) { t.stop(); });
     var rate = st.ctx.sampleRate; st.ctx.close();
     $("mic").classList.remove("rec-on"); $("mic").textContent = "🎙 Suhbatni yozish";
     if (Date.now() - st.t0 < 3000) { msg("Juda qisqa yozuv. Qayta yozing.", "err"); return; }
+    if (!st.gate.heard() || st.gate.speechSec() < 2) { msg("Ovoz eshitilmadi — mikrofonni tekshirib qayta yozing.", "err"); return; }
     var fd = new FormData(); fd.append("audio", encodeWav(downsample(st.chunks, rate, 16000), 16000), "sinov.wav");
     send(fd);
   }

@@ -13,12 +13,12 @@
   <div class="card stat"><div class="n">{{ paid|length }}</div><div class="l">oylik obunada</div></div>
   <div class="card stat"><div class="n">{{ trial|length }}</div><div class="l">bepul sinovda</div></div>
   <div class="card stat"><div class="n">{{ mrr|intcomma }}</div><div class="l">oylik tushum, so'm (MRR)</div></div>
-  <div class="card stat"><div class="n">{% if total_som is not None %}{{ total_som|intcomma }}{% else %}—{% endif %}</div><div class="l">bu oy AI xarajati, so'm</div></div>
+  <div class="card stat"><div class="n">{% if total_som is not None %}{{ total_som|intcomma }}{% else %}—{% endif %}</div><div class="l">bu oy AI xarajati, {{ cur }}</div></div>
 </div>
 
-{% if not p %}
+{% if not p or cur == '$' %}
 <div class="card" style="border-left:4px solid #d97706">
-  <b>AI narxi kiritilmagan</b> — xarajat hisoblanmayapti, faqat so'rovlar, daqiqalar va tokenlar ko'rinadi.
+  <b>AI narxi yoki dollar kursi kiritilmagan</b> — xarajat hisoblanmayapti, faqat so'rovlar, daqiqalar va tokenlar ko'rinadi.
   <code>.env</code> ga Google AI Studio narxlar sahifasidagi qiymatlarni yozing (1 mln token uchun $):
   <pre style="margin:8px 0 0">AI_PRICE_IN=...        # matn kirishi
 AI_PRICE_AUDIO_IN=...  # audio kirishi
@@ -38,14 +38,14 @@ USD_UZS=...            # dollar kursi</pre>
 <div class="stats">
   <div class="card stat"><div class="n">{{ tot.n }}</div><div class="l">AI-kotib so'rovlari</div></div>
   <div class="card stat"><div class="n">{{ minutes }}</div><div class="l">eshitilgan audio, daqiqa</div></div>
-  <div class="card stat"><div class="n">{% if som_per_min is not None %}{{ som_per_min|intcomma }}{% else %}—{% endif %}</div><div class="l">1 daqiqa audio narxi, so'm</div></div>
-  <div class="card stat"><div class="n">{% if per_request_som is not None %}{{ per_request_som|intcomma }}{% else %}—{% endif %}</div><div class="l">1 qabul o'rtacha, so'm</div></div>
+  <div class="card stat"><div class="n">{% if som_per_min is not None %}{{ som_per_min|intcomma }}{% else %}—{% endif %}</div><div class="l">1 daqiqa audio narxi, {{ cur }}</div></div>
+  <div class="card stat"><div class="n">{% if per_request_som is not None %}{{ per_request_som|intcomma }}{% else %}—{% endif %}</div><div class="l">1 qabul o'rtacha, {{ cur }}</div></div>
 </div>
 <p class="muted" style="margin:-4px 0 0">Tokenlar: kirish {{ tot.in|intcomma }}, chiqish {{ tot.out|intcomma }}.</p>
 
 <div class="card" style="padding:0; overflow-x:auto; margin-top:14px">
   <table>
-    <thead><tr><th>Klinika</th><th>Tarif</th><th class="num">Oylik narx</th><th class="num">So'rov</th><th class="num">Audio, daq</th><th class="num">AI xarajati, so'm</th><th class="num">Foyda, so'm</th></tr></thead>
+    <thead><tr><th>Klinika</th><th>Tarif</th><th class="num">Oylik narx</th><th class="num">So'rov</th><th class="num">Audio, daq</th><th class="num">AI xarajati, {{ cur }}</th><th class="num">Foyda, so'm</th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
@@ -55,7 +55,7 @@ USD_UZS=...            # dollar kursi</pre>
         <td class="num">{{ r.n }}</td>
         <td class="num">{{ r.min }}</td>
         <td class="num">{% if r.cost is not None %}{{ r.cost|intcomma }}{% else %}—{% endif %}</td>
-        <td class="num">{% if r.margin is not None %}<b style="color:{% if r.margin < 0 %}#b42318{% else %}#067647{% endif %}">{{ r.margin|intcomma }}</b>{% else %}—{% endif %}</td>
+        <td class="num">{% if r.margin is not None and cur != '$' %}<b style="color:{% if r.margin < 0 %}#b42318{% else %}#067647{% endif %}">{{ r.margin|intcomma }}</b>{% else %}—{% endif %}</td>
       </tr>
     {% empty %}<tr><td colspan="7" class="empty">Klinika yo'q.</td></tr>
     {% endfor %}
@@ -72,7 +72,7 @@ USD_UZS=...            # dollar kursi</pre>
   <button class="btn primary">Hisoblash</button>
   <div style="flex-basis:100%">
     Oyiga <b>{{ forecast.visits|intcomma }}</b> qabul, <b>{{ forecast.minutes|intcomma }}</b> daqiqa audio →
-    {% if forecast.som is not None %}AI xarajati taxminan <b>{{ forecast.som|intcomma }} so'm</b> (${{ forecast.usd|floatformat:2 }}).
+    {% if forecast.som is not None %}AI xarajati taxminan <b>{{ forecast.som|intcomma }} {{ cur }}</b> (${{ forecast.usd|floatformat:2 }}).
     {% else %}<span class="muted">xarajatni hisoblash uchun narx kiritilishi va kamida 1 daqiqa haqiqiy audio o'lchangan bo'lishi kerak.</span>{% endif %}
   </div>
 </form>

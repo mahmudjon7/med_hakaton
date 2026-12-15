@@ -2,7 +2,8 @@
 // Server faqat yozuv tuzadi va "qaysi qiymat qaysi maydonga"ni aytadi; formani shifokor brauzerida shu kengaytma
 // to'ldiradi. Hech qanday tugma bosilmaydi, hech narsa o'zi yuborilmaydi.
 const DEFAULT_SERVER = "https://77.216.146.43.sslip.io";
-const MAX_SEC = 7 * 60;
+const MAX_SEC = 7 * 60;        // AI'ga ketadigan GAP vaqti (jimliklar kesilgan) — Gemini inline < 20 MB
+const MAX_WALL_SEC = 40 * 60;  // umumiy yozish (unutib qoldirilgan bo'lsa)
 const $ = (id) => document.getElementById(id);
 let server = DEFAULT_SERVER, token = "", noteId = 0, busy = false, rec = null;
 let scan = null;      // { tabId, frames: {frameId: [...]}, fields: [{index, key, frameId, local, ...}] }
@@ -162,20 +163,22 @@ async function startRec() {
   }
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-  proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  const gate = VadGate(ctx.sampleRate);   // jim bo'laklar yig'ilmaydi — AI'ga faqat gap ketadi
+  proc.onaudioprocess = (e) => { for (const b of gate.push(new Float32Array(e.inputBuffer.getChannelData(0)))) chunks.push(b); };
   src.connect(proc); proc.connect(ctx.destination);
   const t0 = Date.now();
-  rec = { stream, ctx, src, proc, chunks, t0, timer: setInterval(() => {
+  rec = { stream, ctx, src, proc, chunks, gate, t0, timer: setInterval(() => {
     const s = Math.floor((Date.now() - t0) / 1000);
     $("btnRec").textContent = "■ Tugatish   " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-    if (s >= MAX_SEC) stopRec();
+    if (gate.speechSec() >= MAX_SEC || s >= MAX_WALL_SEC) stopRec();
+    else if (gate.silentSec() >= VAD_IDLE_SEC) stopRec("idle");
   }, 250) };
   $("btnRec").classList.add("on");
-  $("recHint").textContent = "Yozilmoqda… Gaplashavering. Tugagach tugmani bosing (7 daqiqagacha).";
+  $("recHint").textContent = "Yozilmoqda… Jim joylar AI'ga yuborilmaydi. 1,5 daqiqa hech kim gapirmasa, o'zi to'xtaydi.";
   msg($("msg"), ""); refresh();
 }
 
-function stopRec() {
+function stopRec(why) {
   const st = rec; if (!st) return; rec = null;
   clearInterval(st.timer);
   try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
@@ -183,6 +186,9 @@ function stopRec() {
   const rate = st.ctx.sampleRate; st.ctx.close();
   resetRecButton();
   if (Date.now() - st.t0 < 3000) return msg($("msg"), "Juda qisqa yozuv. Qayta yozing.", "err");
+  if (!st.gate.heard() || st.gate.speechSec() < 2)
+    return msg($("msg"), "Ovoz eshitilmadi — mikrofonni tekshirib qayta yozing.", "err");
+  if (why === "idle") msg($("msg"), "1,5 daqiqa jimlik — yozish o'zi to'xtadi, yozuv yuborildi.", "ok");
   sendAudio(encodeWav(downsample(st.chunks, rate, 16000), 16000), "qabul.wav");
 }
 

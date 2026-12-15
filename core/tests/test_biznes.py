@@ -46,3 +46,26 @@ def test_trial_extend_and_biznes_page(client, env, settings):  # noqa: F811
     assert clinic.plan == Clinic.PAID
     page = client.get("/super/biznes/").content.decode()
     assert "500 000" in page.replace("\xa0", " ") and "114,05" in page  # MRR va prognoz $
+
+
+def test_trim_silence_keeps_speech_drops_long_pauses():
+    import io, math, wave
+    from array import array
+    from core.services.audio_level import trim_silence
+    rate = 16000
+    def tone(sec):
+        return array("h", (int(8000 * math.sin(2 * math.pi * 220 * i / rate)) for i in range(int(rate * sec))))
+    def quiet(sec):
+        return array("h", [0] * int(rate * sec))
+    s = tone(3) + quiet(20) + tone(3) + quiet(30)   # 6 s gap, 50 s jimlik
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(s.tobytes())
+    out, removed = trim_silence(buf.getvalue())
+    with wave.open(io.BytesIO(out)) as w:
+        kept = w.getnframes() / rate
+    assert 6 <= kept <= 10 and removed >= 45            # gap saqlandi, jimlik ketdi
+    silent = io.BytesIO()
+    with wave.open(silent, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(quiet(10).tobytes())
+    assert trim_silence(silent.getvalue())[1] == 0      # umuman gap yo'q — tegmaymiz (AI o'zi aytadi)

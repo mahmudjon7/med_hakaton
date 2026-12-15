@@ -270,8 +270,10 @@ def biznes(request):
             tot[k] += d[k]
     rate = p["rate"] if p else 0
 
-    def som(usd):
-        return round(usd * rate) if usd is not None and rate else None
+    def som(usd):  # kurs berilmagan bo'lsa dollarda ko'rsatamiz
+        if usd is None:
+            return None
+        return round(usd * rate) if rate else round(usd, 2)
 
     rows = []
     for c in clinics:
@@ -303,7 +305,7 @@ def biznes(request):
         "consent_clinics": sum(1 for c in clinics if c.store_audio),
     }
     return render(request, "superpanel/biznes.html", {
-        "today": today, "p": p, "trial": trial, "paid": paid, "mrr": mrr, "rows": rows, "tot": tot,
+        "today": today, "p": p, "cur": "so'm" if rate else "$", "trial": trial, "paid": paid, "mrr": mrr, "rows": rows, "tot": tot,
         "minutes": round(minutes, 1), "total_usd": total_usd, "total_som": som(total_usd), "usd_per_min": usd_per_min,
         "som_per_min": som(usd_per_min), "per_request_som": som(total_usd / tot["n"]) if total_usd is not None and tot["n"] else None,
         "f": f, "forecast": forecast, "data": data,

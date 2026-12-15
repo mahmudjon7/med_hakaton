@@ -172,7 +172,7 @@
 </div>
 {% endblock %}
 
-{% block live %}{% if not note or note.status != 'final' %}<script>
+{% block live %}{% if not note or note.status != 'final' %}{% include "core/_vad.html" %}<script>
 (function () {
   var PROCESS = "{{ process_url }}";
   var $ = function (id) { return document.getElementById(id); };
@@ -294,19 +294,21 @@
     catch (e) { status(e && e.name === "NotAllowedError" ? "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering." : "Mikrofon topilmadi yoki band.", "err"); return; }
     var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
     var src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-    proc.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    var gate = VadGate(ctx.sampleRate);  // jim bo'laklar AI'ga yuborilmaydi
+    proc.onaudioprocess = function (e) { gate.push(new Float32Array(e.inputBuffer.getChannelData(0))).forEach(function (b) { chunks.push(b); }); };
     src.connect(proc); proc.connect(ctx.destination);
     var t0 = Date.now();
-    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, t0: t0, timer: setInterval(function () {
+    rec = { stream: stream, ctx: ctx, src: src, proc: proc, chunks: chunks, gate: gate, t0: t0, timer: setInterval(function () {
       var s = Math.floor((Date.now() - t0) / 1000);
       $("recTime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-      if (s >= MAX_SEC) stop(true);
+      if (gate.speechSec() >= MAX_SEC || s >= 2400) stop(true);
+      else if (gate.silentSec() >= VAD_IDLE_SEC) stop(true, "idle");
     }, 250) };
     $("recCard").classList.add("recording"); $("mic").setAttribute("aria-pressed", "true");
-    $("mic").setAttribute("aria-label", "Yozishni tugatish"); $("recHint").textContent = "Yozilmoqda… Tugagach tugmani bosing (7 daqiqagacha).";
+    $("mic").setAttribute("aria-label", "Yozishni tugatish"); $("recHint").textContent = "Yozilmoqda… Jim joylar AI'ga yuborilmaydi. 1,5 daqiqa hech kim gapirmasa, o'zi to'xtaydi.";
     status("");
   }
-  function stop(sendIt) {
+  function stop(sendIt, why) {
     var st = rec; if (!st) return; rec = null;
     clearInterval(st.timer);
     try { st.src.disconnect(); st.proc.disconnect(); } catch (e) {}
@@ -316,6 +318,8 @@
     $("mic").setAttribute("aria-label", "Yozishni boshlash"); $("recHint").textContent = "Bosing va bemor bilan odatdagidek gaplashing. Tugagach yana bosing.";
     if (!sendIt) return;
     if ((Date.now() - st.t0) < 3000) { status("Juda qisqa yozuv. Qayta yozing.", "err"); return; }
+    if (!st.gate.heard() || st.gate.speechSec() < 2) { status("Ovoz eshitilmadi — mikrofonni tekshirib qayta yozing.", "err"); return; }
+    if (why === "idle") status("1,5 daqiqa jimlik — yozish o'zi to'xtadi.", "warn");
     var fd = new FormData(); fd.append("audio", encodeWav(downsample(st.chunks, rate, 16000), 16000), "qabul.wav");
     send(fd);
   }

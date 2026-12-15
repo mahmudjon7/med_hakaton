@@ -47,9 +47,10 @@ BASE_DOMAIN = os.getenv("BASE_DOMAIN", "").strip().lower().strip(".")
 # (masalan https://qabul.byteforce-team.uz). Bo'sh bo'lsa — panel ochilgan manzil (lokal ishlash uchun).
 BACKEND_URL = os.getenv("BACKEND_URL", "").strip().rstrip("/")
 # AI narxi (biznes panel uchun): $ / 1 mln token. Google AI Studio narxlar sahifasidan; bo'sh — xarajat hisoblanmaydi
-AI_PRICE_IN = os.getenv("AI_PRICE_IN", "")
-AI_PRICE_AUDIO_IN = os.getenv("AI_PRICE_AUDIO_IN", "")
-AI_PRICE_OUT = os.getenv("AI_PRICE_OUT", "")
+# Sukut: gemini-3.5-flash-lite pullik tarif (ai.google.dev/gemini-api/docs/pricing, 2026-12): kirish 0.30, chiqish 2.50
+AI_PRICE_IN = os.getenv("AI_PRICE_IN", "0.30")
+AI_PRICE_AUDIO_IN = os.getenv("AI_PRICE_AUDIO_IN", "0.30")
+AI_PRICE_OUT = os.getenv("AI_PRICE_OUT", "2.50")
 USD_UZS = os.getenv("USD_UZS", "")
 # Hakamlar uchun: landingda parolsiz demo kirish tugmalari (core/demo.py). Haqiqiy ishda 0.
 DEMO_OPEN = os.getenv("DEMO_OPEN", "0") == "1"

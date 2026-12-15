@@ -19,7 +19,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core.services.usage import record as record_usage
 from core.bot_api import AUDIO_MAX_BYTES, TG_AUDIO
 from core.models import ClinicStaff, DesktopToken, ExtensionKey, VisitNote
-from core.services.audio_level import QUIET_GAIN, normalize_wav
+from core.services.audio_level import QUIET_GAIN, normalize_wav, trim_silence
 from core.services.audio_store import save_audio
 from core.services.field_map import build_plan
 from core.services.llm import LLMError
@@ -166,6 +166,8 @@ def scribe(request):
         kw = {"style": style} if style else {}
         audio_bytes = audio.read()
         loud, gain = normalize_wav(audio_bytes) if mime == "audio/wav" else (audio_bytes, 1.0)   # past mikrofon
+        if mime == "audio/wav":
+            loud, _ = trim_silence(loud)  # jimlik AI'ga yuborilmaydi (token tejash)
         result = get_service().llm.scribe(audio_bytes=loud, mime_type=mime, **kw)
     except LLMError:
         return _error("AI hozir javob bermadi. Bir daqiqadan keyin qayta urining.", 503)
