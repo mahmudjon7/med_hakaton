@@ -109,64 +109,53 @@ T(s, "Raqamlar taxmin (1 qabul ≈ $0.018, kurs 12 600 so'm). Jamoa maoshi, rekl
   { x: 0.6, y: 6.25, w: 12.1, h: 0.35, fontSize: 12, color: C.accent5 });
 T(s, "Manba: ai.google.dev/pricing (Gemini narxi), hostinger.com va amcompute.com (GPU narxi); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
-// 4. Shifokor foydasi
+// 4. DMED'dagi davlat shifoxonalari va tushum
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
-s.addText("Shifokorga foyda: DMED vaqti bemorga qaytadi", { placeholder: "title" });
-const flow = [["2 soat", "kuniga DMED'ga ketadi"], ["÷ 11 daqiqa", "1 bemorga"], ["+10 bemor", "kuniga qo'shimcha"], ["× 40 000", "so'm — 1 qabul narxi"]];
-flow.forEach(([v, l], i) => {
-  const x = 0.6 + i * 3.08;
-  card(s, x, 1.4, 2.85, 1.5, "flow " + (i + 1), i === 2 ? C.accent1 : C.background2);
-  T(s, v, { x: x + 0.2, y: 1.55, w: 2.45, h: 0.7, fontSize: 28, bold: true, color: i === 2 ? C.background1 : C.accent1, fontFace: "Cambria" });
-  T(s, l, { x: x + 0.2, y: 2.3, w: 2.45, h: 0.5, fontSize: 14, color: i === 2 ? C.background1 : C.accent5 });
-});
-const h2 = ["", "1 shifokor", "Klinika (20 shifokor)"].map((t) => ({ text: t, options: { bold: true, fill: { color: "EEF6F6" } } }));
-const r2 = [h2,
-  ["Qo'shimcha tushum / kun", "400 000 so'm", "8 mln so'm"],
-  ["Qo'shimcha tushum / oy (24 kun)", "9,6 mln so'm", "192 mln so'm"],
-  ["Bizga obuna / oy", "250 000 so'm", "5 mln so'm"],
-  [{ text: "Shifokorda qoladi / oy", options: { bold: true } }, { text: "9,35 mln so'm", options: { bold: true, color: "028090" } }, { text: "187 mln so'm", options: { bold: true, color: "028090" } }],
-];
-s.addTable(r2, { x: 0.6, y: 3.2, w: 8.1, colW: [3.5, 2.2, 2.4], fontSize: 15, color: C.text1, rowH: 0.47, valign: "middle",
-  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "gain table" });
-card(s, 9.0, 3.2, 3.7, 2.35, "market");
-T(s, [
-  { text: "Bozor (stat.uz)", options: { bold: true, breakLine: true } },
-  { text: "8 912 ambulatoriya-poliklinika", options: { bullet: true, breakLine: true } },
-  { text: "≈ 1 987 shifoxona", options: { bullet: true, breakLine: true } },
-  { text: "112,4 ming shifokor", options: { bullet: true, breakLine: true } },
-  { text: "o'rtacha ≈ 10 shifokor / muassasa", options: { bullet: true } },
-], { x: 9.2, y: 3.35, w: 3.4, h: 2.1, fontSize: 14, paraSpaceAfter: 4 });
-T(s, "Obuna qo'shimcha tushumdan 38 baravar kam. Faraz: bo'shagan 2 soatning hammasi bemorga ketadi va bemor oqimi yetarli. AI yozuvini tekshirish ham vaqt oladi — haqiqiy tejashni sinov stendi o'lchaydi.",
-  { x: 0.6, y: 5.75, w: 12.1, h: 0.75, fontSize: 13, color: C.accent5 });
-T(s, "Manba: stat.uz va siat.stat.uz (Milliy statistika qo'mitasi), daryo.uz; 2 soat, 11 daqiqa, 40 000 so'm — jamoa hisobi, sinovda tekshiriladi", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
-
-// 5. Bitta shifoxona hisobi
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
-s.addText("Bitta shifoxona: 10 shifokor, bir yil", { placeholder: "title" });
-const inp = [["10", "shifokor"], ["20", "bemor kuniga"], ["40 000", "so'm — 1 qabul"], ["22", "ish kuni oyiga"]];
+s.addText("DMED bilan ishlaydigan davlat shifoxonalari", { placeholder: "title" });
+const inp = [["≈ 3 500", "davlat muassasasi DMED'da"], ["≈ 10", "shifokor har birida"], ["250 000", "so'm — 1 shifokor / oy"], ["2,5 mln", "so'm — 1 shifoxona / oy"]];
 inp.forEach(([v, l], i) => {
-  const x = 0.6 + i * 3.08;
-  card(s, x, 1.4, 2.85, 1.35, "input " + (i + 1));
-  T(s, v, { x: x + 0.2, y: 1.52, w: 2.45, h: 0.65, fontSize: 28, bold: true, color: C.accent1, fontFace: "Cambria" });
-  T(s, l, { x: x + 0.2, y: 2.2, w: 2.45, h: 0.45, fontSize: 14, color: C.accent5 });
+  const x = 0.6 + i * 3.08, on = i === 3;
+  card(s, x, 1.4, 2.85, 1.35, "input " + (i + 1), on ? C.accent1 : C.background2);
+  T(s, v, { x: x + 0.2, y: 1.52, w: 2.45, h: 0.65, fontSize: 28, bold: true, color: on ? C.background1 : C.accent1, fontFace: "Cambria" });
+  T(s, l, { x: x + 0.2, y: 2.2, w: 2.5, h: 0.45, fontSize: 14, color: on ? C.background1 : C.accent5 });
 });
-const h5 = ["", "Kuniga", "Oyiga", "Yiliga"].map((t) => ({ text: t, options: { bold: true, fill: { color: "EEF6F6" } } }));
-const r5 = [h5,
-  ["1 shifokor", "800 000 so'm", "17,6 mln so'm", "211,2 mln so'm"],
-  ["Shifoxona (10 shifokor)", "8 mln so'm", "176 mln so'm", "2,11 mlrd so'm"],
+const hd = (a) => a.map((t) => ({ text: t, options: { bold: true, fill: { color: "EEF6F6" } } }));
+s.addTable([hd(["Shifoxonalar", "Shifokorlar", "Obuna / oy", "Obuna / yil"]),
+  ["1 ta", "10", "2,5 mln so'm", "30 mln so'm"],
+  ["10 ta", "100", "25 mln so'm", "300 mln so'm"],
+  ["35 ta (1 %)", "350", "87,5 mln so'm", "1,05 mlrd so'm"],
+  ["350 ta (10 %)", "3 500", "875 mln so'm", "10,5 mlrd so'm"],
+], { x: 0.6, y: 3.05, w: 12.1, colW: [3.7, 2.8, 2.8, 2.8], fontSize: 16, color: C.text1, rowH: 0.52, valign: "middle",
+  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "dmed table" });
+T(s, "Bu prognoz emas: «shuncha shifoxona olsa, shuncha tushadi» hisobi. 10 shifokor — taxmin, poliklinika va shifoxonada har xil.",
+  { x: 0.6, y: 6.0, w: 12.1, h: 0.35, fontSize: 13, color: C.accent5 });
+T(s, "Manba: spot.uz, 2026-yil noyabr (DMED'ga ulangan davlat muassasalari soni); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
+
+// 5. Bizga nima kerak
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
+s.addText("Bizga nima kerak va qancha turadi", { placeholder: "title" });
+s.addTable([hd(["Nima kerak", "1 shifoxona (10 shifokor)", "10 shifoxona (100 shifokor)"]),
+  ["Google AI (Gemini, pullik) / oy", "≈ 1,1 mln so'm", "≈ 10,9 mln so'm"],
+  ["Sayt va baza serveri / oy", "≈ 0,25 mln so'm", "≈ 0,5 mln so'm"],
+  [{ text: "Obunadan qoladi / oy", options: { bold: true } }, { text: "≈ 1,2 mln so'm", options: { bold: true, color: "028090" } }, { text: "≈ 13,6 mln so'm", options: { bold: true, color: "028090" } }],
+], { x: 0.6, y: 1.4, w: 12.1, colW: [4.7, 3.7, 3.7], fontSize: 16, color: C.text1, rowH: 0.5, valign: "middle",
+  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "needs table" });
+T(s, "O'Z AI MODELIMIZ", { x: 0.6, y: 3.65, w: 12.1, h: 0.35, fontSize: 14, bold: true, color: C.accent5 });
+const own = [
+  ["1. O'qitish", "0,15–0,4 mln so'm", "bir marta; GPU soatlab ijaraga olinadi. 100 soat tekshirilgan ovoz kerak"],
+  ["2. Ishlatish", "≈ 101 mln so'm", "bir marta; 100 shifokorga 4 ta GPU kompyuter. Elektr ≈ 1,5 mln so'm / oy"],
+  ["3. Natija", "≈ 23 mln so'm / oy", "10 shifoxonadan qoladi. GPU puli ≈ 11 oyda qaytadi"],
 ];
-s.addTable(r5, { x: 0.6, y: 3.05, w: 12.1, colW: [3.7, 2.8, 2.8, 2.8], fontSize: 16, color: C.text1, rowH: 0.5, valign: "middle",
-  border: { type: "solid", color: "D5DEE0", pt: 0.75 }, fill: { color: C.background1 }, objectName: "clinic table" });
-card(s, 0.6, 4.75, 12.1, 1.35, "share", C.accent1);
-T(s, "Qabul AI obunasi (bitta shifoxonadan)", { x: 0.9, y: 4.9, w: 4.6, h: 1.0, fontSize: 18, bold: true, color: C.background1, valign: "middle" });
-[["30 mln so'm", "yiliga"], ["2,5 mln so'm", "oyiga"], ["250 000 so'm", "1 shifokordan / oy"]].forEach(([v, l], i) => {
-  const x = 5.6 + i * 2.35;
-  T(s, v, { x, y: 4.9, w: 2.3, h: 0.6, fontSize: 22, bold: true, color: C.background1, fontFace: "Cambria" });
-  T(s, l, { x, y: 5.5, w: 2.3, h: 0.4, fontSize: 13, color: C.accent6 });
+own.forEach(([h, v, t], i) => {
+  const x = 0.6 + i * 4.1, on = i === 2;
+  card(s, x, 4.05, 3.9, 1.95, "own " + (i + 1), on ? C.accent1 : C.background2);
+  T(s, h, { x: x + 0.22, y: 4.15, w: 3.45, h: 0.35, fontSize: 15, bold: true, color: on ? C.background1 : C.text2 });
+  T(s, v, { x: x + 0.22, y: 4.5, w: 3.5, h: 0.5, fontSize: 23, bold: true, color: on ? C.background1 : C.accent1, fontFace: "Cambria" });
+  T(s, t, { x: x + 0.22, y: 5.1, w: 3.45, h: 0.8, fontSize: 14, color: on ? C.background1 : C.text1 });
 });
-T(s, "Shifoxona tushumi: 20 bemor × 40 000 so'm × 22 kun × 12 oy. Obuna: 10 shifokor × 250 000 so'm × 12 oy — tushumning ≈ 1,4 % i. Raqamlar faraz, sinov oyida tekshiriladi.",
-  { x: 0.6, y: 6.25, w: 12.1, h: 0.35, fontSize: 12, color: C.accent5 });
-T(s, "Manba: jamoa hisobi; shifoxonadagi o'rtacha shifokor soni — stat.uz (≈ 10 shifokor / muassasa)", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
+T(s, "Taxmin: 1 GPU ≈ 30 shifokor, $2 000; kurs 12 600 so'm. Maosh, soliq va yurist kirmagan. GPU sig'imi hali o'lchanmagan.",
+  { x: 0.6, y: 6.17, w: 12.1, h: 0.35, fontSize: 13, color: C.accent5 });
+T(s, "Manba: ai.google.dev/pricing (Gemini narxi), hostinger.com va amcompute.com (GPU ijarasi); qolgani — bizning hisob", { x: 0.6, y: 6.62, w: 12.1, h: 0.3, fontSize: 11, italic: true, color: C.accent5 });
 
 (async () => {
   await pres.writeFile({ fileName: "Qabul_AI_qisqa.pptx" });
