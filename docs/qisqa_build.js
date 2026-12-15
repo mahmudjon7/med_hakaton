@@ -66,10 +66,10 @@ sol.forEach(([h, t], i) => {
 
 // 2. Kim oladi
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: sec });
-s.addText("Kim oladi: avval shifokor, keyin boshqa sohalar", { placeholder: "title" });
+s.addText("Kim oladi: avval davlat shifoxonalari", { placeholder: "title" });
 const stages = [
-  ["1-BOSQICH · HOZIR", "Shifokorlar", ["xususiy klinika va xususiy amaliyot", "1 oy bepul, keyin 250 000 so'm / oy", "4 ta shifokor sinovga va to'lovga tayyor", "bozor: 112,4 ming shifokor"], C.accent1, true],
-  ["2-BOSQICH · KEYIN", "Davlat tibbiyoti", ["davlat poliklinikalari (DMED)", "shifoxonalar", "tender orqali, sekinroq"], C.background2, false],
+  ["1-BOSQICH · HOZIR", "Davlat shifoxonalari", ["shifoxona va poliklinika shifokorlari DMED'ni to'ldiradi", "1 oy bepul, keyin shifokor boshiga 250 000 so'm / oy", "to'lovchi — shifoxona, davlat xaridi orqali", "4 ta shifokor sinovga tayyor"], C.accent1, true],
+  ["2-BOSQICH · KEYIN", "Xususiy klinikalar", ["o'zi qaror qiladi, o'zi to'laydi", "shartnoma tezroq tuziladi", "jami bozor: 112,4 ming shifokor"], C.background2, false],
   ["3-BOSQICH · MODEL TAYYOR BO'LGACH", "Boshqa sohalar", ["35 ta bank: anketa, kredit arizasi", "sug'urta, davlat xizmatlari, call-markaz", "xodim boshiga oylik obuna"], C.background2, false],
 ];
 stages.forEach(([tag, h, pts, fill, dark], i) => {
