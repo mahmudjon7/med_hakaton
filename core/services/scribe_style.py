@@ -8,7 +8,9 @@
 """
 import re
 
+from core.services.drug_check import flag_text, med_flags, unheard_names
 from core.services.secure import PASSPORT_RE, pinfl_info
+from core.services.stt import own_stt
 
 # Uslub o'rganiladigan maydonlar (tashxis, MKB-10, bemor ma'lumoti — ataylab yo'q)
 STYLE_FIELDS = [("complaint", "Shikoyat"), ("history", "Anamnez"), ("examination", "Ko'rik"),
@@ -139,6 +141,12 @@ def checks(data):
         n = _nums(v.get(key))
         if v.get(key) and (not n or not lo <= n[0] <= hi):
             out.append(f"{label} «{v.get(key)}» — odatiy chegaradan tashqarida, tekshiring")
+    flags = med_flags(get("medications"))
+    out += [flag_text(f) for f in flags]
+    if own_stt():  # Kotib matni AI'ga bog'liq emas: AI nomni o'zi tuzatgan bo'lsa, shifokor bilishi kerak
+        asked = {f["name"] for f in flags}
+        out += [f"Dori nomi «{n}» — ovozda aynan shunday eshitilmadi, tekshiring"
+                for n in unheard_names(get("medications"), get("transcript")) if n not in asked]
     for m in get("medications") or []:
         if isinstance(m, dict) and m.get("name") and not m.get("dose"):
             out.append(f"«{m['name']}» — dozasi aytilmagan")

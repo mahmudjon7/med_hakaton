@@ -61,6 +61,21 @@ def words_to_numbers(text):
         flush()
     if re.search(r"\byarim\b", (text or "").lower()):
         out.append(0.5)
+    # «ikki butun besh» -> 2.5, «bir yarim» -> 1.5 (Kotib STT sonni so'z bilan yozadi)
+    toks = [_plain(t) for t in re.findall(r"[a-zA-Z" + APOS + r"]+|\d+", text or "")]
+    small = {**_UNITS, **_TENS, "nol": 0}
+    for i, t in enumerate(toks):
+        if i and t in ("butun", "yarim", "yarimdan", "yarimta"):
+            whole = small.get(toks[i - 1])
+            if whole is None:
+                continue
+            if 0 < whole < 10 and i > 1 and toks[i - 2] in _TENS:
+                whole += _TENS[toks[i - 2]]
+            nxt = small.get(toks[i + 1]) if i + 1 < len(toks) else None
+            if t != "butun":
+                out.append(whole + 0.5)
+            elif nxt is not None:
+                out.append(float(f"{whole}.{nxt}"))
     return out
 
 

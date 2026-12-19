@@ -9,6 +9,7 @@ from django.conf import settings
 from google import genai
 from google.genai import errors, types
 
+from core.services import spoken_ids, stt
 from core.services.tools import TOOL_DECLARATIONS
 
 log = logging.getLogger(__name__)
@@ -81,6 +82,18 @@ SCRIBE_SCHEMA = {
     },
     "required": SCRIBE_KEYS + ["vitals", "medications", "tests_ordered", "allergies", "icd10"],
 }
+# Kotib rejimi: matn o'zimizda bor, pasport/JSHSHIR o'zimizda ajratiladi — Gemini'dan so'ralmaydi (token ham tejaladi)
+_OWN_KEYS = ("transcript", "patient_passport", "patient_pinfl")
+SCRIBE_SCHEMA_TEXT = {
+    "type": "object",
+    "properties": {k: v for k, v in SCRIBE_SCHEMA["properties"].items() if k not in _OWN_KEYS},
+    "required": [k for k in SCRIBE_SCHEMA["required"] if k not in _OWN_KEYS],
+}
+SCRIBE_TEXT_INTRO = (
+    "Bu — qabul suhbatining avtomatik transkripsiyasi: sonlar so'z bilan, gapiruvchilar belgilanmagan, imlo xatolari "
+    "bor. Sonlarni yozuvda raqam bilan yoz. Imlo xatosi taxmin belgisi EMAS: \"(taxmin)\" faqat shifokor "
+    "\"o'xshaydi\", \"ehtimol\", \"shubha\", \"menimcha\" desa qo'yiladi. \"[raqam yashirildi]\" — maxfiy raqam, uni "
+    "hech qaysi maydonga yozma. Yozuvni tuz.\n\n<suhbat>\n")
 VITAL_KEYS = ["bp", "pulse", "temp", "spo2", "resp", "weight", "height"]
 MED_KEYS = ["name", "dose", "how", "duration"]
 ICD10_RE = re.compile(r"^[A-Z]\d{2}(\.\d{1,2})?$")
@@ -246,16 +259,29 @@ class GeminiLLM:
         """
         if audio_bytes is None and not (transcript or "").strip():
             raise LLMError("Audio ham, matn ham yo'q")
+        own = stt.own_stt()
+        if own and audio_bytes is not None:
+            try:
+                transcript = stt.transcribe(audio_bytes)  # ovoz tashqariga chiqmaydi; xato bo'lsa Gemini'ga o'tmaymiz
+            except stt.STTError as e:
+                log.error("%s", e)
+                raise LLMError(str(e)) from e
+            audio_bytes = None
+            if not transcript:  # nutq topilmadi — chaqiruvchi o'zi tushuntiradi
+                return {**{k: "" for k in SCRIBE_KEYS}, **clean_structured({}), "transcript_raw": "",
+                        "usage": usage_of(None, self.model)}
         config = types.GenerateContentConfig(
             system_instruction=SCRIBE_PROMPT + (STYLE_RULES + style if style else ""),
             temperature=0.1,
             response_mime_type="application/json",
-            response_json_schema=SCRIBE_SCHEMA,
+            response_json_schema=SCRIBE_SCHEMA_TEXT if own else SCRIBE_SCHEMA,
             http_options=types.HttpOptions(timeout=SCRIBE_TIMEOUT_MS),  # uzun qabul audiosi uchun
         )
         if audio_bytes is not None:
             contents = [types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
                         "Bu — qabul suhbati audiosi. Avval so'zma-so'z transkripsiya qil, keyin yozuvni tuz."]
+        elif own:
+            contents = [SCRIBE_TEXT_INTRO + mask_ids_in_text(transcript.strip()[:20000]) + "\n</suhbat>"]
         else:
             contents = ["Bu — qabul suhbati matni (transkripsiya). transcript maydoniga uni o'zgartirmasdan qo'y, "
                         "keyin yozuvni tuz.\n\n<suhbat>\n" + transcript.strip()[:20000] + "\n</suhbat>"]
@@ -266,6 +292,8 @@ class GeminiLLM:
             raise LLMError("AI-kotib javobi JSON emas") from e
         result = {k: str(data.get(k) or "").strip() for k in SCRIBE_KEYS}
         result.update(clean_structured(data))
+        if own:
+            result.update(spoken_ids.extract(transcript))
         result["patient_passport"] = normalize_passport(result["patient_passport"])
         result["patient_pinfl"] = normalize_pinfl(result["patient_pinfl"])
         if audio_bytes is None:

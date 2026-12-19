@@ -103,4 +103,6 @@ _ID_IN_TEXT = re.compile(r"(?:\b[A-ZА-Я]{2}\s?)?(?:\d[\s\-]?){6,}\d")
 
 
 def mask_ids_in_text(text: str) -> str:
-    return _ID_IN_TEXT.sub("[raqam yashirildi]", text or "")
+    """Raqam bilan («AB 1234567») va so'z bilan («bir ikki uch...») aytilgan pasport, JSHSHIR, telefonni yashiradi."""
+    from core.services.spoken_ids import mask_spoken
+    return mask_spoken(_ID_IN_TEXT.sub("[raqam yashirildi]", text or ""))

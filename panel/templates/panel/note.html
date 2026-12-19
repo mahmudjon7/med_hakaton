@@ -36,6 +36,8 @@
   .meds td { padding:3px 4px; }
   .meds input { width:100%; font:inherit; font-size:14px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; }
   .meds input.ai, .pt input.ai, .nk input.plain.ai { box-shadow:0 0 0 2px var(--accent-soft); }
+  .askdrug { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .askdrug .btn { border-color:#d97706; color:#92400e; background:#fffbeb; }
   .meds .x { border:0; background:none; font-size:20px; color:var(--muted); cursor:pointer; width:32px; height:32px; }
   @media (max-width:860px) { .pt.vit { grid-template-columns:repeat(2, 1fr); } }
   @media (max-width:520px) { .pt { grid-template-columns:1fr; } }
@@ -209,6 +211,27 @@
     else e.target.closest("tr").querySelectorAll("input").forEach(function (i) { i.value = ""; });
   });
 
+  // Dori nomi imlosi: faqat so'raydi — shifokor bosgandagina nom almashadi
+  function askDrug(tr, f) {
+    var inp = tr.querySelector("input"), box = document.createElement("div");
+    box.className = "askdrug";
+    f.suggest.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.textContent = n + " demoqchimisiz?";
+      b.addEventListener("click", function () {
+        inp.value = n; box.remove();
+        var plan = $("f_plan"); if (plan) plan.value = plan.value.split(f.name).join(n);  // tavsiya matnida ham
+        Array.prototype.forEach.call($("aiChecksList").children, function (li) {
+          if (li.textContent.indexOf("Dori nomi «" + f.name + "»") === 0) li.hidden = true;
+        });
+        $("aiChecks").hidden = !$("aiChecksList").querySelector("li:not([hidden])");
+      });
+      box.appendChild(b);
+    });
+    inp.addEventListener("input", function () { box.remove(); });
+    inp.parentNode.appendChild(box);
+  }
+
   function fill(data) {
     var draft = {}; Object.keys(data).forEach(function (k) { if (k !== "transcript" && k !== "checks") draft[k] = data[k]; });
     if (!$("ai_draft").value) $("ai_draft").value = JSON.stringify(draft);
@@ -227,7 +250,8 @@
     Object.keys(v).forEach(function (k) { var el = $("v_" + k); if (el && v[k]) { el.value = v[k]; el.classList.add("ai"); filled++; } });
     if (data.medications && data.medications.length) {
       var tb = document.querySelector("#meds tbody"); tb.innerHTML = "";
-      data.medications.forEach(function (m) { addMedRow(m); }); filled++;
+      var rows = data.medications.map(function (m) { return addMedRow(m); }); filled++;
+      (data.med_flags || []).forEach(function (f) { if (rows[f.index]) askDrug(rows[f.index], f); });
     }
     ["tests_ordered", "allergies", "icd10"].forEach(function (k) {
       var el = $("f_" + k); if (el && data[k]) { el.value = data[k]; el.classList.add("ai"); filled++; }
@@ -245,7 +269,7 @@
     $("noteForm").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   async function send(body) {
-    setBusy(true); status("AI yozuv tayyorlamoqda… (odatda 3–20 soniya)", "busy");
+    setBusy(true); status("AI yozuv tayyorlamoqda… {% if own_stt %}(ovoz o'zimizda matnga aylanadi, uzun yozuvda bir necha daqiqa){% else %}(odatda 3–20 soniya){% endif %}", "busy");
     try {
       var r = await fetch(PROCESS, { method: "POST", body: body, credentials: "same-origin", headers: { "X-CSRFToken": csrf() } });
       var data = await r.json().catch(function () { return {}; });

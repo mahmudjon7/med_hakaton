@@ -22,10 +22,12 @@ from core.exports import bookings_csv_response, notes_xlsx_response
 from core.models import WEEKDAY_CHOICES, Booking, Clinic, ClinicStaff, Doctor, ScribeAudio, Slot, Specialty, VisitNote
 from core.services.audio_store import save_audio
 from core.services.dose_check import ungrounded_doses
+from core.services.drug_check import med_flags
 from core.services.llm import LLMError
 from core.services import scheduling
 from core.services.scribe_style import checks, draft_snapshot, style_examples
 from core.services.secure import normalize_passport, normalize_pinfl
+from core.services.stt import own_stt
 
 from .forms import DoctorAccessForm, DoctorForm, DoctorSelfForm, SpecialtyForm
 
@@ -429,7 +431,7 @@ def _note_page(request, note, booking):
     meds = (note.medications if note and note.medications else []) or [{}]
     return render(request, "panel/note.html", {"booking": booking, "note": note, "hdr": hdr, "save_url": save_url,
                                                "process_url": process_url, "fields": fields, "patient": patient,
-                                               "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS,
+                                               "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS, "own_stt": own_stt(),
                                                "checks": checks(note) if note and note.status != VisitNote.FINAL else []})
 
 
@@ -526,6 +528,7 @@ def _process(request, note, doctor=None):
     if not (result.get("transcript") or "").strip():
         return JsonResponse({"error": "Audioda nutq topilmadi. Mikrofon yaqinroq bo'lsin va qayta yozing."}, status=422)
     result["checks"] = checks(result)
+    result["med_flags"] = med_flags(result.get("medications"))  # «... demoqchimisiz?» tugmasi
     # Dozalar suhbatdan olinganmi: aytilmagan raqam bo'lsa — qizil belgi va ogohlantirish
     result["dose_flags"] = ungrounded_doses(result.get("medications"), transcript_raw or result.get("transcript") or transcript)
     result["checks"] = [f"«{f['name']}» dozasi «{f['dose']}» — bu raqam suhbatda aytilmagan, tekshiring"

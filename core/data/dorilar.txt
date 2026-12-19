@@ -1,0 +1,28 @@
+# Dori nomlari (o'zbek lotinida). Faqat «... demoqchimisiz?» deb SO'RASH uchun — nom o'zi almashtirilmaydi.
+# Har qatorda vergul bilan. Shifokor/farmatsevt ko'rib chiqishi va to'ldirishi kerak.
+Omeprazol, Pantoprazol, Ezomeprazol, Lansoprazol, Rabeprazol, Famotidin, Ranitidin, Domperidon, Metoklopramid, Ondansetron
+Drotaverin, No-shpa, Papaverin, Mebeverin, Duspatalin, Pankreatin, Mezim, Kreon, Festal, Loperamid, Smekta, Enterosgel, Polisorb
+Laktuloza, Duphalak, Bisakodil, Simetikon, Espumizan, Almagel, Maaloks, Gaviskon, De-nol, Sukralfat, Ursosan, Essentiale, Allohol, Gepabene, Geptral, Linex, Bifidumbakterin, Enterojermina
+Amlodipin, Nifedipin, Lerkanidipin, Verapamil, Diltiazem, Lizinopril, Enalapril, Kaptopril, Perindopril, Ramipril, Fozinopril
+Losartan, Valsartan, Telmisartan, Kandesartan, Irbesartan, Bisoprolol, Metoprolol, Atenolol, Karvedilol, Nebivolol, Propranolol, Anaprilin
+Indapamid, Gidroxlortiazid, Furosemid, Torasemid, Spironolakton, Veroshpiron, Eplerenon, Moksonidin, Klonidin
+Atorvastatin, Rozuvastatin, Simvastatin, Pitavastatin, Fenofibrat, Ezetimib, Aspirin, Kardiomagnil, Klopidogrel, Tikagrelor, Varfarin, Rivaroksaban, Apiksaban, Dabigatran, Geparin, Enoksaparin
+Nitroglitserin, Izosorbid, Trimetazidin, Preduktal, Ivabradin, Digoksin, Amiodaron, Kordaron, Propafenon, Sotalol, Panangin, Asparkam, Mildronat, Meldoniy
+Metformin, Gliklazid, Glimepirid, Glibenklamid, Sitagliptin, Vildagliptin, Linagliptin, Empagliflozin, Dapagliflozin, Liraglutid, Semaglutid, Insulin, Glargin, Aspart, Lispro, Detemir
+Levotiroksin, Eutiroks, L-tiroksin, Tiamazol, Merkazolil, Propiltiouratsil, Yodomarin, Prednizolon, Prednizon, Metilprednizolon, Deksametazon, Gidrokortizon, Betametazon
+Amoksitsillin, Amoksiklav, Augmentin, Ampitsillin, Benzilpenitsillin, Bitsillin, Sefaleksin, Sefazolin, Sefuroksim, Sefiksim, Sefotaksim, Seftriakson, Seftazidim, Sefepim, Meropenem, Imipenem
+Azitromitsin, Sumamed, Klaritromitsin, Eritromitsin, Roksitromitsin, Doksitsiklin, Tetratsiklin, Siprofloksatsin, Levofloksatsin, Moksifloksatsin, Ofloksatsin, Norfloksatsin
+Gentamitsin, Amikatsin, Tobramitsin, Linkomitsin, Klindamitsin, Vankomitsin, Linezolid, Metronidazol, Tinidazol, Ornidazol, Nifuroksazid, Furazolidon, Nitrofurantoin, Furadonin, Furagin, Fosfomitsin, Biseptol, Xloramfenikol, Levomitsetin, Rifampitsin, Izoniazid, Etambutol, Pirazinamid
+Flukonazol, Itrakonazol, Ketokonazol, Klotrimazol, Terbinafin, Nistatin, Atsiklovir, Valatsiklovir, Oseltamivir, Umifenovir, Arbidol, Kagotsel, Ingavirin, Ribavirin, Interferon, Viferon, Albendazol, Mebendazol, Pirantel, Ivermektin
+Paratsetamol, Panadol, Efferalgan, Ibuprofen, Nurofen, Diklofenak, Voltaren, Ketoprofen, Ketonal, Ketorolak, Ketorol, Nimesulid, Meloksikam, Seleksoksib, Etorikoksib, Naproksen, Indometatsin, Asetilsalitsil, Analgin, Metamizol, Baralgin, Spazmalgon, Sitramon, Tramadol, Morfin, Kodein
+Tizanidin, Tolperizon, Midokalm, Baklofen, Allopurinol, Febuksostat, Kolxitsin, Metotreksat, Sulfasalazin, Xondroitin, Glyukozamin, Alendronat
+Ambroksol, Lazolvan, Bromgeksin, Asetilsistein, Karbotsistein, Gedeliks, Prospan, Mukaltin, Butamirat, Sinekod, Erespal, Salbutamol, Ventolin, Fenoterol, Berodual, Ipratropiy, Tiotropiy, Budesonid, Pulmikort, Beklometazon, Flutikazon, Formoterol, Salmeterol, Simbikort, Seretid, Montelukast, Teofillin, Eufillin
+Setirizin, Levosetirizin, Loratadin, Dezloratadin, Feksofenadin, Xloropiramin, Suprastin, Difengidramin, Dimedrol, Klemastin, Tavegil, Ketotifen, Ebastin, Bilastin
+Ksilometazolin, Oksimetazolin, Nafazolin, Naftizin, Mometazon, Nazoneks, Akvamaris, Geksoral, Miramistin, Xlorgeksidin, Furatsilin, Otipaks, Tantum
+Amitriptilin, Sertralin, Fluoksetin, Paroksetin, Essitalopram, Venlafaksin, Duloksetin, Mirtazapin, Diazepam, Fenazepam, Alprazolam, Klonazepam, Galoperidol, Risperidon, Olanzapin, Kvetiapin, Aripiprazol, Aminazin, Sulpirid
+Karbamazepin, Valproat, Depakin, Lamotrigin, Levetiratsetam, Topiramat, Gabapentin, Pregabalin, Fenobarbital, Levodopa, Nakom, Betagistin, Sinnarizin, Vinpotsetin, Kavinton, Piratsetam, Nootropil, Sitikolin, Serebrolizin, Aktovegin, Meksidol, Glitsin, Melatonin, Sumatriptan
+Tamsulozin, Doksazozin, Finasterid, Dutasterid, Solifenatsin, Kanefron, Sistenal, Sildenafil, Tadalafil
+Temir, Ferrum, Sorbifer, Maltofer, Tardiferon, Foliy, Sianokobalamin, Milgamma, Neyromultivit, Tiamin, Piridoksin, Askorbin, Kalsiy, Magniy, Magne, Rux, Vitamin, Akvadetrim, Vigantol, Omega, Supradin
+Progesteron, Utrojestan, Didrogesteron, Dyufaston, Estradiol, Levonorgestrel, Drospirenon, Oksitotsin, Misoprostol, Mifepriston, Klomifen, Kabergolin, Bromokriptin, Letrozol, Tamoksifen
+Traneksam, Etamzilat, Ditsinon, Vikasol, Aminokapron, Detraleks, Diosmin, Troksevazin, Pentoksifillin, Trental, Adrenalin, Epinefrin, Dopamin, Atropin, Lidokain, Novokain, Glyukoza, Regidron, Ringer, Reosorbilakt
+Pantenol, Bepanten, Levomekol, Baneotsin, Akriderm, Advantan, Lorinden, Sinaflan, Timolol, Latanoprost, Dorzolamid, Tobradeks, Taufon, Sulfatsil
