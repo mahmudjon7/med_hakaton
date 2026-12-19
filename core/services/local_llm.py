@@ -4,7 +4,7 @@ OllamaClient.models.generate_content() google-genai bilan bir xil ko'rinishda ja
 yo'naltiruvchi, forma moslashtirish va hisobot kodi o'zgarmaydi. Internetga so'rov yuborilmaydi.
 
 GEMINI_FROZEN=1        Gemini butunlay o'chiq (kalit bo'lsa ham klient ochilmaydi)
-LOCAL_LLM_URL=http://127.0.0.1:11434   LOCAL_LLM_MODEL=gemma4:e2b
+LOCAL_LLM_URL=http://127.0.0.1:11434   LOCAL_LLM_MODEL=gemma4:e4b
 """
 import json
 import os
@@ -21,7 +21,7 @@ def frozen():
 
 
 def chat_off():
-    """Bemor chati kichik modelda 20 dialogdan 10 tasini bajardi (docs/EVAL_LOKAL.md) — muzlatilganda chat yopiq.
+    """Bemor chati kichik modelda 20 dialogdan 13 tasini bajardi (docs/EVAL_LOKAL.md) — muzlatilganda chat yopiq.
     Kuchliroq model sinash uchun LOCAL_CHAT=1."""
     return frozen() and os.getenv("LOCAL_CHAT", "").strip() != "1"
 
@@ -33,7 +33,7 @@ def chat_off_reply(phone=""):
 
 
 def local_model():
-    return os.getenv("LOCAL_LLM_MODEL") or "gemma4:e2b"
+    return os.getenv("LOCAL_LLM_MODEL") or "gemma4:e4b"
 
 
 class LocalLLMError(RuntimeError):

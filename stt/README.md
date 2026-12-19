@@ -1,10 +1,10 @@
 # Gemini muzlatilgan rejim (hammasi o'zimizda)
 
 `.env` ga `GEMINI_FROZEN=1`: ovoz -> Kotib -> pasport/telefon yashiriladi -> Ollama'dagi model (`LOCAL_LLM_MODEL`,
-sukut `gemma4:e2b`) + qoidalar -> maydonlar. Gemini kaliti bo'lsa ham klient ochilmaydi, xatoda ham Gemini'ga qaytmaydi.
-Bir bosishda: `stt\kotib_rejim.bat`. Kerak: Kotib modeli va `ollama pull gemma4:e2b`.
+sukut `gemma4:e4b`) + qoidalar -> maydonlar. Gemini kaliti bo'lsa ham klient ochilmaydi, xatoda ham Gemini'ga qaytmaydi.
+Bir bosishda: `stt\kotib_rejim.bat`. Kerak: Kotib modeli va `ollama pull gemma4:e4b`.
 
-- Bemor chati bu rejimda o'chiq (kichik model 20 dialogdan 10 tasini bajardi, Gemini 20 tasini): telefon va 103 ko'rsatiladi.
+- Bemor chati bu rejimda o'chiq (kichik model 20 dialogdan 13 tasini bajardi, Gemini 20 tasini): telefon va 103 ko'rsatiladi.
 - Tashxis faqat suhbatda aytilgan bo'lsa yoziladi, MKB-10 qisqa jadvaldan, o'lchovlar qoidadan olinadi.
 - Jadval (`core/services/local_scribe.py` ICD) va dori ro'yxatini shifokor tekshirishi kerak.
 
