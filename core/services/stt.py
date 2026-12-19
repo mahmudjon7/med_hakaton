@@ -13,7 +13,8 @@ class STTError(RuntimeError):
 
 
 def own_stt():
-    return (os.getenv("SCRIBE_STT") or "gemini").strip().lower() == "kotib"
+    """Gemini muzlatilgan bo'lsa ham ovoz faqat o'zimizda matnga aylanadi."""
+    return os.getenv("GEMINI_FROZEN", "").strip() == "1" or (os.getenv("SCRIBE_STT") or "").strip().lower() == "kotib"
 
 
 def transcribe(audio_bytes, opener=urllib.request.urlopen):

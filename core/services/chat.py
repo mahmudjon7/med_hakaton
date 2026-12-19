@@ -6,6 +6,8 @@ from pathlib import Path
 from django.conf import settings
 from google.genai import types
 
+from core.services import local_llm
+
 from core.models import Conversation, Doctor, Message, Specialty
 from core.services import scheduling, tools
 from core.services.llm import GeminiLLM, LLMError
@@ -161,6 +163,8 @@ class ChatService:
             contact = f" Registratura: {clinic.phone}." if clinic.phone else ""
             return {"reply": f"Kechirasiz, {clinic.name} onlayn yozilish xizmati vaqtincha to'xtatilgan.{contact}",
                     "booking": None}
+        if local_llm.chat_off():
+            return {"reply": local_llm.chat_off_reply(clinic.phone), "booking": None}
         conversation, _ = Conversation.objects.get_or_create(
             clinic=clinic, channel=channel, external_id=str(user_id))
         remember_phone_from_text(conversation, text)

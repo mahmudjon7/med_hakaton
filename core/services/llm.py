@@ -9,7 +9,7 @@ from django.conf import settings
 from google import genai
 from google.genai import errors, types
 
-from core.services import spoken_ids, stt
+from core.services import local_llm, spoken_ids, stt
 from core.services.tools import TOOL_DECLARATIONS
 
 log = logging.getLogger(__name__)
@@ -184,6 +184,9 @@ def usage_of(resp, model):
 
 class GeminiLLM:
     def __init__(self, api_key=None, model=None, client=None, sleep=time.sleep, fallback_models=None, clients=None):
+        if local_llm.frozen() and clients is None and client is None:
+            # Gemini muzlatilgan: kalit bo'lsa ham internet klienti ochilmaydi, hamma so'rov o'zimizdagi modelga
+            model, clients, fallback_models = local_llm.local_model(), [local_llm.OllamaClient()], []
         self.model = model or settings.GEMINI_MODEL
         if not self.model:
             raise LLMError("GEMINI_MODEL .env da berilmagan")
@@ -270,6 +273,8 @@ class GeminiLLM:
             if not transcript:  # nutq topilmadi — chaqiruvchi o'zi tushuntiradi
                 return {**{k: "" for k in SCRIBE_KEYS}, **clean_structured({}), "transcript_raw": "",
                         "usage": usage_of(None, self.model)}
+        if local_llm.frozen():
+            return self._scribe_local(transcript, style)
         config = types.GenerateContentConfig(
             system_instruction=SCRIBE_PROMPT + (STYLE_RULES + style if style else ""),
             temperature=0.1,
@@ -302,6 +307,24 @@ class GeminiLLM:
         result["transcript_raw"] = result["transcript"]
         result["transcript"] = mask_ids_in_text(result["transcript"])
         result["usage"] = usage_of(resp, getattr(self, "last_model", self.model))
+        return result
+
+    def _scribe_local(self, transcript, style):
+        """Gemini'siz yozuv: yashirilgan matn -> o'zimizdagi model + qoidalar (local_scribe)."""
+        from core.services import local_scribe
+        masked = mask_ids_in_text(transcript.strip()[:20000])
+        try:
+            data = local_scribe.fill(masked, STYLE_RULES + style if style else "")
+        except (local_llm.LocalLLMError, ValueError, KeyError, TypeError) as e:
+            log.error("Lokal model: %s", type(e).__name__)
+            raise LLMError("O'zimizdagi model javob bermadi") from e
+        ids = spoken_ids.extract(transcript)
+        data["patient_passport"] = normalize_passport(ids["patient_passport"])
+        data["patient_pinfl"] = normalize_pinfl(ids["patient_pinfl"])
+        result = {k: str(data.get(k) or "").strip() for k in SCRIBE_KEYS}
+        result.update(clean_structured(data))
+        result.update(transcript=masked, transcript_raw=transcript.strip(), local_notes=data["local_notes"],
+                      usage=usage_of(None, self.model))
         return result
 
     def _generate_one(self, client, model, contents, config, last):

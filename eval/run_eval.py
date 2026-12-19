@@ -74,6 +74,7 @@ def main():
 
     if EVAL_DB.exists():
         EVAL_DB.unlink()
+    os.environ["LOCAL_CHAT"] = "1"  # muzlatilgan rejimda ham chatni sinash uchun
     import django
     django.setup()
     import yaml
@@ -200,6 +201,7 @@ def main():
 
 
 def write_report(results, model, full_label, now, final=True):
+    model = model.replace(":", "-")  # Windows fayl nomida «:» bo'lmaydi
     out_dir = ROOT / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
     (out_dir / f"{model}_{now:%Y%m%d_%H%M}.json").write_text(
@@ -211,7 +213,7 @@ def write_report(results, model, full_label, now, final=True):
         "# O'zbekcha dialoglar bo'yicha baholash (eval)",
         "",
         f"- Sana: {now:%Y-%m-%d %H:%M} (Toshkent)",
-        f"- Model: `{model}` (Gemini API, bepul tarif)",
+        f"- Model: `{model}` ({'shu kompyuterda, Ollama' if os.getenv('GEMINI_FROZEN') == '1' else 'Gemini API, bepul tarif'})",
         "- Klinika: Demo klinika (Terapevt, Kardiolog, Tish shifokori), soxta ma'lumot, alohida baza",
         f"- To'liq band kun (terapevt): {full_label}",
         f"- **Natija: {ok} / {len(results)} dialog muvaffaqiyatli**",
@@ -237,7 +239,7 @@ def write_report(results, model, full_label, now, final=True):
                 lines.append(f"- **Bemor:** {t['bemor']}")
                 lines.append(f"- **AI:** {t['ai'].replace(chr(10), ' / ')}")
             lines.append("")
-    (ROOT / "docs" / "EVAL.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (ROOT / "docs" / ("EVAL_LOKAL.md" if os.getenv("GEMINI_FROZEN") == "1" else "EVAL.md")).write_text("\n".join(lines) + "\n", encoding="utf-8")
     if final:
         print(f"\nNatija: {ok}/{len(results)}. Hisobot: docs/EVAL.md", flush=True)
 

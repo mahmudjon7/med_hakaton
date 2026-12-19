@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 from core.services.llm import LLMError
+from core.services.local_llm import frozen
 
 LOCAL_TIMEOUT = int(os.getenv("LOCAL_AI_TIMEOUT", "60"))
 
@@ -20,7 +21,7 @@ def provider():
 
 
 def provider_label():
-    return "o'z modelimiz" if provider() == "local" else "Gemini"
+    return "o'z modelimiz" if provider() == "local" or frozen() else "Gemini"
 
 
 class LocalLLM:
@@ -58,7 +59,7 @@ _local = None
 def get_writer():
     """Hozirgi provayder bo'yicha write(system, prompt) ga ega obyekt."""
     global _local
-    if provider() == "local":
+    if provider() == "local" and not frozen():  # muzlatilganda faqat LOCAL_LLM_URL, boshqa manzil emas
         if _local is None:
             _local = LocalLLM()
         return _local

@@ -15,6 +15,7 @@ from google.genai import types
 
 from core.models import Clinic, Conversation, Message, OtherHospital, Specialty
 from core.services import places, scheduling
+from core.services import local_llm
 from core.services.chat import (CYRILLIC_HINT, FALLBACK_EMPTY, FALLBACK_TECH, _load_history, _save,
                                 remember_phone_from_text, writes_cyrillic)
 from core.services.llm import LLMError
@@ -322,6 +323,8 @@ class RouterService:
         self._llm_source = llm_source
 
     def handle(self, chat_service, channel, user_id, text, location=None, now=None):
+        if local_llm.chat_off():
+            return {"reply": local_llm.chat_off_reply(), "booking": None}
         conv, _ = Conversation.objects.get_or_create(clinic=None, channel=channel, external_id=str(user_id))
         if location:
             coords = _valid_coords(location.get("lat"), location.get("lng"))

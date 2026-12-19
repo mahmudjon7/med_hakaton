@@ -1,3 +1,9 @@
+import os
+
+# Kompyuterdagi .env testlarga ta'sir qilmasin: muzlatish faqat o'z testida yoqiladi
+os.environ["GEMINI_FROZEN"] = "0"
+os.environ["SCRIBE_STT"] = "gemini"
+
 import datetime as dt
 from zoneinfo import ZoneInfo
 

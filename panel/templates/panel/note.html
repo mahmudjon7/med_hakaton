@@ -99,7 +99,7 @@
     <p class="or">— yoki suhbat matnidan —</p>
     <textarea id="txt" rows="6" placeholder="Shifokor: Nima bezovta qilyapti?&#10;Bemor: Uch kundan beri boshim og'riyapti…"></textarea>
     <button class="btn" id="fromText" type="button" style="width:100%; justify-content:center; margin-top:8px">Matndan yozuv tuzish</button>
-    <p class="safe">AI faqat aytilganini yozadi, tashxis qo'shmaydi. Yozuv — qoralama: shifokor tekshirib tasdiqlaydi. {% if request.clinic.store_audio %}Audio va matn o'z modelimizni o'qitish uchun shifrlangan holda saqlanadi — bemor roziligini oling.{% else %}Audio saqlanmaydi.{% endif %} Pasport va JSHSHIR bazada shifrlanadi.<br><b>Demo: bepul Gemini tarifida haqiqiy bemor ma'lumotini yubormang.</b></p>
+    <p class="safe">AI faqat aytilganini yozadi, tashxis qo'shmaydi. Yozuv — qoralama: shifokor tekshirib tasdiqlaydi. {% if request.clinic.store_audio %}Audio va matn o'z modelimizni o'qitish uchun shifrlangan holda saqlanadi — bemor roziligini oling.{% else %}Audio saqlanmaydi.{% endif %} Pasport va JSHSHIR bazada shifrlanadi.<br>{% if frozen %}<b>Ovoz va matn faqat o'zimizning serverda qayta ishlanadi, boshqa kompaniyaga yuborilmaydi.</b>{% else %}<b>Demo: bepul Gemini tarifida haqiqiy bemor ma'lumotini yubormang.</b>{% endif %}</p>
   </div>
   {% endif %}
 

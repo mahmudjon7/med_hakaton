@@ -27,6 +27,7 @@ from core.services.llm import LLMError
 from core.services import scheduling
 from core.services.scribe_style import checks, draft_snapshot, style_examples
 from core.services.secure import normalize_passport, normalize_pinfl
+from core.services.local_llm import frozen
 from core.services.stt import own_stt
 
 from .forms import DoctorAccessForm, DoctorForm, DoctorSelfForm, SpecialtyForm
@@ -432,6 +433,7 @@ def _note_page(request, note, booking):
     return render(request, "panel/note.html", {"booking": booking, "note": note, "hdr": hdr, "save_url": save_url,
                                                "process_url": process_url, "fields": fields, "patient": patient,
                                                "vitals": vitals, "meds": meds, "med_keys": VisitNote.MED_KEYS, "own_stt": own_stt(),
+                                               "frozen": frozen(),
                                                "checks": checks(note) if note and note.status != VisitNote.FINAL else []})
 
 

@@ -105,7 +105,7 @@ def extract(text):
     for _, _, kind, letters, digits in find(text):
         if len(digits) == 14:
             out["patient_pinfl"] = digits
-        elif kind == "passport":
+        elif kind == "passport" and len(digits) == 7:  # chala raqam (shovqin) yozilmaydi, shifokor o'zi kiritadi
             out["patient_passport"] = (letters.upper() if len(letters) == 2 else "??") + digits
         elif kind == "pinfl":
             out["patient_pinfl"] = digits

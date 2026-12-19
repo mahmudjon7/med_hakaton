@@ -417,6 +417,7 @@ class VisitNote(models.Model):
         ("patient_pinfl", "JSHSHIR (PINFL)"),
     ]
     # Ko'rsatkichlar alohida maydon: Excel'da alohida ustun, JSON'da alohida kalit (qidirish/tahlil uchun)
+    local_notes = ()  # bazaga yozilmaydi: lokal model qoidalari topgan shubhali joylar (checks() ko'rsatadi)
     VITALS = [
         ("bp", "Qon bosimi"), ("pulse", "Puls"), ("temp", "Harorat"), ("spo2", "SpO₂"),
         ("resp", "Nafas soni"), ("weight", "Vazn"), ("height", "Bo'y"),

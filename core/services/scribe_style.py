@@ -131,7 +131,7 @@ def _nums(text):
 def checks(data):
     """Shubhali joylar ro'yxati (o'zbekcha qisqa matnlar). data — AI natijasi (dict) yoki VisitNote."""
     get = (lambda k: data.get(k)) if isinstance(data, dict) else (lambda k: getattr(data, k, None))
-    out = []
+    out = list(get("local_notes") or [])
     v = get("vitals") or {}
     bp = _nums(v.get("bp"))
     if v.get("bp") and (len(bp) < 2 or not (60 <= bp[0] <= 260 and 30 <= bp[1] <= 160) or bp[0] <= bp[1]):
