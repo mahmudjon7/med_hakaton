@@ -126,6 +126,13 @@ def test_advice_is_not_history_and_lost_lab_value_is_reported():
     assert r["history"] == "Metformin ichadi."
 
 
+def test_misheard_pressure_is_reported_not_silent():
+    r = run("bosin bir yuz yigirma ga sakson. gastrit", diagnosis="Gastrit")
+    assert r["vitals"]["bp"] or any("120 ga 80" in n for n in r["local_notes"])
+    r = run("bosim bir yuz yigirma ga sakson. gastrit", diagnosis="Gastrit")
+    assert r["vitals"]["bp"].startswith("120/80") and not r["local_notes"]
+
+
 def test_partial_passport_is_not_written():
     from core.services import spoken_ids
     assert spoken_ids.extract("pasportim a a olti yetti")["patient_passport"] == ""

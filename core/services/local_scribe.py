@@ -206,10 +206,13 @@ def _history(history, text, meds):
 
 
 def _lost_numbers(text, data):
-    """Suhbatda aytilgan, lekin yozuvning hech bir joyiga tushmagan o'nli son (tahlil natijasi bo'lishi mumkin)."""
+    """Suhbatda aytilgan, lekin yozuvning hech bir joyiga tushmagan o'nli son yoki bosimga o'xshash
+    «120 ga 80» («bosim» so'zi noto'g'ri eshitilsa, qoida uni tanimaydi — jim qolmasin)."""
     have = set(_num(json.dumps({k: v for k, v in data.items() if k != "local_notes"}, ensure_ascii=False)))
     return [f"Suhbatda «{' '.join(text[:m.end()].split()[-4:])}» aytilgan, yozuvda yo'q — kerak bo'lsa qo'shing"
-            for m in re.finditer(r"\d+[.,]\d+", text) if m.group().replace(",", ".") not in have]
+            for m in re.finditer(r"\d+[.,]\d+|\b\d{2,3}\s+ga\s+\d{2,3}\b", text)
+            if not set(_num(m.group())) <= have and (
+                "ga" not in m.group() or 60 <= int(_num(m.group())[0]) <= 260 and 30 <= int(_num(m.group())[1]) <= 160)]
 
 
 def fill(transcript, style="", chat=ollama_chat):
