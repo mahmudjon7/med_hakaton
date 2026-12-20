@@ -10,7 +10,7 @@ K=dict(zip("абвгдежзийклмнопрстуфхцчшъыьэқғҳўё
 tr=lambda t:"".join(K.get(c,c) for c in t.lower()); nap=lambda L:[x.replace("'","") for x in L]
 P="D:/qabul_model/"; L=lambda f:json.load(open(f,encoding="utf-8"))
 M={"gemini":(L(T+"res.json"),"transcript_raw")}
-for n,f in(("gemma4:e2b","gemma_res.json"),("omniASR 1B","omni_res.json"),("Qwen3-ASR uz","qwen_res.json"),("T asl","kotib_t_asl.json"),("T dec2","kotib_t_dec2.json"),("T all","kotib_t_all.json"),("T dec","kotib_t_dec.json"),("Kotib","kotib_res.json"),("K beam5","kotib_v_beam5.json"),("K prompt","kotib_v_prompt.json"),("K beam+pr","kotib_v_beam5_prompt.json")):
+for n,f in(("gemma4:e2b","gemma_res.json"),("omniASR 1B","omni_res.json"),("Qwen3-ASR uz","qwen_res.json"),("T asl","kotib_t_asl.json"),("T dec2","kotib_t_dec2.json"),("T d3_100","kotib_t_d3_100.json"),("T d3_50","kotib_t_d3_50.json"),("T a50","kotib_t_a50.json"),("T all","kotib_t_all.json"),("T dec","kotib_t_dec.json"),("Kotib","kotib_res.json"),("K beam5","kotib_v_beam5.json"),("K prompt","kotib_v_prompt.json"),("K beam+pr","kotib_v_beam5_prompt.json")):
     if os.path.exists(P+f): M[n]=(L(P+f),"text")
 nums=lambda w:[x for x in w if x.isdigit()]
 for nm,(D,key) in M.items():

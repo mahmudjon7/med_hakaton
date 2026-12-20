@@ -89,7 +89,9 @@ if MODE=="eval":
 TAG=sys.argv[3] if len(sys.argv)>3 else sys.argv[2]
 scope=sys.argv[2]; p=lora(scope)
 if scope=="all": p.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant":False})
-tr=[r for r in rows if r["set"]=="train"]; P=[x for x in p.parameters() if x.requires_grad]; EP=4; AC=4
+tr=[r for r in rows if r["set"]=="train"]
+for r in tr: r["text"]=re.sub(r"(?<=\w) (ni|ning|dan)(?!\w)",r"\1",r["text"])   # "insulin ni" deb o'rgatib qo'ymaslik
+P=[x for x in p.parameters() if x.requires_grad]; EP=4; AC=4
 def batches():
     rnd.shuffle(tr); cur=[]; ln=0
     for r in tr:
